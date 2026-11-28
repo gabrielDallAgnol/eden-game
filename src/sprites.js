@@ -66,6 +66,19 @@ S.apply = function (A, h) {
     bare: recolour(winter, (r, g, b, x, y) => Math.min(r, g, b) > 150 ? (hash(x, y) < 0.5 ? [112, 80, 58] : [94, 66, 48]) : null),
     blossom
   };
+  /* the new look (the look test, 2026-11-28): the leaves a deeper, quieter green, each leaf pixel mapped by its lightness onto one muted
+     ramp; autumn a little duller; in flower, a scatter of pale blossom over the green crown rather than a pink ball */
+  if (root.EDEN_LOOK === 'new') {
+    const RAMP_LEAF = [[28, 44, 26], [42, 62, 36], [58, 82, 46], [80, 104, 58], [108, 128, 74]];
+    const calm = recolour(green, (r, g, b) => { if (!leafy(r, g, b) || r + g + b < 40) return null; const l = Math.min(1, Math.max(0, (r * 0.299 + g * 0.587 + b * 0.114 - 30) / 108)) * 4, j = Math.min(3, l | 0), f = l - j; return [0, 1, 2].map(k => RAMP_LEAF[j][k] + (RAMP_LEAF[j + 1][k] - RAMP_LEAF[j][k]) * f); });
+    const dull = (src, sat, val) => recolour(src, (r, g, b) => { if (r + g + b < 60) return null; const l = r * 0.299 + g * 0.587 + b * 0.114; return [(l + (r - l) * sat) * val, (l + (g - l) * sat) * val, (l + (b - l) * sat) * val]; });
+    Object.assign(states, { green: calm, fruit: dots(calm, [178, 64, 48], [214, 118, 90], 0.07), dry: recolour(calm, (r, g, b) => leafy(r, g, b) ? [r * 1.25 + 30, g * 1.05 + 10, b * 0.8] : null),
+      snow: snowCap(calm), gold: dull(states.gold, 0.72, 0.86), red: dull(autumn, 0.75, 0.85) });
+    /* the blossom: where the flowering drawing is lightest, pale flowers on the green crown; elsewhere the leaves */
+    const bd = blossom.getContext('2d').getImageData(0, 0, blossom.width, blossom.height).data, bw = blossom.width, bh = blossom.height;
+    states.blossom = recolour(calm, (r, g, b, x, y) => { if (!leafy(r, g, b) || x >= bw || y >= bh) return null; const i = (y * bw + x) * 4, l = bd[i] + bd[i + 1] + bd[i + 2]; if (!bd[i + 3] || bd[i] < bd[i + 1] + 20) return null;
+      if (hash(x, y) > (l > 640 ? 0.72 : l > 560 ? 0.32 : 0)) return null; const f = 0.74 + Math.min(1, Math.max(0, ((r + g + b) / 3 - 36) / 70)) * 0.3; return [234 * f, 218 * f, 220 * f]; });
+  }
   states.goldFruit = dots(states.gold, [200, 58, 44], [238, 120, 90], 0.06);
   states.burnt = recolour(states.bare, (r, g, b) => { const l = (r + g + b) / 3 * 0.42; return [l + 8, l + 4, l + 4]; });
   A.trees = [0, 1, 2, 3].map(v => {
@@ -132,6 +145,35 @@ S.apply = function (A, h) {
   /* the cottage's side window, lit at night: the panes of cottage.png (about x 76-85%, y 58-71% of the sprite) turned warm */
   const panes = src => recolour(src, (r, g, b, x, y) => { const s = r + g + b; return x >= src.width * 0.76 && x < src.width * 0.853 && y >= src.height * 0.58 && y < src.height * 0.71 && s >= 150 && s < 260 ? (y % 3 ? [255, 214, 120] : [255, 238, 170]) : null; });
   A.houseLit = panes(cottage); A.houseSnowLit = panes(A.houseSnow);
+  /* the look test (new look only): houses of several kinds from the one cottage, picked by the house's id in the view.
+     The roof is the cottage's blue-green and the dark shingle lines touching it; the walls are its tan planks. Each kind
+     takes a roof (golden thatch, dark slate, red-brown tile) and walls (whitewash between the timbers, or the timber itself). */
+  if (root.EDEN_LOOK === 'new') {
+    const cw = cottage.width, chh = cottage.height, cpx = cottage.getContext('2d').getImageData(0, 0, cw, chh).data;
+    const teal = (r, g, b) => b > r + 8 && g > r && !dark(r, g, b);
+    const tealAt = (x, y) => { if (x < 0 || y < 0 || x >= cw || y >= chh) return false; const i = (y * cw + x) * 4; return cpx[i + 3] > 0 && teal(cpx[i], cpx[i + 1], cpx[i + 2]); };
+    const line = (r, g, b) => Math.abs(r - 89) < 14 && Math.abs(g - 57) < 14 && Math.abs(b - 76) < 14;
+    const ROOF = {
+      thatch: { main: [184, 148, 84], line: [118, 88, 50], grain: 1 },
+      slate: { main: [104, 108, 114], line: [60, 62, 70], grain: 0 },
+      tile: { main: [154, 82, 60], line: [96, 48, 40], grain: 0 }
+    };
+    const roofOf = (R, r, g, b, x, y) => {
+      if (teal(r, g, b)) { const f = Math.min(1.4, (r + g + b) / 370); const n = R.grain ? (hash(x, y >> 1) < 0.3 ? 0.9 : hash(x + 7, y) < 0.15 ? 1.1 : 1) : 1; return [Math.min(255, R.main[0] * f * n), Math.min(255, R.main[1] * f * n), Math.min(255, R.main[2] * f * n)]; }
+      if (line(r, g, b) && (tealAt(x - 1, y) || tealAt(x + 1, y) || tealAt(x, y - 1) || tealAt(x, y + 1))) return R.line;
+      return null;
+    };
+    const WHITE = { '169,133,93': [230, 224, 208], '154,105,79': [208, 200, 182], '222,191,133': [244, 240, 228], '208,154,109': [226, 218, 200], '141,83,58': [104, 70, 50], '89,14,38': [124, 108, 92], '117,41,55': [164, 152, 134], '147,51,50': [176, 164, 146] };
+    const wallOf = (white, r, g, b) => white ? (WHITE[r + ',' + g + ',' + b] || null) : null;
+    const kinds = [['thatch', true], ['slate', false], ['tile', true], ['thatch', false]];
+    A.houseVar = kinds.map(([rk, white]) => {
+      const R = ROOF[rk];
+      const img = recolour(cottage, (r, g, b, x, y) => roofOf(R, r, g, b, x, y) || wallOf(white, r, g, b));
+      /* snow lies where the roof is, as on the classic house */
+      const snow = recolour(img, (r, g, b, x, y) => tealAt(x, y) ? (y % 4 === 3 ? [205, 218, 234] : hash(x >> 1, y) < 0.85 ? [246, 249, 252] : [227, 235, 245]) : null);
+      return { img, snow, lit: panes(img), snowLit: panes(snow) };
+    });
+  }
 
   // ---------------------------------------------------------------- the rest of the village, where a drawing exists
   // snow lies on whatever faces the sky: the top few pixels of every column
@@ -140,6 +182,13 @@ S.apply = function (A, h) {
   if (S.meta.hut) { A.hut = one('hut'); A.hutSnow = snowOn(A.hut); A.hutLake = A.hutLakeSnow = null; }
   if (S.meta.well) { A.well = one('well'); A.wellSnow = snowOn(A.well); }
   if (S.meta.lakehouse) { A.houseLake = one('lakehouse'); A.houseLakeSnow = snowOn(A.houseLake); }
+  /* the look test (new look only): huts and tents a little apart in hue, picked by id in the view (as it is, a warmer, a greyer) */
+  if (root.EDEN_LOOK === 'new') {
+    const tint = (src, m) => recolour(src, (r, g, b) => dark(r, g, b) ? null : [Math.min(255, r * m[0]), Math.min(255, g * m[1]), Math.min(255, b * m[2])]);
+    const vary = (img, snow) => [[1, 1, 1], [1.07, 1.0, 0.88], [0.92, 0.95, 0.98]].map(m => m[0] === 1 && m[1] === 1 ? { img, snow } : { img: tint(img, m), snow: tint(snow, m) });
+    if (S.meta.hut) A.hutVar = vary(A.hut, A.hutSnow);
+    if (S.meta.tent) A.tentVar = vary(A.tent, A.tentSnow);
+  }
   // ---------------------------------------------------------------- the things of village life (generated with RD Lite, 2026-11-22):
   // each brought to Eden's scale by the height it should stand at, in pixels (a grown person is about 36)
   const PROP_H = { stall_red: 50, stall_green: 46, table_bench: 26, barrels: 24, crates: 26, haystack: 34, beehives: 24, washing_line: 38, lantern: 34, signpost: 28,
@@ -161,6 +210,13 @@ const RAMP = {
   red: ['#ee9a50', '#cf6a34', '#a2452a', '#6f2c22', '#4a2a1c'], frost: ['#c9d6c0', '#a3b39a', '#7d8f78', '#56665a', '#2c3530'],
   rock: ['#c9c6b8', '#a39f90', '#7d796d', '#56534c', '#2c2a28'], wet: ['#b4b8b0', '#8e938c', '#6c716c', '#4a4f4c', '#26292a']
 };
+/* the new look: the bushes, tall grass and stones quieter, to sit in the olive meadow */
+if (root.EDEN_LOOK === 'new') Object.assign(RAMP, {
+  spring: ['#97ad66', '#76914f', '#57733f', '#3b5430', '#1f3324'], plain: ['#879c5c', '#687f48', '#4d653a', '#354a2d', '#1f3324'],
+  dry: ['#aca262', '#8a844c', '#6a683c', '#4c4d30', '#2c3020'], gold: ['#d8b85a', '#bf913a', '#9a682c', '#6c4424', '#4a2a1c'],
+  red: ['#d48a4e', '#b45e34', '#8e432b', '#632d23', '#4a2a1c'], frost: ['#bcc6b6', '#98a590', '#768470', '#525e52', '#2c3530'],
+  rock: ['#b6b3a8', '#96938a', '#78756d', '#58564f', '#2e2c2a'], wet: ['#a7aba3', '#858a83', '#666b66', '#474c49', '#26292a']
+});
 const hexRGB = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16));
 function gradientMap(src, ramp, mk) {
   const w = src.width, h = src.height, sx = src.getContext('2d').getImageData(0, 0, w, h).data, c = mk(w + 2, h + 2), x = c.getContext('2d'), d = x.createImageData(w + 2, h + 2), p = d.data;

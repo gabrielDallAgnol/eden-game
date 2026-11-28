@@ -1920,3 +1920,10 @@ Guided, a quick player:
 | highland | 1 | 14 | 33 | 65 | 108 | 20 | 1 | 51 | 0 | 13 | 12 | 2/7/6 | 2.7 | 30.2 | 21 | 16.6 | 5 | 1.2 | 374 | 92 | 25.2 | 2.4 | 4.285714285714286 (7) | 71/0/0/1/22 | 61 | 5 | 17 | 0 | 0 | 64715 |
 | highland | 2 | 3 | 4 | 53 | 54 | 15 | 6 | 0 | 1 | 11 | 19 | 9/24/5 | 2.5 | 16.9 | 9.5 | 6.5 | 2 | 0.8 | 694 | 79 | 9.8 | 2.6 | 0 (3) | 63/0/0/8/25 | 30 | 3.1 | 13 | 2 | 0 | 45695 |
 | mean |  | 13.6 | 35.1 | 232 | 237 | 59.5 | 3 | 5.4 | 0.3 | 13.7 | 15.6 |  | 2.6 | 20.7 | 18.2 | 9.7 | 18.4 | 1.2 | 3093.2 | 106 | 23.5 | 4 |  |  | 49 | 4.8 | 22.9 | 2.4 | 0 | 84316.7 |
+
+## The look test: a calmer, real-scale valley (2026-11-28)
+
+What changed (owner's request, after Land & Liege; all behind `?look=new`, remembered on the device; `?look=classic` is unchanged): cast shadows from one sun for trees, houses, props, people and beasts, drawn in one layer laid over the ground (blue-grey on snow, none at night, half under cloud, longer at dawn, dusk and in winter); tree crowns turn see-through only for people and only up close; an olive meadow with a fine grain instead of lime and brown blotches, dull teal water with a thin pale edge, rare and short blossom, trees turning one by one in autumn; the map edge continues as land fading into haze instead of a dark void and a cliff; beasts and rocks at about 0.6 of their size; cottages in thatch, slate and tile, no bare dirt square under buildings; fields as one patch with furrows, a colour from the real crop (turned earth, green, gold, stubble, snow) and a headland of rough grass, shrubs or a dry-stone line.
+- **Checked.** The same valley at year 60 in both looks: no console errors; desktop far zoom 57 fps in the new look against 53 classic; `groundCheck()` 0 differences in both looks. Each part was built in its own copy with before/after pictures and merged here (five overlapping lines resolved by keeping both sides).
+- **Not done.** Not seen on a phone. Speed fixes from `docs/` speed check not yet applied. A second round of tuning against the reference pictures.
+- **No table.** The simulation is unchanged.

@@ -10,6 +10,18 @@ const SMALL = 4;   /* small children (the tot sprite) until this age; grown at t
 const qs = new URLSearchParams(location.search), seed = +(qs.get('seed') || 1 + Math.floor(Math.random() * 9999));
 /* the look test (2026-11-28): every change of the new look is behind this, so the classic look stays as it was */
 const NEWLOOK = window.EDEN_LOOK === 'new';
+/* the look test: a crisp smaller copy of a picture, made once and kept (A.shrink), and of a whole look of a creature
+   (frames, poses, their width and height) */
+const shrunkPics = new WeakMap();
+const shrunkPic = (c, f) => { let m = shrunkPics.get(c); if (!m) shrunkPics.set(c, m = A.shrink(c, f)); return m; };
+const shrunkDeep = (v, f) => {
+  if (!v || typeof v !== 'object') return v;
+  if (v.getContext) return shrunkPic(v, f);
+  if (Array.isArray(v)) return v.map(o => shrunkDeep(o, f));
+  const o = {}; for (const k in v) if (typeof v[k] !== 'function') o[k] = shrunkDeep(v[k], f);
+  if (o.r && o.r[0] && o.r[0].getContext) { o.w = o.r[0].width; o.h = o.r[0].height; }
+  return o;
+};
 let landKept = ''; try { landKept = localStorage.getItem('eden.land') || ''; } catch (e) { /* no storage: the address decides */ }
 const landQ = qs.get('land') || landKept || 'wide';
 let bandsKept = 0; try { bandsKept = +localStorage.getItem('eden.bands') || 0; } catch (e) { /* no storage */ }
@@ -129,6 +141,34 @@ const C = {
   kerb: rgb('#7d776c'), mortar: rgb('#6f6a60'), cob1: rgb('#b3aea2'), cob2: rgb('#a09b90'), cob3: rgb('#c2bdb1'), grav1: rgb('#bdb39a'), grav2: rgb('#a89e86'), grav3: rgb('#cfc6ae'),
   cl1: rgb('#8a6444'), cl2: rgb('#765338'), cl3: rgb('#5f412c'), cl4: rgb('#4a3222'), clEdge: rgb('#3a2619'), clGrass: rgb('#5f8a3c')
 };
+/* THE NEW LOOK'S GROUND (the look test, 2026-11-28): calm colours after Land & Liege. Bare earth and ways a soft grey-brown, water a
+   dull teal with a thin pale edge in place of the white foam, snow white with a little blue, the flowers in the sward quieter */
+if (NEWLOOK) Object.assign(C, {
+  deep: rgb('#2f5759'), mid: rgb('#355e5f'), shal: rgb('#3f6967'), foam: rgb('#7f9f97'), glint: rgb('#4c7875'),
+  ice: rgb('#c4d0d8'), ice2: rgb('#d9e1e7'), iceCrack: rgb('#9fb2c0'),
+  bankLine: rgb('#3c4632'), sand: rgb('#8c8a6a'), sandWet: rgb('#7a785e'),
+  dry1: rgb('#8e8166'), dry2: rgb('#837760'), earth1: rgb('#85785f'), earth2: rgb('#796d58'), wet1: rgb('#6f6553'), wet2: rgb('#655c4c'), mud: rgb('#5a5245'), puddle: rgb('#55706f'), puddle2: rgb('#62797a'),
+  flowerW: rgb('#e4e0cf'), flowerY: rgb('#d2bb62'), flowerP: rgb('#c09aa8'), flowerR: rgb('#ad634f'),
+  snow: rgb('#eef2f7'), snow2: rgb('#dfe5ee'), snow3: rgb('#cad3e0'), frost: rgb('#cfd8cf'),
+  yard1: rgb('#958a72'), yard2: rgb('#887d68'), floor: rgb('#76695a'),
+  floodA: rgb('#4f7a7c'), floodB: rgb('#5a8586'),
+  path1: rgb('#958871'), path2: rgb('#877b67'), pathEdge: rgb('#7c7b5e'),
+  grav1: rgb('#aaa391'), grav2: rgb('#999282'), grav3: rgb('#b7b09e'),
+  stone1: rgb('#8b887c'), stone2: rgb('#7b786e'), stone3: rgb('#9c998d'), earthA: rgb('#857862'), earthB: rgb('#776b58')
+});
+/* the new look's sward: one olive meadow, its tone nudged by how wet the ground is (dry olive-gold to lush), how grazed (a browner olive),
+   the season (green; turning a dull straw as the days shorten and cool, and still so in a cold spring, in three steps; grey-green under
+   frost) and the shade of trees, each pixel one of five close tones so the grass has a fine, even grain. Made once, read per pixel */
+const MEAD = NEWLOOK ? (() => {
+  const hex = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)), mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
+  const dry = hex('#6f7845'), mid = hex('#5e7843'), lush = hex('#52713e'), worn = hex('#6a704a'), fro = hex('#7d8670'), turned = hex('#7f7646'), TONE = [0.86, 0.94, 1, 1.06, 1.13];
+  const L = new Uint32Array(5 * 4 * 8 * 8 * 5);
+  for (let f = 0; f < 5; f++) for (let s = 0; s < 4; s++) for (let e = 0; e < 8; e++) for (let w = 0; w < 8; w++) {
+    let c = w < 4 ? mix(dry, mid, w / 4) : mix(mid, lush, (w - 4) / 3); c = mix(c, worn, e / 7 * 0.75); c = f === 4 ? mix(c, fro, 0.75) : mix(c, turned, f / 3 * 0.8);
+    c = [c[0] * (1 - 0.075 * s), c[1] * (1 - 0.065 * s), c[2] * (1 - 0.03 * s)];
+    for (let t = 0; t < 5; t++) { const k = TONE[t]; L[((((f * 4 + s) * 8 + e) * 8 + w) * 5) + t] = (0xff000000 | (Math.min(255, c[2] * k) << 16) | (Math.min(255, c[1] * k) << 8) | Math.min(255, c[0] * k)) >>> 0; }
+  }
+  return L; })() : null;
 /* the fields, smoothed to 8 samples a tile, are held only for the chunk being painted: CB x CB samples, its corner at cbx, cby */
 const BN = N * 8, CB = 16 * 8,
   mkB = () => new Float32Array(CB * CB),
@@ -145,10 +185,14 @@ const BN = N * 8, CB = 16 * 8,
   bKn = mkB(),
   bHt = mkB(),
   roadF = new Float32Array(N * N);
+/* the new look's stony ground, smoothed like the rest */
+const bRk = NEWLOOK ? mkB() : null;
 const knownF = new Float32Array(N * N);
 /* the ground a building takes: its whole lot is a trodden yard, the floor under the roof bare earth (1 = yard, 2 = floor) */
 const lotMask = new Uint8Array(N * N);
-function syncLots() { lotMask.fill(0); for (const q of allSites()) { if (q.kind === 'tent') continue; /* a tent is pitched on the grass: only a built house marks the ground under and round it */ const well = q.kind === 'well'; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = q.x + dx, y = q.y + dy; if (x < 0 || y < 0 || x >= N || y >= N) continue; const i = y * N + x; if (W.water[i]) continue; if (!dx && !dy) lotMask[i] = 2; else if (!well && !W.field[i]) lotMask[i] = Math.max(lotMask[i], 1); } } }
+function syncLots() { lotMask.fill(0); for (const q of allSites()) { if (q.kind === 'tent') continue; /* a tent is pitched on the grass: only a built house marks the ground under and round it */ const well = q.kind === 'well'; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = q.x + dx, y = q.y + dy; if (x < 0 || y < 0 || x >= N || y >= N) continue; const i = y * N + x; if (W.water[i]) continue; if (!dx && !dy) lotMask[i] = 2; else if (!well && !W.field[i]) lotMask[i] = Math.max(lotMask[i], 1); }
+  /* the look test: in the new look the yard is meadow; only the ground before the door is worn. The door faces as the house is drawn: +y, or +x when mirrored (3, 4) */
+  if (NEWLOOK && !well) { const toFire = (camp.x - camp.y) - (q.x - q.y), flip = toFire > 0.5 || (Math.abs(toFire) <= 0.5 && q.id % 2 === 1), x = q.x + (flip ? 1 : 0), y = q.y + (flip ? 0 : 1); if (x < N && y < N) { const i = y * N + x; if (lotMask[i] === 1) lotMask[i] = flip ? 4 : 3; } } } }
 const scar = new Float32Array(N * N), waterF = new Float32Array(N * N), trail = new Float32Array(N * N), cellT = new Float32Array(N * N);
 for (let i = 0; i < N * N; i++) waterF[i] = W.water[i];
 let cbx = 0, cby = 0, cbFor = null;
@@ -172,13 +216,98 @@ function chunkFields(ch) {
   cbx = ch.i * CB; cby = ch.j * CB; cbFor = ch;
   for (let i = 0; i < N * N; i++) knownF[i] = W.known[i];
   for (const [src, dst] of [[W.height, bHt], [knownF, bKn], [waterF, bWt], [W.fert, bFe], [roadF, bRd], [W.grass, bG], [W.snow, bS], [W.soil, bM], [W.flood, bF], [W.tree, bT], [trail, bTr], [scar, bSc]]) blur(src, dst);
+  if (NEWLOOK && W.rock) blur(W.rock, bRk);
 }
-let gRipe = 0, gWarm = false, campOn = true;
-function groundState() { gRipe = T0.sown && T0.cropWarm > 0 ? clamp(T0.cropWarm / 5.6, 0, 1) : 0; gWarm = S.air > 9; campOn = S.popPeople > 0 || T0.huts > 0; }
+let gRipe = 0, gWarm = false, campOn = true, gPhase = 0;
+/* the new look: how far the grass has turned (0 green to 3 straw) at a warmth, as the days shorten (from 13 degrees down to 6) or in a
+   spring still cold (below 6 degrees); d dithers between the steps */
+let gFall = false, gTurn = 0;
+const seasonStep = (T, d) => { const k = gFall ? (13 - T) / 7 : (6 - T) / 5; return clamp((k * 3 + 0.5 + d) | 0, 0, 3); };
+/* THE NEW LOOK'S FIELDS (look test): a household's sown tiles are one patch, ploughed in furrows that run the same way over the
+   whole patch (along its longer side), coloured by where the crop is in its year: turned earth, green rows, gold, pale stubble,
+   snow with the furrows showing through. Round the patch runs a headland of rough grass and low shrubs, or a dry-stone line on
+   stony ground. fieldDir: per tile, which way that patch's furrows run (0 along x, 1 along y); set from the fields in startPaint */
+const fieldDir = NEWLOOK ? new Uint8Array(N * N) : null;
+const FC = NEWLOOK ? {
+  earth: rgb('#7a6248'), earthHi: rgb('#8b7355'), earthLo: rgb('#5c4835'),
+  sprout: rgb('#7f9348'), green: rgb('#6d8a3f'), greenHi: rgb('#7e9a4a'), greenLo: rgb('#55702f'),
+  turn: rgb('#9a9a4c'), turnHi: rgb('#aaa758'), turnLo: rgb('#7f7f3c'),
+  gold: rgb('#c2a35e'), goldHi: rgb('#d0b36d'), goldLo: rgb('#a58848'),
+  stub: rgb('#b7a77a'), stubHi: rgb('#c6b78b'), stubLo: rgb('#998a62'),
+  leaf: rgb('#4f7a35'), leafHi: rgb('#6a9444'),
+  head: rgb('#808f4a'), head2: rgb('#738443'), weed: rgb('#a3a556'), weedY: rgb('#c9b85a'),
+  shrub: rgb('#3f5a2b'), shrubHi: rgb('#557336'), shrubLo: rgb('#2c3f1e'),
+  stone: rgb('#9a958a'), stoneHi: rgb('#b3aea2'), stoneLo: rgb('#6c675e'),
+  twig: rgb('#77695a'), twigLo: rgb('#54493e'), snowF: rgb('#d4dce6'), snowR: rgb('#eef2f7')
+} : null;
+let fRow = 0;   /* what the last field pixel was: 0 a furrow, 1 the crop between, 2 headland grass, 3 a shrub (bare twigs in the snow), 4 a stone (stands out of the snow) */
+function syncFieldDir() {
+  const F = W.field, O = W.owner, seen = new Uint8Array(N * N), q = [];
+  for (let s0 = 0; s0 < N * N; s0++) {
+    if (!F[s0] || seen[s0]) continue;
+    q.length = 0; q.push(s0); seen[s0] = 1; let x0 = N, x1 = 0, y0 = N, y1 = 0;
+    for (let h = 0; h < q.length; h++) {
+      const i = q[h], x = i % N, y = (i / N) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      for (const j of [x > 0 ? i - 1 : -1, x < N - 1 ? i + 1 : -1, y > 0 ? i - N : -1, y < N - 1 ? i + N : -1]) if (j >= 0 && F[j] && !seen[j] && O[j] === O[i]) { seen[j] = 1; q.push(j); }
+    }
+    const d = x1 - x0 > y1 - y0 ? 0 : y1 - y0 > x1 - x0 ? 1 : (hash(s0, 41) < 0.5 ? 0 : 1);
+    for (const i of q) fieldDir[i] = d;
+  }
+}
+/* the patch ends here unless the neighbour is a field of the same household */
+const fieldEdge = (ci, j) => j < 0 || !W.field[j] || W.owner[j] !== W.owner[ci] || lotMask[j] > 0;
+function fieldCol(pxx, py, fx, fy, ci, g, n, n2, jn) {
+  const x = ci % N, y = (ci / N) | 0, ux = fx - x, uy = fy - y;
+  /* the headland: how near this pixel is to a side of the tile where the patch ends */
+  let e = 1;
+  if (ux < 0.16 && fieldEdge(ci, x > 0 ? ci - 1 : -1)) e = Math.min(e, ux);
+  if (ux > 0.84 && fieldEdge(ci, x < N - 1 ? ci + 1 : -1)) e = Math.min(e, 1 - ux);
+  if (uy < 0.16 && fieldEdge(ci, y > 0 ? ci - N : -1)) e = Math.min(e, uy);
+  if (uy > 0.84 && fieldEdge(ci, y < N - 1 ? ci + N : -1)) e = Math.min(e, 1 - uy);
+  if (e < 0.17 + jn * 0.04) {
+    if (W.rock[ci] > 0.1) {   /* a dry-stone line: stones a few pixels long, dark joints between */
+      const r = (py >> 1), k = ((pxx + (r & 1) * 2) >> 2), hv = hash(k * 7 + r, 53);
+      fRow = 4; if (((pxx + (r & 1) * 2) & 3) === 0) return FC.stoneLo; return py & 1 ? (hv > 0.5 ? FC.stone : FC.stoneLo) : hv > 0.6 ? FC.stoneHi : FC.stone;
+    }
+    /* rough grass with weeds, and low shrubs along it in clumps */
+    const bl = blot[((py >> 1) & (NT - 1)) * NT | (pxx >> 1) & (NT - 1)];
+    if (e < 0.085 && bl > 60) { fRow = 3; return e < 0.02 || (e > 0.07 && n2 < 120) ? FC.shrubLo : n2 > 190 ? FC.shrubHi : n2 < 40 ? FC.shrubLo : FC.shrub; }   /* a low hedge on the very edge, with gaps */
+    if (bl > 170 && e < 0.12) { fRow = 3; return n2 > 200 ? FC.shrubHi : FC.shrub; }   /* and a bush grown out of it here and there */
+    fRow = 2; if (n2 > 246) return n > 140 ? FC.weedY : FC.weed; return n2 > 150 ? FC.head2 : FC.head;
+  }
+  /* the furrows: lines on a 2:1 slope, one pixel a column, every third row, the same way over the whole patch */
+  const v = fieldDir[ci] ? 2 * py + pxx : 2 * py - pxx, ph = ((v % 6) + 6) % 6, line = ph < 2, hi = ph >= 4;
+  fRow = line ? 0 : 1;
+  const bare = g + (blot[((py >> 2) & (NT - 1)) * NT | (pxx >> 2) & (NT - 1)] - 128) / 4200 < 0.07;   /* what the beasts have eaten off the field (or never came up) shows as earth */
+  let a, b, c;   /* the body, its lit row and its furrow */
+  if (gPhase === 2) { a = FC.stub; b = FC.stubHi; c = FC.stubLo; }
+  else if (gPhase === 1 && gRipe > 0 && !bare) {
+    if (W.crop[ci]) {   /* greens: leafy clumps along the rows on earth */
+      if (line) return FC.earthLo; const leafy = gRipe > 0.2 && ((pxx >> 1) & 1) === 0;
+      return leafy ? (hi ? FC.leafHi : FC.leaf) : hi ? FC.earthHi : FC.earth;
+    }
+    if (gRipe < 0.2) { a = FC.earth; b = FC.sprout; c = FC.earthLo; }
+    else if (gRipe < 0.6) { a = FC.green; b = FC.greenHi; c = FC.greenLo; }
+    else if (gRipe < 0.85) { a = FC.turn; b = FC.turnHi; c = FC.turnLo; }
+    else { a = FC.gold; b = FC.goldHi; c = FC.goldLo; }
+  } else { a = FC.earth; b = FC.earthHi; c = FC.earthLo; }
+  let col = line ? c : hi ? b : a;
+  if (n2 > 232) col = mulc(col, 1.06); else if (n2 < 22) col = mulc(col, 0.93);
+  return col;
+}
+/* snow on a field: white, the furrows still drawn under it, shrubs and stones standing out */
+function fieldSnow(pxx, py, fx, fy, ci, g, n, n2, jn) { const col = fieldCol(pxx, py, fx, fy, ci, g, n, n2, jn); return fRow === 4 ? mulc(col, 1.18) : fRow === 3 ? (n2 > 150 ? C.snow2 : n2 > 70 ? FC.twig : FC.twigLo) : fRow === 0 ? FC.snowF : n2 > 200 ? FC.snowR : C.snow; }
+function groundState() { gRipe = T0.sown && T0.cropWarm > 0 ? clamp(T0.cropWarm / 5.6, 0, 1) : 0; gWarm = S.air > 9; campOn = S.popPeople > 0 || T0.huts > 0; gPhase = T0.resting ? 2 : T0.sown ? 1 : 0; }
 // The whole land is drawn. (The owner chose not to hide unseen land: the settlement's 'known' record stays in the
 // simulation, but the view does not fade it into the dark. SHOW_ALL = false brings the fade back.)
 const SHOW_ALL = true;
 function colorAt(pxx, py) {
+  if (NEWLOOK) { /* past the near edges the new look's land runs on a tile or so, mirrored from just inside, thinning out in a scatter of
+      pixels into the land beyond (drawBeyond), so the map has no hard rim there; read within the chunk being painted */
+    const u = (pxx - OX) / (TW / 2), v = (py - OY) / (TH / 2), fx = (u + v) / 2, fy = (v - u) / 2;
+    if ((fx >= N || fy >= N) && fx >= 0 && fy >= 0) { const d = Math.max(fx - N, fy - N); if (d >= FRINGE || noise2[((py & (NT - 1)) * NT) | (pxx & (NT - 1))] < d / FRINGE * 255) return 0;
+      const tx0 = cbx / 8, ty0 = cby / 8, mx = clamp(fx >= N ? 2 * N - fx : fx, tx0 + 0.05, Math.min(N, tx0 + CT) - 0.05), my = clamp(fy >= N ? 2 * N - fy : fy, ty0 + 0.05, Math.min(N, ty0 + CT) - 0.05);
+      pxx = Math.round(isoX(mx, my)); py = Math.round(isoY(mx, my)); } }
   let c = colorAt0(pxx, py); if (!c) return 0;
   const v = (py - OY) / (TH / 2), u = (pxx - OX) / (TW / 2), fx = (u + v) / 2, fy = (v - u) / 2;
   let k;
@@ -188,7 +317,7 @@ function colorAt(pxx, py) {
   if (fx < N && fy < N && !W.water[(fy | 0) * N + (fx | 0)]) {
     /* and its slopes: ground that rises away from the light (which comes from the upper left) is lit, ground that falls away is in shade */
     const xi = fx | 0, yi = fy | 0, H = W.height, hx = H[yi * N + Math.min(N - 1, xi + 1)] - H[yi * N + Math.max(0, xi - 1)], hy = H[Math.min(N - 1, yi + 1) * N + xi] - H[Math.max(0, yi - 1) * N + xi], lit = clamp(hx * 0.28 + hy * 0.12, -1, 1);
-    const h = bHt[(((fy * 8) | 0) - cby) * CB + (((fx * 8) | 0) - cbx)], f = clamp(0.84 + 0.035 * h, 0.8, 1.22) * (1 + 0.2 * lit);
+    const h = bHt[(((fy * 8) | 0) - cby) * CB + (((fx * 8) | 0) - cbx)], f = NEWLOOK ? clamp(0.93 + 0.016 * h, 0.9, 1.1) * (1 + 0.1 * lit) : clamp(0.84 + 0.035 * h, 0.8, 1.22) * (1 + 0.2 * lit);
     const r = Math.min(255, (c & 255) * f), g = Math.min(255, ((c >>> 8) & 255) * f), b = Math.min(255, ((c >>> 16) & 255) * f);
     c = (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
   }
@@ -205,10 +334,30 @@ function knownAt(x, y) {
   const fx = clamp(x - 0.5, 0, N - 1), fy = clamp(y - 0.5, 0, N - 1), x0 = fx | 0, y0 = fy | 0, x1 = Math.min(N - 1, x0 + 1), y1 = Math.min(N - 1, y0 + 1), u = fx - x0, v = fy - y0, K = W.known;
   return (K[y0 * N + x0] * (1 - u) + K[y0 * N + x1] * u) * (1 - v) + (K[y1 * N + x0] * (1 - u) + K[y1 * N + x1] * u) * v;
 }
+/* where water meets land: the foam line, the dark line of the bank and the wet margin (the new look: a thin pale edge, a narrow margin) */
+const FRINGE = 1.4, WFOAM = NEWLOOK ? 0.525 : 0.57, WBANK = NEWLOOK ? 0.475 : 0.455, WSAND = NEWLOOK ? 0.41 : 0.36;
+/* the new look's ground at a pixel that is not water, field or way: the sward of MEAD, earth showing through it in specks where it is
+   grazed or trodden bare, and grey stony ground where the land is rock, edged in a scatter rather than a line */
+function meadowAt(p, pxx, py, b, g, m, T, n, n2, jn) {
+  const d1 = (n2 & 15) / 16 - 0.47, d2 = (n2 >> 4) / 16 - 0.47, bl = blot[((py >> 1) & (NT - 1)) * NT | (pxx >> 1) & (NT - 1)], tf = tuft[p], fr = T < 0 ? 1 : 0, si = fr ? 4 : seasonStep(T, d1);
+  if (fr && tf === 1) return C.frost;
+  if (g < 0.13 && ((n * 7 + n2) & 255) < (0.13 - g) * 700) return n2 > 140 ? C.earthB : C.earthA;
+  let w = (m - 0.42) * 9 + (bFe[b] - 0.75) * 3 + (bl > 170 ? 0.8 : bl < 86 ? -0.8 : 0) + d1; w = w < 0 ? 0 : w > 7 ? 7 : w | 0;
+  let e = (0.3 - g) * 26 + jn * 2 + d2; e = e < 0 ? 0 : e > 7 ? 7 : e | 0;
+  let s = (bT[b] - 0.3) * 6 + d1; s = s < 0 ? 0 : s > 3 ? 3 : s | 0;
+  const t = tf === 1 ? 4 : tf === 2 ? 0 : n < 36 ? 0 : n < 100 ? 1 : n < 196 ? 2 : n < 242 ? 3 : 4;
+  if (gWarm && g > 0.5 && m > 0.35 && n2 === 7) return n < 64 ? C.flowerW : n < 128 ? C.flowerY : n < 192 ? C.flowerP : C.flowerR;
+  const c = MEAD[((((si * 4 + s) * 8 + e) * 8 + w) * 5) + t], rk = bRk[b];
+  if (rk < 0.22) return c;
+  /* stony ground: the sward thinned to grey, as much as there is rock, in the same fine grain */
+  const q = Math.min(0.72, (rk - 0.22) * 1.6), st = t < 2 ? C.stone2 : t > 3 ? C.stone3 : C.stone1;
+  return (0xff000000 | ((((c >>> 16) & 255) * (1 - q) + ((st >>> 16) & 255) * q) << 16) | ((((c >>> 8) & 255) * (1 - q) + ((st >>> 8) & 255) * q) << 8) | ((c & 255) * (1 - q) + (st & 255) * q)) >>> 0;
+}
 function colorAt0(pxx, py) {
   const p = ((py & (NT - 1)) * NT) | (pxx & (NT - 1)), v = (py - OY) / (TH / 2), u = (pxx - OX) / (TW / 2), fx = (u + v) / 2, fy = (v - u) / 2;
   if (fx < 0 || fy < 0) return 0;
   if (fx >= N || fy >= N) {                                                    // the cut edge of the land
+    if (NEWLOOK) return 0;   /* the new look has no cut edge: the land goes on beyond it (drawBeyond) */
     const d = Math.max(fx - N, fy - N) * TH; if (fx - CLIFF / TH >= N || fy - CLIFF / TH >= N || fx - d / TH < 0 || fy - d / TH < 0) return 0;
     const n = noise[p]; return d < 3 ? C.clGrass : d > CLIFF - 2 ? C.clEdge : d < 12 ? (n > 200 ? C.cl2 : C.cl1) : d < 26 ? (n > 190 ? C.cl3 : C.cl2) : (n > 180 ? C.cl4 : C.cl3);
   }
@@ -218,21 +367,24 @@ function colorAt0(pxx, py) {
     if (T < -3) col = n2 > 248 ? C.iceCrack : n > 170 ? C.ice2 : C.ice;
     else { /* clean bands by depth, a broken ripple line off the shore, and strokes of light on open water */
       const w0 = bWt[b], wv = wave[p];
-      col = w < 0.57 ? C.foam : w0 > 0.88 ? C.deep : w0 > 0.7 ? C.mid : C.shal;
-      if (w >= 0.57) { if (w0 > 0.63 && w0 < 0.655 && blot[p] > 96) col = C.glint;
+      col = w < WFOAM ? C.foam : w0 > 0.88 ? C.deep : w0 > 0.7 ? C.mid : C.shal;
+      if (w >= WFOAM) { if (w0 > 0.63 && w0 < 0.655 && blot[p] > 96) col = C.glint;
         else if (wv === 2 && w0 > 0.7) col = mulc(col, 0.93); } }   /* the strokes of light themselves move: drawFlow */
     if (bS[b] * 3 > 0.6 && T < -3 && n > 110) col = C.snow;
     return col;
   }
-  if (w > 0.455) return C.bankLine;
+  if (w > WBANK) return C.bankLine;
   const m = bM[b] + jn * 0.18, g = bG[b];
-  col = m < 0.28 ? (n2 > 215 ? C.dry2 : C.dry1) : m < 0.78 ? (n2 > 215 ? C.earth2 : C.earth1) : m < 1.08 ? (n2 > 215 ? C.wet2 : C.wet1) : (n2 > 150 ? C.puddle2 : C.puddle);
-  if (w > 0.36) col = m > 0.85 ? C.sandWet : C.sand;
+  col = NEWLOOK ? meadowAt(p, pxx, py, b, g, m, T, n, n2, jn) : m < 0.28 ? (n2 > 215 ? C.dry2 : C.dry1) : m < 0.78 ? (n2 > 215 ? C.earth2 : C.earth1) : m < 1.08 ? (n2 > 215 ? C.wet2 : C.wet1) : (n2 > 150 ? C.puddle2 : C.puddle);
+  if (w > WSAND) col = m > 0.85 ? C.sandWet : C.sand;
   else if (T0.ditch && T0.ditch[ci] && (((pxx + py * 2) >> 2) & 3) === 1) col = n2 > 160 ? C.puddle2 : C.puddle;   /* a ditch, water running in its cut (F7) */
   else if (W.field[ci]) {
+    if (NEWLOOK) col = fieldCol(pxx, py, fx, fy, ci, g, n, n2, jn);
+    else {
     const row = ((pxx + py * 2) >> 2) & 3; col = row === 0 ? C.furrow : C.tilled;
     if (row !== 0 && g * 1.5 + jn * 0.4 > 0.35) col = gRipe > 0.8 ? C.crop3 : gRipe > 0.45 ? C.crop2 : gRipe > 0 ? C.crop1 : C.stubble;
-  } else if (g * 1.6 + jn * 0.22 > 0.3 && m < 1.12) {
+    }
+  } else if (!NEWLOOK && g * 1.6 + jn * 0.22 > 0.3 && m < 1.12) {
     const patch = bFe[b] + jn * 0.08 > 0.72;
     if (T < 0) col = patch ? C.froB : C.froA; else if (m < 0.3) col = patch ? C.dryB : C.dryA; else if (m > 0.8 && g > 0.5) col = patch ? C.lushB : C.lushA; else col = patch ? C.gB : C.gA;
     if (bT[b] + jn * 0.2 > 0.5) col = patch ? C.shadeB : C.shadeA;
@@ -245,7 +397,11 @@ function colorAt0(pxx, py) {
   { const pd = W.pit ? W.pit[ci] : 0;
     if (pd > 0.04) { const e = Math.max(Math.abs(fx % 1 - 0.5), Math.abs(fy % 1 - 0.5)) * 2, inner = 1 - e; if (inner < 0.12 + 0.5 * pd) { const lv = Math.floor(inner / 0.12); col = e > 0.92 ? C.pitRim : lv <= 0 ? C.pitRim : lv === 1 ? C.pit1 : lv === 2 ? C.pit2 : pd > 0.7 && lv >= 4 ? C.pitFloor : C.pit3; } } }
   /* the yard of a building and the floor under it */
-  { const lm = lotMask[ci]; if (lm === 2) col = n2 > 200 ? C.yard2 : C.floor; else if (lm === 1) col = n2 > 215 ? C.yard2 : C.yard1; }
+  { const lm = lotMask[ci];
+    if (!NEWLOOK) { if (lm === 2) col = n2 > 200 ? C.yard2 : C.floor; else if (lm === 1) col = n2 > 215 ? C.yard2 : C.yard1; }
+    /* the look test: the floor only under the building itself, a worn patch before the door, the rest of the yard left as meadow */
+    else if (lm === 2) { const e = Math.max(Math.abs(fx % 1 - 0.5), Math.abs(fy % 1 - 0.5)) * 2; if (e < 0.72 + jn * 0.35) col = n2 > 200 ? C.yard2 : C.floor; }
+    else if (lm >= 3) { const a = lm === 3 ? fy % 1 : fx % 1, s = Math.abs((lm === 3 ? fx % 1 : fy % 1) - 0.5); if (a < 0.78 + jn * 0.3 && s < 0.2 + jn * 0.16 + (0.78 - a) * 0.22) col = n2 > 205 ? C.path2 : a > 0.62 ? C.pathEdge : C.path1; } }
   // footpaths worn by people, and the trodden ground of the camp
   if (!W.field[ci]) {
     let worn = bTr[b] + jn * 0.16;
@@ -266,7 +422,7 @@ function colorAt0(pxx, py) {
   }
   const sc = bSc[b] * 1.3 + jn * 0.35; if (sc > 0.45 && n2 < clamp(sc, 0, 1) * 255) col = n > 242 && sc > 1 ? C.ember : n > 120 ? C.ash : C.ash2;
   const s = bS[b];
-  if (s > 0.012) { if (s * 4.5 + jn * 0.5 > 0.42) col = n2 > 240 ? C.snow3 : n2 > 190 ? C.snow2 : C.snow; else if (n2 > 220) col = C.frost; }
+  if (s > 0.012) { if (s * 4.5 + jn * 0.5 > 0.42) col = NEWLOOK && W.field[ci] && lotMask[ci] === 0 ? fieldSnow(pxx, py, fx, fy, ci, g, n, n2, jn) : n2 > 240 ? C.snow3 : n2 > 190 ? C.snow2 : C.snow; else if (n2 > 220) col = C.frost; }
   if (bF[b] + jn * 0.2 > 0.45) col = n2 > 128 ? C.floodA : C.floodB;
   return col;
 }
@@ -275,7 +431,8 @@ let paint = null, groundWanted = true;
 let waterSeen = 0;
 /* what a chunk's picture depends on, coarsely: if none of it has moved since the chunk was last painted, it is left alone */
 function chunkSig(ch) {
-  let h = (gRipe * 8 | 0) * 7 + (gWarm ? 3 : 0) + (campOn ? 5 : 0) + T0.pave * 11;
+  let h = (gRipe * 8 | 0) * 7 + (gWarm ? 3 : 0) + (campOn ? 5 : 0) + T0.pave * 11 + (NEWLOOK ? gPhase * 17 : 0);
+  if (NEWLOOK) h = h * 31 + gTurn * 3 + (gFall ? 1 : 0);   /* the new look's grass turns with the season */
   /* what grows and lies on the ground: the chunk's average of each, in steps of 1/24; things that are or are not there
      (ways, fields, pits, water): tile by tile */
   const soft = [W.grass, W.snow, W.soil, W.tree, W.flood, scar, trail], hard = [roadF, waterF, W.field, W.known, lotMask, T0.ditch || waterF], sum = new Float64Array(soft.length + 1);
@@ -295,10 +452,10 @@ function startPaint() {
   /* a pit that filled into a pond changes the water itself */
   if ((S.stat && S.stat.ponds || 0) !== waterSeen) { waterSeen = S.stat.ponds; for (let i = 0; i < N * N; i++) waterF[i] = W.water[i]; }
   for (let i = 0; i < N * N; i++) roadF[i] = T0.road[i];
-  syncLots();
+  syncLots(); if (NEWLOOK) syncFieldDir();
   cbFor = null;   /* the smoothed fields are taken afresh, chunk by chunk, as each is painted */
   for (let i = 0; i < N * N; i++) cellT[i] = W.tempAt(i);
-  groundState();
+  groundState(); if (NEWLOOK) { gFall = !W.daysLengthen(); gTurn = seasonStep(S.air, 0); beyondCheck(); }
   for (const ch of chunks) { const sig = chunkSig(ch); if (!ch.painted || sig !== ch.sig) { ch.stale = true; ch.sig = sig; chunkRepaints++; } else chunkSkips++; }
   paint = { ch: null, row: 0 };
   groundWanted = false;
@@ -323,6 +480,106 @@ function paintSome(rows, all) {
     }
   }
 }
+/* THE LAND BEYOND (the new look): past the edge of the map the land goes on, mirrored from the land just inside it, and fades into a
+   haze. It is painted small (a pixel to BEY world pixels), a few rows a frame, whenever the land at large has turned (frost, snow, the
+   leaves), and drawn enlarged and smoothed behind the ground: one picture a frame, and none while the view is all on the land */
+const BEY = 16, BEY_D = 18, BM = 900, BW = Math.ceil((WW + 2 * BM) / BEY), BH = Math.ceil((WH + 2 * BM) / BEY), BEY_SKY = [196, 206, 203];
+const BEY_FOREST = { green: [58, 80, 48], pine: [44, 66, 46], autumn: [140, 108, 56], bare: [104, 94, 78], snow: [222, 228, 236] };
+let bey = null, beyOld = null, beyPool = null, beyFadeT = -1e9, beyBuild = null, beySig = NaN, beyHaze = [150, 164, 140], beyHazeOld = [150, 164, 140], beyHazeCss = 'rgb(150,164,140)';
+const beyTone = NEWLOOK ? new Uint8Array(N * N * 3) : null;
+/* the look of each tile seen from far off (its ground, trees, snow), and a coarse mark of the season over the whole land: when that
+   mark moves, the land beyond is painted again */
+function beyondCheck() {
+  const falling = !W.daysLengthen(), Q = Math.max(1, (N * N) >> 4); let frz = 0, sno = 0, awk = 0, sr = 0, sg = 0, sb = 0, ne = 0;
+  for (let i = 0; i < N * N; i++) {
+    const T = cellT[i], x = i % N, y = (i / N) | 0; let r, g, b;
+    if (W.water[i]) { const c = T < -3 ? C.ice : C.mid; r = c & 255; g = (c >>> 8) & 255; b = (c >>> 16) & 255; }
+    else {
+      const si = T < 0 ? 4 : seasonStep(T, 0), w = clamp(((W.soil[i] - 0.42) * 9 + (W.fert[i] - 0.75) * 3) | 0, 0, 7), e = clamp(((0.3 - W.grass[i]) * 26) | 0, 0, 7), c = MEAD[((si * 32 + e) * 8 + w) * 5 + 2];
+      r = c & 255; g = (c >>> 8) & 255; b = (c >>> 16) & 255;
+      const tr = clamp((W.tree[i] - 0.15) * 1.6, 0, 1);
+      if (tr > 0) { const awake = W.warmSum[i] > 0, F = W.snow[i] > 0.08 ? BEY_FOREST.snow : W.fert[i] < 0.63 ? BEY_FOREST.pine : awake || (T > 2.5 && !falling) ? BEY_FOREST.green : T > 2.5 ? BEY_FOREST.autumn : BEY_FOREST.bare;
+        const tn = F === BEY_FOREST.green && falling ? clamp((14 - T) / 10, 0, 1) : 0, Au = BEY_FOREST.autumn;   /* the leaves turning, as treeLook has them */
+        r += (F[0] + (Au[0] - F[0]) * tn - r) * tr; g += (F[1] + (Au[1] - F[1]) * tn - g) * tr; b += (F[2] + (Au[2] - F[2]) * tn - b) * tr; if (awake) awk++; }
+      const sn = clamp(W.snow[i] * 4.5, 0, 1); if (sn > 0) { r += (238 - r) * sn; g += (242 - g) * sn; b += (247 - b) * sn; }
+    }
+    beyTone[i * 3] = r; beyTone[i * 3 + 1] = g; beyTone[i * 3 + 2] = b;
+    if (T < 0) frz++; if (W.snow[i] > 0.08) sno++;
+    if (x === 0 || y === 0 || x === N - 1 || y === N - 1) { sr += r; sg += g; sb += b; ne++; }
+  }
+  const sig = (((((frz / Q) | 0) * 31 + ((sno / Q) | 0)) * 31 + ((awk / Q) | 0)) * 8 + (falling ? 4 : 0) + gTurn) * 8 + (falling ? clamp((14 - S.air) / 10 * 6, 0, 6) | 0 : 0);
+  /* a picture being made is finished first (at a fast speed the mark may move every step); the next look after it starts another */
+  if ((sig === beySig && bey) || beyBuild) return;
+  beySig = sig;
+  const haze = [sr / ne * 0.55 + BEY_SKY[0] * 0.45, sg / ne * 0.55 + BEY_SKY[1] * 0.45, sb / ne * 0.55 + BEY_SKY[2] * 0.45].map(Math.round);
+  /* seen from far off the land loses its detail: its tones are smoothed over a few tiles */
+  const tone = new Float32Array(N * N * 3), tmp = new Float32Array(N * N * 3), R2 = 2;
+  for (let pass = 0; pass < 2; pass++) { const src = pass ? tmp : beyTone, dst = pass ? tone : tmp;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) for (let c = 0; c < 3; c++) { let sum = 0, n = 0;
+      for (let k = -R2; k <= R2; k++) { const xx = pass ? x : x + k, yy = pass ? y + k : y; if (xx < 0 || yy < 0 || xx >= N || yy >= N) continue; sum += src[(yy * N + xx) * 3 + c]; n++; }
+      dst[(y * N + x) * 3 + c] = sum / n; } }
+  const cvB = beyPool || mkC(BW, BH); beyPool = null;
+  beyBuild = { cv: cvB, img: cvB.getContext('2d').createImageData(BW, BH), row: 0, haze, tone };
+  beyBuild.px = new Uint32Array(beyBuild.img.data.buffer);
+  if (!bey) beyondRows(1e9);   /* the first picture is made at once */
+}
+function beyondRows(budgetMs) {
+  const B = beyBuild; if (!B) return; const t0 = performance.now(), hz = B.haze, tn = B.tone, px = B.px;
+  while (B.row < BH) {
+    const ay = B.row++, wy = -BM + (ay + 0.5) * BEY;
+    for (let ax = 0; ax < BW; ax++) {
+      const wx = -BM + (ax + 0.5) * BEY, u = (wx - OX) / (TW / 2), v = (wy - OY) / (TH / 2), fx = (u + v) / 2, fy = (v - u) / 2;
+      const ox = fx < 0 ? -fx : fx > N ? fx - N : 0, oy = fy < 0 ? -fy : fy > N ? fy - N : 0, d = Math.sqrt(ox * ox + oy * oy);
+      const k = d <= 0 ? 0 : d >= BEY_D ? 1 : 0.05 + 0.95 * ease(d / BEY_D);
+      let r = hz[0], g = hz[1], b = hz[2];
+      if (k < 1) { /* the land just inside the edge, mirrored out, read smoothly between tiles, with a little grain, then into the haze */
+        const mx = clamp((fx < 0 ? -fx : fx >= N ? 2 * N - fx : fx) - 0.5, 0, N - 1.001), my = clamp((fy < 0 ? -fy : fy >= N ? 2 * N - fy : fy) - 0.5, 0, N - 1.001), x0 = mx | 0, y0 = my | 0, ux = mx - x0, uy = my - y0;
+        const t00 = (y0 * N + x0) * 3, t10 = t00 + 3, t01 = t00 + N * 3, t11 = t01 + 3, gr = 0.96 + noise[((ay & (NT - 1)) * NT) | (ax & (NT - 1))] / 255 * 0.08;
+        const lr = ((tn[t00] * (1 - ux) + tn[t10] * ux) * (1 - uy) + (tn[t01] * (1 - ux) + tn[t11] * ux) * uy) * gr, lg = ((tn[t00 + 1] * (1 - ux) + tn[t10 + 1] * ux) * (1 - uy) + (tn[t01 + 1] * (1 - ux) + tn[t11 + 1] * ux) * uy) * gr, lb = ((tn[t00 + 2] * (1 - ux) + tn[t10 + 2] * ux) * (1 - uy) + (tn[t01 + 2] * (1 - ux) + tn[t11 + 2] * ux) * uy) * gr;
+        r = Math.min(255, lr + (r - lr) * k); g = Math.min(255, lg + (g - lg) * k); b = Math.min(255, lb + (b - lb) * k); }
+      px[ay * BW + ax] = (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
+    }
+    if ((ay & 7) === 7 && performance.now() - t0 > budgetMs) return;
+  }
+  B.cv.getContext('2d').putImageData(B.img, 0, 0);
+  if (bey) { if (beyOld) beyPool = beyOld; beyOld = bey; beyFadeT = now; beyHazeOld = beyHaze; }
+  bey = B.cv; beyHaze = B.haze; beyHazeCss = 'rgb(' + beyHaze.join(',') + ')'; beyBuild = null;
+}
+/* the haze, and over it the land beyond, crossfading into its newest picture */
+function drawBeyond(cx, z) {
+  if (beyBuild) beyondRows(2);
+  let fk = 1; if (beyOld) { fk = ease(clamp((now - beyFadeT) / 2600, 0, 1)); if (fk >= 1) { beyPool = beyOld; beyOld = null; } }
+  cx.fillStyle = fk < 1 ? 'rgb(' + beyHaze.map((c, k) => Math.round(beyHazeOld[k] + (c - beyHazeOld[k]) * fk)).join(',') + ')' : beyHazeCss; cx.fillRect(0, 0, cv.width, cv.height);
+  if (!bey) return;
+  /* the picture is drawn only where it shows: for each edge of the land, the part of the view in the band of land beyond that edge
+     (outside it the haze is the plain fill, inside it the ground covers it), as the box round that part */
+  const vw = cv.width / z, vh = cv.height / z, hx = N * TW / 2, hy = N * TH / 2, ym = OY + hy;
+  let drawn = false;
+  for (let e = 0; e < 4; e++) {
+    const su = e & 1 ? 1 : -1, sv = e & 2 ? 1 : -1, a = su / hx, b = sv / hy, c = 1 + su * OX / hx + sv * ym / hy;   /* beyond this edge: a x + b y > c */
+    beyPoly[0] = cam.x; beyPoly[1] = cam.y; beyPoly[2] = cam.x + vw; beyPoly[3] = cam.y; beyPoly[4] = cam.x + vw; beyPoly[5] = cam.y + vh; beyPoly[6] = cam.x; beyPoly[7] = cam.y + vh;
+    let n = clipHalf(beyPoly, 4, -a, -b, -c, beyPoly2); if (n < 3) continue;
+    n = clipHalf(beyPoly2, n, a, b, c + 2 * (BEY_D + 1) / N, beyPoly); if (n < 3) continue;
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let k = 0; k < n; k++) { const px = beyPoly[2 * k], py = beyPoly[2 * k + 1]; if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py; }
+    x0 = Math.max(-BM, x0 - BEY); y0 = Math.max(-BM, y0 - BEY); x1 = Math.min(BW * BEY - BM, x1 + BEY); y1 = Math.min(BH * BEY - BM, y1 + BEY); if (x1 <= x0 || y1 <= y0) continue;
+    if (!drawn) { cx.setTransform(z, 0, 0, z, -Math.round(cam.x * z), -Math.round(cam.y * z)); cx.imageSmoothingEnabled = true; drawn = true; }
+    const sx = (x0 + BM) / BEY, sy = (y0 + BM) / BEY, sw = (x1 - x0) / BEY, sh = (y1 - y0) / BEY;
+    if (beyOld) { cx.drawImage(beyOld, sx, sy, sw, sh, x0, y0, x1 - x0, y1 - y0); cx.globalAlpha = fk; }
+    cx.drawImage(bey, sx, sy, sw, sh, x0, y0, x1 - x0, y1 - y0); cx.globalAlpha = 1;
+  }
+  if (drawn) cx.setTransform(1, 0, 0, 1, 0, 0);
+}
+/* a convex polygon (n points as x, y pairs) cut to the side where a x + b y <= c; the points go into dst, their number is returned */
+const beyPoly = new Float64Array(24), beyPoly2 = new Float64Array(24);
+function clipHalf(src, n, a, b, c, dst) {
+  let m = 0;
+  for (let k = 0; k < n; k++) {
+    const x1 = src[2 * k], y1 = src[2 * k + 1], k2 = (k + 1) % n, x2 = src[2 * k2], y2 = src[2 * k2 + 1], d1 = a * x1 + b * y1 - c, d2 = a * x2 + b * y2 - c;
+    if (d1 <= 0) { dst[m++] = x1; dst[m++] = y1; }
+    if ((d1 < 0 && d2 > 0) || (d1 > 0 && d2 < 0)) { const t = d1 / (d1 - d2); dst[m++] = x1 + (x2 - x1) * t; dst[m++] = y1 + (y2 - y1) * t; }
+  }
+  return m / 2;
+}
 function drawGround(cx) {
   for (const ch of chunks) {
     if (!ch.cv || !chunkVisible(ch)) continue;
@@ -345,9 +602,12 @@ function syncFlow() {
     for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= N || ny >= N) { vx += dx; vy += dy; continue; } const j = ny * N + nx; if (dist[j] < 0) continue; const d = dist[i] - dist[j]; vx += dx * d; vy += dy * d; }
     const l = Math.hypot(vx, vy); if (l > 0.01) { flowX[i] = vx / l; flowY[i] = vy / l; } }
 }
+/* the light on moving water and the wind in the grass: in the new look quieter, the strokes on the water a pale teal, the gusts faint */
+const GUST_NEW = ['rgba(214,224,170,.14)', 'rgba(214,224,170,.2)', 'rgba(214,224,170,.26)', 'rgba(214,224,170,.32)'];
+const FLOW_HI = NEWLOOK ? 'rgba(186,212,204,.55)' : 'rgba(232,248,244,.8)', FLOW_LO = NEWLOOK ? 'rgba(160,192,186,.32)' : 'rgba(200,236,232,.45)', FLOW_UNDER = NEWLOOK ? 'rgba(160,192,186,.28)' : 'rgba(200,236,232,.4)';
 function drawFlow(cx, vis) {
   if (slowMs > 40) return;   /* a device that cannot keep up does without the moving ground */
-  const far = cam.z / dpr < 0.9, GUST = ['rgba(240,250,180,.35)', 'rgba(240,250,180,.5)', 'rgba(240,250,180,.65)', 'rgba(240,250,180,.8)'];
+  const far = cam.z / dpr < 0.9, GUST = NEWLOOK ? GUST_NEW : ['rgba(240,250,180,.35)', 'rgba(240,250,180,.5)', 'rgba(240,250,180,.65)', 'rgba(240,250,180,.8)'];
   if (flowSeen !== waterSeen) { syncFlow(); flowSeen = waterSeen; }
   const z = cam.z, tq = Math.floor(now / 110) * 110, wet = S.precip > 0, road = T0.road;
   let x0 = N, x1 = 0, y0 = N, y1 = 0;
@@ -363,7 +623,7 @@ function drawFlow(cx, vis) {
         const p = (tq * (moving ? 0.00042 : 0.00013) + h * 7.3) % 1, a = Math.sin(p * Math.PI); if (a < 0.3) continue;
         const span = moving ? 1.7 : 0.5, tx = x + 0.5 + (hash(i, k + 3) - 0.5) * 0.8 + (moving ? fx : 0.7) * (p - 0.5) * span, ty = y + 0.5 + (hash(k + 5, i) - 0.5) * 0.8 + (moving ? fy : -0.7) * (p - 0.5) * span;
         if (tx < 0 || ty < 0 || tx >= N || ty >= N || !waterF[(ty | 0) * N + (tx | 0)]) continue;
-        cx.fillStyle = a > 0.8 ? 'rgba(232,248,244,.8)' : 'rgba(200,236,232,.45)'; { const px = Math.round(isoX(tx, ty)), py = Math.round(isoY(tx, ty)), len = moving ? (a > 0.8 ? 8 : 5) : 4; cx.fillRect(px - (len >> 1), py, len, 1); if (moving && a > 0.8) { cx.fillStyle = 'rgba(200,236,232,.4)'; cx.fillRect(px - 1, py + 1, len - 3, 1); } } }
+        cx.fillStyle = a > 0.8 ? FLOW_HI : FLOW_LO; { const px = Math.round(isoX(tx, ty)), py = Math.round(isoY(tx, ty)), len = moving ? (a > 0.8 ? 8 : 5) : 4; cx.fillRect(px - (len >> 1), py, len, 1); if (moving && a > 0.8) { cx.fillStyle = FLOW_UNDER; cx.fillRect(px - 1, py + 1, len - 3, 1); } } }
     } else if (W.grass[i] > 0.45 && !W.field[i] && !lotMask[i] && !road[i] && W.snow[i] < 0.02 && cellT[i] >= 0 && W.tree[i] < 0.5) {
       /* a gust is a band that travels; where it passes, blades catch the light and lean */
       const g = Math.sin(x * 0.42 + y * 0.23 - gt + Math.sin(y * 0.11 + gt * 0.31) * 1.6); if (g < 0.5) continue; const s = (g - 0.5) * 2;
@@ -377,12 +637,15 @@ function repaintCells(x0, y0, x1, y1) {
   x0 = clamp(x0 | 0, 0, N - 1); y0 = clamp(y0 | 0, 0, N - 1); x1 = clamp(x1 | 0, 0, N - 1); y1 = clamp(y1 | 0, 0, N - 1);
   const bx0 = (x0 - 1) * 8, by0 = (y0 - 1) * 8, bx1 = (x1 + 2) * 8, by1 = (y1 + 2) * 8;
   cbFor = null;   /* every chunk this touches takes its smoothed fields afresh */
+  if (NEWLOOK) syncFieldDir();
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) cellT[y * N + x] = W.tempAt(y * N + x);
   groundState();
-  const pxa = clamp(Math.floor(isoX(x0, y1 + 1)), 0, WW - 1),
-    pxb = clamp(Math.ceil(isoX(x1 + 1, y0)), 0, WW - 1),
+  /* the new look: near the near edges, the land mirrored past them (colorAt) is touched up with it */
+  const fe = NEWLOOK && (x1 >= N - 3 || y1 >= N - 3) ? 48 : 0,
+    pxa = clamp(Math.floor(isoX(x0, y1 + 1)) - fe, 0, WW - 1),
+    pxb = clamp(Math.ceil(isoX(x1 + 1, y0)) + fe, 0, WW - 1),
     pya = clamp(Math.floor(isoY(x0, y0)), 0, WH - 1),
-    pyb = clamp(Math.ceil(isoY(x1 + 1, y1 + 1)), 0, WH - 1);
+    pyb = clamp(Math.ceil(isoY(x1 + 1, y1 + 1)) + fe, 0, WH - 1);
   for (const ch of chunks) {
     if (!ch.cv) continue;
     const x0c = Math.max(0, pxa - ch.ox), y0c = Math.max(0, pya - ch.oy), x1c = Math.min(CW, pxb + 1 - ch.ox), y1c = Math.min(CHT, pyb + 1 - ch.oy);
@@ -417,15 +680,19 @@ function treeLook(i, T, awake, snowy, falling) {
   }
   const L = A.trees[(h1 * 4) | 0].big, fr = W.fruit[i] > 0.12 && hash(i, 12) < 0.7; let st;
   if (scar[i] > 0.6) st = 'burnt';
-  else if (awake) st = fr ? 'fruit' : W.soil[i] < 0.26 ? 'dry' : L.blossom && W.warmSum[i] < 1.2 ? 'blossom' : 'green';   // in flower between waking and setting fruit
+  /* the new look: only about one leafy tree in five is of a kind that flowers, and it is in flower for a shorter spell of warmth */
+  else if (awake) st = fr ? 'fruit' : W.soil[i] < 0.26 ? 'dry' : L.blossom && (NEWLOOK ? W.warmSum[i] < 0.6 && hash(i, 14) < 0.22 : W.warmSum[i] < 1.2) ? 'blossom' : 'green';   // in flower between waking and setting fruit
   else if (T > 2.5 && falling) st = fr ? 'goldFruit' : hash(i, 13) < 0.4 ? 'red' : 'gold';
   else if (T > 2.5) st = snowy ? 'snow' : 'green';
   else st = snowy ? 'bareSnow' : 'bare';
+  /* the new look: as the days shorten and cool below 14 degrees, more and more of the leafy trees turn, each at its own point, all by 4 */
+  if (NEWLOOK && (st === 'green' || st === 'fruit') && falling && hash(i, 15) < (14 - T) / 10) st = st === 'fruit' ? 'goldFruit' : hash(i, 13) < 0.4 ? 'red' : 'gold';
   return { base: 'l' + ((h1 * 4) | 0), state: st, img: L[st] };
 }
 /* the season of a leafy plant that is not a tree (bush, tall grass), read from the same causes as treeLook: awake after warmth, dry
    soil, cold with the days shortening, frost */
 function leafState(i, T, falling) {
+  if (NEWLOOK && falling && W.warmSum[i] > 0 && W.soil[i] >= 0.26 && hash(i, 15) < (14 - T) / 10) return hash(i, 13) < 0.4 ? 'red' : 'gold';   /* turning, as the trees do */
   if (W.warmSum[i] > 0) return W.soil[i] < 0.26 ? 'dry' : W.warmSum[i] < 1.2 ? 'spring' : 'plain';
   if (T > 2.5) return falling ? (hash(i, 13) < 0.4 ? 'red' : 'gold') : 'plain';
   return 'frost';
@@ -449,11 +716,12 @@ const FLOWERS = (() => { const mk = (w, h) => { const c = document.createElement
       S0.h.forEach((h, n) => { const bx = 2 + n * 4 + (n % 2 ? 0 : 0), base = 10; for (let q = 0; q < h; q++) p(bx + (lean && q > h * 0.45 ? (q > h * 0.75 ? 2 : 1) : 0), base - q, 1, 1, q < 2 ? '#3f6a30' : S0.stem);
         if (S0.leaf) { p(bx - 1, base - 2, 1, 3, '#3f7a3a'); p(bx + 1, base - 1, 1, 2, '#5fa050'); }
         S0.head(p, bx + (lean ? 2 : 0), base - h); });
+      if (NEWLOOK) return c0;   /* the new look: flowers at their true size, small beside a person */
       const c = mk(26, 22), g2 = c.getContext('2d'); g2.imageSmoothingEnabled = false; g2.drawImage(c0, 0, 0, 26, 22); return c; }); }
   return out; })();
 /* where each flower grows: the herbs where the land put them, the wild ones by the ground (and only on some tiles) */
 function flowerAt(i, x, y, tr, h0) { const hk = W.herb ? W.herb[i] : 0; if (hk) return ['', 'meadowsweet', 'yarrow', 'gentian', 'garlic'][hk];
-  if (W.grass[i] < 0.3 || W.rock[i] > 0.15) return ''; const r = hash(i, 13), meadow = hash((x >> 2) * 7 + 1, (y >> 2) + 5) < 0.3; if (r > (meadow ? 0.45 : 0.03)) return '';   /* in drifts: thick in some meadows, a few anywhere */ const H = W.height[i], wet = W.bank[i];
+  if (W.grass[i] < 0.3 || W.rock[i] > 0.15) return ''; const r = hash(i, 13), meadow = hash((x >> 2) * 7 + 1, (y >> 2) + 5) < 0.3; if (r > (NEWLOOK ? (meadow ? 0.25 : 0.012) : meadow ? 0.45 : 0.03)) return '';   /* in drifts: thick in some meadows, a few anywhere */ const H = W.height[i], wet = W.bank[i];
   return H >= 4.5 && tr < 0.3 ? 'heather' : tr > 0.25 ? 'bluebell' : wet > 0.4 ? 'buttercup' : W.fert[i] < 0.6 ? 'poppy' : 'daisy'; }
 /* the wind: gusts pass over the land in bands (the same that light the grass); a place is in a gust when this is over a half */
 function gustAt(x, y) { const gt = Math.floor(now / 110) * 110 * (S.precip > 0 ? 0.0021 : 0.0012); return Math.sin(x * 0.42 + y * 0.23 - gt + Math.sin(y * 0.11 + gt * 0.31) * 1.6); }
@@ -493,7 +761,7 @@ function wantProps() {
       want.set('t' + i, { kind: 'tree', i, x: px, y: py, base: lk.base + lk.state, stage, img: stageImg(lk.img, stage), dy: 0 }); continue;
     }
     /* what is sown comes up on the field, as far on as the season's warmth has brought it; each plant a little ahead or behind its neighbours */
-    if (W.field[i] && A.crop && ripe > 0 && !snowy) {
+    if (W.field[i] && A.crop && ripe > 0 && !snowy && !(NEWLOOK && !(W.crop && W.crop[i]))) {   /* the new look paints grain into the ground */
       const r = clamp(ripe + (hash(i, 11) - 0.5) * 0.12, 0, 1), k = r < 0.2 ? 0 : r < 0.45 ? 1 : r < 0.8 ? 2 : 3, isGrain = !(W.crop && W.crop[i]) && A.grainCrop;   /* grain as stalks, greens as the leafy plant */
       const img = isGrain ? A.grainCrop[k] : k === 2 && W.soil[i] < 0.26 && A.cropDry ? A.cropDry : A.crop[k];
       want.set('c' + i, { kind: 'crop', i, x: x + 0.5 + jx * 0.3, y: y + 0.5 + jy * 0.3, base: 'c' + k + (img === A.cropDry) + (isGrain ? 'g' : 'v'), img, dy: 3 });
@@ -504,16 +772,18 @@ function wantProps() {
     if ((FN && FN[i]) || lotMask[i]) continue;
     const crowded = [i - 1, i + 1, i - N, i + N].some(j => j >= 0 && j < N * N && ((FN && FN[j]) || W.field[j] || T0.road[j] || built.has(j)));
     /* flowers, while the ground is neither frozen nor under snow: a tile of them is two or three clumps */
-    if (!snowy && T > 2) { const fk = flowerAt(i, x, y, tr, h0); if (fk) { const F = FLOWERS[fk]; for (let n = 0; n < 2; n++) want.set('fl' + i + '.' + n, { kind: 'flower', i, x: x + 0.2 + hash(i, 31 + n) * 0.6, y: y + 0.2 + hash(n + 37, i) * 0.6, base: 'fl' + fk, img: F[0], lean: F[1], dy: 2 }); continue; } }
+    if (!snowy && T > 2) { const fk = flowerAt(i, x, y, tr, h0); if (fk) { const F = FLOWERS[fk]; for (let n = 0, nf = NEWLOOK && !(W.herb && W.herb[i]) ? 1 : 2; n < nf; n++) want.set('fl' + i + '.' + n, { kind: 'flower', i, x: x + 0.2 + hash(i, 31 + n) * 0.6, y: y + 0.2 + hash(n + 37, i) * 0.6, base: 'fl' + fk, img: F[0], lean: F[1], dy: 2 }); continue; } }
     if (!crowded && ((tr >= 0.04 && h0 > 0.78) || (h0 > 0.972 && W.grass[i] > 0.3))) {
       const B = A.bush[(hash(i, 4) * A.bush.length) | 0], ls = snowy ? 'snow' : leafState(i, T, falling), berry = !snowy && ls !== 'frost' && (W.fruit[i] > 0.08 || (W.warmSum[i] > 1.2 && W.warmSum[i] < 7.6 && hash(i, 5) < 0.4));
       /* berries sit on whatever colour the leaves have turned */
       const st = berry ? (ls === 'gold' || ls === 'red' ? ls + 'Berry' : 'berry') : ls;
       want.set('b' + i, { kind: 'bush', i, x: px, y: py, base: 'b' + st, img: B[st] || (berry ? B.berry : B.plain), dy: 4 });
     }
-    else if ((W.rock[i] > 0.2 && hash(i, 7) < 0.25 + W.rock[i] * 0.5) || (h0 < 0.02 && W.fert[i] < 0.75)) {
+    else if ((W.rock[i] > 0.2 && hash(i, 7) < (NEWLOOK ? 0.06 + W.rock[i] * 0.22 : 0.25 + W.rock[i] * 0.5)) || (h0 < 0.02 && W.fert[i] < 0.75)) {
+      /* the look test: in the new look rocks are about 0.6 of their size, and of the scattered ones only some show */
+      if (NEWLOOK && hash(i, 9) < (W.rock[i] > 0.6 ? 0.25 : 0.5)) continue;
       const Rk = A.rock[(hash(i, 6) * A.rock.length) | 0], st = snowy ? 'snow' : (nearWater[i] || W.soil[i] > 0.9) && Rk.wet ? 'wet' : 'plain';
-      want.set('r' + i, { kind: 'rock', i, x: px, y: py, base: 'r' + st, img: Rk[st], dy: 4 });
+      want.set('r' + i, { kind: 'rock', i, x: px, y: py, base: 'r' + st, img: NEWLOOK ? shrunkPic(Rk[st], 0.6) : Rk[st], dy: NEWLOOK ? 2 : 4 });
     }
     else if (nearWater[i] && h0 > 0.4 && h0 < 0.62 && T > -3) want.set('d' + i, { kind: 'reeds', i, x: x + 0.5 + jx * 0.6, y: y + 0.5, base: 'd', img: A.reeds, dy: 2 });
     /* tall grass where the grass has grown long and nothing has grazed it down */
@@ -678,7 +948,9 @@ function storeyed(im, floors) {
 }
 const mirrors = new WeakMap();
 function mirrorOf(im) { let m = mirrors.get(im); if (!m) { m = mkC(im.width, im.height); const x = m.getContext('2d'); x.translate(im.width, 0); x.scale(-1, 1); x.drawImage(im, 0, 0); mirrors.set(im, m); } return m; }
-const dwellImg = (kind, lake, snowy) => A[kind + (lake && (kind === 'hut' || kind === 'house') ? 'Lake' : '') + (snowy ? 'Snow' : '')] || A.hut;
+/* the look test: in the new look a house, hut or tent is one of a few kinds (roof, walls, hue), the same for the same house always */
+const dwellVar = (kind, lake, id) => { if (!NEWLOOK || lake || id === undefined) return null; const V = kind === 'house' ? A.houseVar : kind === 'hut' ? A.hutVar : kind === 'tent' ? A.tentVar : null; return V ? V[((id * 7 + 3) >>> 0) % V.length] : null; };
+const dwellImg = (kind, lake, snowy, id) => { const v = dwellVar(kind, lake, id); if (v) return snowy ? v.snow : v.img; return A[kind + (lake && (kind === 'hut' || kind === 'house') ? 'Lake' : '') + (snowy ? 'Snow' : '')] || A.hut; };
 // well-trodden ways: from the fire to every door, to the well, and down to the nearest water
 let waterSpot = null;
 function wearPaths() {
@@ -756,7 +1028,18 @@ function driftNote() {
     const d = Math.hypot(r.x - (r.a.x + 0.5), r.y - (r.a.y + 0.5)), o = r.a.d.people ? drift.people : drift.animals; o.n++;
     if (d > 1.5) { o.far++; if (!o.ex) o.ex = r.a.sp + ' ' + r.id + ' drawn ' + d.toFixed(1) + ' tiles off, doing ' + (r.a.act && r.a.act.k); } if (d > o.max) o.max = d; }
 }
-const lookOf = a => A.look[a.d.look || a.sp] || (A.look[a.sp] = A.generic(a.d));
+const lookOf0 = a => A.look[a.d.look || a.sp] || (A.look[a.sp] = A.generic(a.d));
+/* the look test, true scale: in the new look animals are drawn at about 0.6 of their size (rabbits and the smallest a
+   little more, so they do not vanish) and people at 0.85, so a cow is a small thing beside a house. Each look is shrunk
+   once, the first time it is wanted, and kept; shadows, the hand's reach and the held pose all read the shrunk size. */
+const scaledLooks = new WeakMap();
+const scaleOf = a => a.d.people ? 0.85 : a.d.mass < 1 ? 0.7 : 0.6;
+const lookOf = !NEWLOOK ? lookOf0 : a => {
+  const L = lookOf0(a); let m = scaledLooks.get(L); if (m) return m;
+  const f = scaleOf(a); m = shrunkDeep(L, f);
+  if (L.make) { const made = new WeakMap(); m.make = (b, st) => { const v = L.make(b, st); let o = made.get(v); if (!o) made.set(v, o = shrunkDeep(v, f)); return o; }; }
+  scaledLooks.set(L, m); return m;
+};
 const jit = (id, k) => (((id * (k ? 53 : 37)) % 11) - 5) * 0.055;
 const endOf = a => ({ x: a.x + 0.5 + jit(a.id, 0), y: a.y + 0.5 + jit(a.id, 1) });
 const kind = a => a.d.people ? 'person' : a.d.mass < 1 ? 'small' : a.d.eats.meat ? 'hunter' : 'grazer';
@@ -1246,9 +1529,20 @@ function knownBox() {
   if (x1 < 0) { x0 = x1 = T0.x; y0 = y1 = T0.y; }
   kBoxT = S.tickNo; return (kBox = { x0, y0, x1, y1 });
 }
+/* the new look keeps the middle of the view over the land, within the smallest diamond from which each corner of the land just comes
+   into view (its tips are where the view's side reaches the land's corner): the land fills the frame wherever it can, the land beyond
+   shows only toward the corners and edges, and every part of the land can still be brought into sight */
+function clampOnLand(vw, vh) {
+  const hx = N * TW / 2, hy = N * TH / 2, ym = OY + hy, ax = vw / 2 / hx, ay = vh / 2 / hy, lu = 1 - ax, lv = 1 - ay;
+  let u = lu > 0 ? (cam.x + vw / 2 - OX) / hx / lu : 0, v = lv > 0 ? (cam.y + vh / 2 - ym) / hy / lv : 0;
+  const a = Math.abs(u), b = Math.abs(v);
+  if (a + b > 1) { const sh = (a + b - 1) / 2; let a2 = a - sh, b2 = b - sh; if (a2 < 0) { a2 = 0; b2 = 1; } else if (b2 < 0) { b2 = 0; a2 = 1; } u = Math.sign(u) * a2; v = Math.sign(v) * b2; }
+  cam.x = OX + (lu > 0 ? u * lu : 0) * hx - vw / 2; cam.y = ym + (lv > 0 ? v * lv : 0) * hy - vh / 2;
+}
 function clampCam() {
   cam.z = clamp(cam.z, minZ(), maxZ());
   const vw = cv.width / cam.z, vh = cv.height / cam.z;
+  if (NEWLOOK) { clampOnLand(vw, vh); return; }
   /* the camera keeps to the land that has been seen */
   const kb = knownBox(), x0 = isoX(kb.x0, kb.y1 + 1), x1 = isoX(kb.x1 + 1, kb.y0), y0 = isoY(kb.x0, kb.y0) - 60, y1 = isoY(kb.x1 + 1, kb.y1 + 1) + CLIFF;
   cam.x = vw >= x1 - x0 ? (x0 + x1 - vw) / 2 : clamp(cam.x, x0 - vw * 0.3, x1 - vw * 0.7);
@@ -1429,6 +1723,117 @@ const put = (im, wx, wy, extra) => { const d = Object.assign({ y: wy, img: im, x
 function lightAt(tod) { // 0 = full day, 1 = full night; tod runs over one day of DAY steps
   if (tod < 0.06) return 1 - tod / 0.06; if (tod < 0.6) return 0; if (tod < 0.76) return (tod - 0.6) / 0.16; if (tod < 0.94) return 1; return 1 - (tod - 0.94) / 0.12;
 }
+/* ---- the new look: shadows cast by one sun ----
+   The sun stands low over the upper left of the screen, so everything that stands throws its shadow to the right and a little
+   toward the viewer, as in the reference pictures. A shadow is worked out once for each picture (castOf) and kept. Each row of
+   the picture's outline is taken as a slice through a round body (a crown, a back, a roof), so its shadow is an ellipse as wide
+   as the slice and half as deep, moved along the ground by the slice's height. The shadows of a frame are drawn into one layer
+   at full strength, so that two which overlap read as one shade, and the layer is laid over the ground once, multiplied: a
+   shadow deepens green grass to a darker green and turns white snow blue grey. */
+const SUN_RUN = 1.2, SUN_DROP = 0.2, SUN_THICK = 0.25, SUN_TINT = 'rgb(104,122,168)', SUN_STRENGTH = 0.64;
+const CAST_S = NEWLOOK ? 1 : 0, CAST_B = NEWLOOK ? 2 : 0;   /* a thing that stands on its foot; a building, on its ground plan */
+const CASTS = { tree: 1, bush: 1, rock: 1, fence: 1, basket: 1, woodpile: 1, bench: 1, prop: 1, pile: 1, logs: 1, cart: 1, seat: 1, den: 1 };
+let castS = new WeakMap(), castB = new WeakMap(), castDue = 0, shC = null;   /* shadows made, by picture; the layer of a frame's shadows */
+/* the shadows are kept side by side on a few large sheets, so that a frame's hundreds of them are drawn from one or two pictures */
+const SHEET = 1024; let sheet = null, sheetX = 0, sheetY = 0, sheetRow = 0, sheets = 0;
+function sheetSlot(w, h) {
+  if (w > SHEET || h > SHEET) return null;
+  if (sheet && sheetX + w > SHEET) { sheetX = 0; sheetY += sheetRow; sheetRow = 0; }
+  if (!sheet || sheetY + h > SHEET) {
+    /* when many sheets have filled (people come and go, each with their own pictures), all shadows are made afresh */
+    if (++sheets > 4) { sheets = 1; castS = new WeakMap(); castB = new WeakMap(); }
+    sheet = mkC(SHEET, SHEET); sheet.x = sheet.getContext('2d'); sheet.x.globalCompositeOperation = 'lighter'; sheet.x.globalAlpha = 1 / 9; sheetX = sheetY = sheetRow = 0;
+  }
+  const r = { a: sheet, sx: sheetX, sy: sheetY }; sheetX += w; if (h > sheetRow) sheetRow = h; return r;
+}
+/* the shadow of a picture: null while it waits its turn to be made, false for a picture that casts none */
+function castOf(im, bld) {
+  const M = bld ? castB : castS; let c = M.get(im); if (c !== undefined) return c;
+  if (performance.now() > castDue) return null;   /* a few new shadows a frame; the rest wait for the next one */
+  c = false; const w = im.width, h = im.height;
+  if (w > 0 && h > 0 && w * h <= 262144) {
+    const t = mkC(w, h), tx = t.getContext('2d', { willReadFrequently: true }); tx.drawImage(im, 0, 0);
+    const a = tx.getImageData(0, 0, w, h).data; let yb = -1;
+    for (let y = h - 1; y >= 0 && yb < 0; y--) for (let x = 0; x < w; x++) if (a[(y * w + x) * 4 + 3] > 100) { yb = y; break; }
+    if (yb >= 0) {
+      /* a building stands on a diamond whose middle is about a fifth of its width above its front corner, and its roof is drawn
+         higher than it stands because the back of it is further off: its shadow is measured from that middle, and shorter; the slices
+         below that middle (its walls) are kept narrow, so that no shadow shows on their sunlit side */
+      const g0 = bld ? yb + 0.5 - w * 0.21 : yb + 0.5, hk = bld ? 0.6 : 1, E = [];
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      for (let y = 0; y <= yb; y++) { const row = y * w * 4; for (let x = 0; x < w; x++) { if (a[row + x * 4 + 3] <= 100) continue; let e = x; while (e + 1 < w && a[row + (e + 1) * 4 + 3] > 100) e++;
+        const hh = Math.max(0, g0 - y - 0.5) * hk, sw = e - x + 1, ex = (x + e + 1) / 2 + SUN_RUN * hh, ey = g0 + SUN_DROP * hh, rx = sw / 2 + 0.3, ry = Math.max(0.7, sw * (bld && !hh ? 0.19 : SUN_THICK));
+        E.push(ex, ey, rx, ry); if (ex - rx < x0) x0 = ex - rx; if (ex + rx > x1) x1 = ex + rx; if (ey - ry < y0) y0 = ey - ry; if (ey + ry > y1) y1 = ey + ry; x = e; } }
+      const P = 2, cw = Math.ceil(x1 - x0) + P * 2, ch = Math.ceil(y1 - y0) + P * 2, s = mkC(cw, ch), sx = s.getContext('2d');
+      sx.fillStyle = SUN_TINT; sx.beginPath();
+      for (let k = 0; k < E.length; k += 4) { const ex = E[k] - x0 + P, ey = E[k + 1] - y0 + P; sx.moveTo(ex + E[k + 2], ey); sx.ellipse(ex, ey, E[k + 2], E[k + 3], 0, 0, 6.2832); }
+      sx.fill();
+      /* softened at the edge: a three by three blur, summed so that the middle stays whole */
+      const r = sheetSlot(cw, ch);
+      if (r) { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) r.a.x.drawImage(s, r.sx + dx * 0.7, r.sy + dy * 0.7);
+        c = { a: r.a, sx: r.sx, sy: r.sy, w: cw, h: ch, ox: x0 - P - w / 2, oy: y0 - P - h, id: ++castN }; }
+    }
+  }
+  M.set(im, c); return c;
+}
+/* the shadows of what does not move (trees, stones, buildings, props) are drawn into a layer of their own and kept while the view,
+   the light and those things stay as they were; the shadows of creatures, and of what the hand holds, are added on a copy of it,
+   again only when one of them has moved */
+let stC = null, stKey = '', stSig = NaN, dySig = NaN, castN = 0, castK = 0, castT = 0;
+const layerOf = (c, lw, lh) => { if (!c) c = mkC(lw, lh); else if (c.width !== lw || c.height !== lh) { c.width = lw; c.height = lh; } if (!c.x) c.x = c.getContext('2d'); return c; };
+const castSum = (sum, c, d) => (Math.imul(sum, 31) + c.id * 7919 + d.x * 131 + d.y * 17 + (d.alpha === undefined ? 64 : (d.alpha * 64) | 0) + (d.build === undefined ? 0 : (d.build * 256) | 0) + (d.grow === undefined ? 0 : (d.grow * 128) | 0) + (d.shadow && d.shadow.lifted ? 5 : 0)) | 0;
+/* a longer shadow (low sun) is drawn out to the right from its sunlit edge, which stays at the foot of what casts it */
+function castOne(X, d, c, len) {
+  const ax = d.x + d.img.width / 2, g = (d.grow !== undefined ? d.grow : 1) * (d.build !== undefined ? Math.max(0.15, clamp((d.build - 0.36) / 0.64, 0, 1)) : 1);
+  X.globalAlpha = (d.alpha === undefined ? 1 : d.alpha) * (d.shadow && d.shadow.lifted ? 0.55 : 1); X.drawImage(c.a, c.sx, c.sy, c.w, c.h, ax + c.ox * g, d.y + c.oy * g, c.w * g * len, c.h * g);
+}
+function castShadows(z, tod) {
+  /* none at night, weaker while it rains or snows; the strength eases from one weather to the next */
+  const night = lightAt(tod), want = SUN_STRENGTH * (1 - night) * (S.precip > 0 ? 0.5 : 1);
+  castK = castT ? castK + (want - castK) * Math.min(1, Math.max(0, now - castT) / 1500) : want; castT = now; const k = castK; if (k < 0.02) return;
+  /* the low sun of winter and of the ends of the day draws them out; as the light goes at dusk and dawn they fade */
+  const len = Math.round((1 + 0.5 * (1 - W.sunHeight())) * (1 + 1.6 * night) * 40) / 40;
+  /* the layer is as fine as the screen when seen from afar, coarser when zoomed in (shadows are soft) */
+  const kk = Math.max(1, Math.min(4, Math.floor(z / 1.1))), lw = Math.ceil(cv.width / kk), lh = Math.ceil(cv.height / kk);
+  const s = z / kk, ox = -Math.round(cam.x * z) / kk, oy = -Math.round(cam.y * z) / kk;
+  const vx0 = cam.x - 260, vx1 = cam.x + cv.width / z + 20, vy0 = cam.y - 60, vy1 = cam.y + cv.height / z + 40;
+  castDue = performance.now() + 4;
+  /* running sums over the shadows in view say whether the kept layers still hold */
+  let sig = 0, dsig = 0, dyn = 0, miss = false, held = null;
+  for (let n = 0; n < draws.length; n++) { const d = draws[n], m = d.cast; if (!m) continue; d.cs = null;
+    const ax = d.x + d.img.width / 2, ay = d.y; if (ax < vx0 || ax > vx1 || ay < vy0 || ay > vy1) continue;
+    if (d.alpha !== undefined && d.alpha < 0.02) continue;
+    const c = castOf(d.img, m === 2); if (!c) { if (c === null) miss = true; continue; } d.cs = c;
+    if (d.shadow) { dyn++; dsig = castSum(dsig, c, d); } else sig = castSum(sig, c, d);
+  }
+  /* what the hand holds throws its shadow on the ground under it */
+  if (heldThing) { const ht = heldThing, im = ht.h.k === 'tree' ? ht.img : ht.h.k === 'pile' ? A.item[ht.h.kind === 'wood' ? 'log' : ht.h.kind] : null, c = im ? castOf(im, false) : null;
+    if (c) { held = { x: Math.round(ht.wx), y: Math.round(ht.wy), c }; dsig = (Math.imul(dsig, 31) + c.id * 7919 + held.x * 131 + held.y * 17) | 0; } }
+  const key = lw + ',' + lh + ',' + s + ',' + ox + ',' + oy + ',' + len;
+  let fresh = false;
+  if (sig !== stSig || key !== stKey) {
+    stC = layerOf(stC, lw, lh); const X = stC.x;
+    X.setTransform(1, 0, 0, 1, 0, 0); X.globalAlpha = 1; X.clearRect(0, 0, lw, lh);
+    X.setTransform(s, 0, 0, s, ox, oy); X.imageSmoothingEnabled = true;
+    for (let n = 0; n < draws.length; n++) { const d = draws[n]; if (d.cs && !d.shadow) castOne(X, d, d.cs, len); }
+    stSig = miss ? NaN : sig; stKey = key; fresh = true; dySig = NaN;
+  }
+  let L = stC;
+  if (dyn || held) {
+    if (fresh || dsig !== dySig || !shC || shC.width !== lw || shC.height !== lh) {
+      shC = layerOf(shC, lw, lh); const X = shC.x;
+      X.setTransform(1, 0, 0, 1, 0, 0); X.globalAlpha = 1; X.globalCompositeOperation = 'copy'; X.drawImage(stC, 0, 0); X.globalCompositeOperation = 'source-over';
+      X.setTransform(s, 0, 0, s, ox, oy); X.imageSmoothingEnabled = true;
+      for (let n = 0; n < draws.length; n++) { const d = draws[n]; if (d.cs && d.shadow) castOne(X, d, d.cs, len); }
+      if (held) { const c = held.c; X.globalAlpha = 0.6; X.drawImage(c.a, c.sx, c.sy, c.w, c.h, held.x + c.ox, held.y + 20 + c.oy, c.w * len, c.h); }
+      dySig = miss ? NaN : dsig;
+    }
+    L = shC;
+  }
+  cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalCompositeOperation = 'multiply'; cx.globalAlpha = k; cx.imageSmoothingEnabled = kk > 1;
+  if (kk > 1) cx.drawImage(L, 0, 0, lw * kk, lh * kk); else cx.drawImage(L, 0, 0);
+  cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1; cx.imageSmoothingEnabled = false; cx.setTransform(z, 0, 0, z, -Math.round(cam.x * z), -Math.round(cam.y * z));
+}
 function frame(t) {
   requestAnimationFrame(frame); const dtMs = Math.min(250, t - now); now = t;
   paceCheck(dtMs);
@@ -1447,11 +1852,12 @@ function frame(t) {
   if (paint) { const t0 = performance.now(), budget = speed > 1 || act ? 9 : 4; do paintSome(24); while (paint && performance.now() - t0 < budget); }
   const z = cam.z, u = tickFrac, tod = ((S.tickNo % DAY) + u) / DAY, dark = lightAt(tod) * (speed >= 8 ? 0.5 : 1);
   cx.setTransform(1, 0, 0, 1, 0, 0);
-  const sky = cx.createLinearGradient(0, 0, 0, cv.height); sky.addColorStop(0, '#31504f'); sky.addColorStop(1, '#1d3136'); cx.fillStyle = sky; cx.fillRect(0, 0, cv.width, cv.height);
+  if (NEWLOOK) drawBeyond(cx, z);
+  else { const sky = cx.createLinearGradient(0, 0, 0, cv.height); sky.addColorStop(0, '#31504f'); sky.addColorStop(1, '#1d3136'); cx.fillStyle = sky; cx.fillRect(0, 0, cv.width, cv.height); }
   cx.imageSmoothingEnabled = false; cx.setTransform(z, 0, 0, z, -Math.round(cam.x * z), -Math.round(cam.y * z));
   // ground, crossfading into its newest picture
   drawGround(cx);
-  const vw = cv.width / z, vh = cv.height / z, vx0 = cam.x - 80, vx1 = cam.x + vw + 80, vy0 = cam.y - 20, vy1 = cam.y + vh + 150;
+  const vw = cv.width / z, vh = cv.height / z, vx0 = cam.x - (NEWLOOK ? 170 : 80), vx1 = cam.x + vw + 80, vy0 = cam.y - 20, vy1 = cam.y + vh + 150;
   const vis = (wx, wy) => wx > vx0 && wx < vx1 && wy > vy0 && wy < vy1;
   drawFlow(cx, vis);
   // cloud shadows drifting over the land
@@ -1491,6 +1897,7 @@ function frame(t) {
       tree: p.kind === 'tree',
       prev: p.prev && now - p.swap < 2400 ? p.prev : null,
       swapK: clamp((now - p.swap) / 2400, 0, 1) });
+    if (NEWLOOK) d.cast = CASTS[p.kind] || 0;
     if (p.kind === 'tree' && W.burn[p.i] > 0) put(A.flame[(((t / 140) | 0) + p.i) % 2], wx, wy - 6);
     if (p.pop && now - p.pop < 380) d.pop = (now - p.pop) / 380;
     if (p.home && p.kind === 'den') d.eyes = { x: wx, y: wy - 18, home: p.home.id };
@@ -1521,15 +1928,15 @@ function frame(t) {
        with the fire off to its right on screen is drawn mirrored (straight below the fire, half each way) */
     const toFire = (camp.x - camp.y) - (h.x - h.y), flip = toFire > 0.5 || (Math.abs(toFire) <= 0.5 && h.id % 2 === 1), face = im => flip ? mirrorOf(im) : im;
     if (h.upon) continue;   /* drawn with the house it stands on */
-    if (h.was && h.p < 1) put(face(storeyed(dwellImg(h.was, h.lake, snowy), h.floors || 1)), wx, wy, { scaf: h.p, alpha: al < 1 ? al : undefined, hut: h });   // lived in while it is rebuilt around them
-    else { const d = put(face(storeyed(dwellImg(h.kind, h.lake, snowy), (h.floors || 1) + (h.floorUp ? 1 : 0))), wx, wy, { build: h.p < 1 ? h.p : undefined, scaf: h.floorUp ? 0.6 : undefined, alpha: al < 1 ? al : undefined, hut: h, pop: h.doneT && now - h.doneT < 450 ? (now - h.doneT) / 450 : undefined });
+    if (h.was && h.p < 1) put(face(storeyed(dwellImg(h.was, h.lake, snowy, h.id), h.floors || 1)), wx, wy, { scaf: h.p, alpha: al < 1 ? al : undefined, hut: h, cast: CAST_B });   // lived in while it is rebuilt around them
+    else { const d = put(face(storeyed(dwellImg(h.kind, h.lake, snowy, h.id), (h.floors || 1) + (h.floorUp ? 1 : 0))), wx, wy, { build: h.p < 1 ? h.p : undefined, scaf: h.floorUp ? 0.6 : undefined, alpha: al < 1 ? al : undefined, hut: h, cast: CAST_B, pop: h.doneT && now - h.doneT < 450 ? (now - h.doneT) / 450 : undefined });
       /* a hearth burning inside: smoke from the chimney, or up through a hut's roof */
       if ((h.kind === 'house' || h.kind === 'hut') && !h.lake && h.p >= 1 && S.tickNo - (h.lit ?? -9) <= 1 && dts > 0 && Math.random() < dts * 1.6 && vis(wx, wy)) { const k2 = h.kind === 'house' ? 0.8 : 0.5; spawn('smoke', d.x + (flip ? 1 - k2 : k2) * d.img.width + R(-1, 1), d.top + 4, { vy: -0.014, vx: 0.005, max: 3400, s: 2, grow: 5 }); }
       /* windows lit at night where people are home */
-      h.win = null; if (h.kind === 'house' && !h.lake && h.p >= 1 && (h.floors || 1) === 1 && !h.floorUp && A.houseLit) { const L = snowy ? A.houseSnowLit : A.houseLit; h.win = { x: d.x + (flip ? 0.19 : 0.81) * d.img.width, y: d.top + 0.64 * d.img.height }; d.lit = h.sleepers && dark > 0.1 ? (flip ? mirrorOf(L) : L) : null; } }
+      h.win = null; if (h.kind === 'house' && !h.lake && h.p >= 1 && (h.floors || 1) === 1 && !h.floorUp && A.houseLit) { const hv = dwellVar('house', false, h.id), L = hv ? (snowy ? hv.snowLit : hv.lit) : snowy ? A.houseSnowLit : A.houseLit; h.win = { x: d.x + (flip ? 0.19 : 0.81) * d.img.width, y: d.top + 0.64 * d.img.height }; d.lit = h.sleepers && dark > 0.1 ? (flip ? mirrorOf(L) : L) : null; } }
   }
   for (let k = huts.length - 1; k >= 0 && !huts[k]; k--) huts.pop();
-  for (const g of graves) { const wx = isoX(g.x, g.y), wy = isoY(g.x, g.y); if (vis(wx, wy)) put(A.grave, wx, wy + 4, { alpha: clamp((now - g.born) / 3000, 0, 1) }); }
+  for (const g of graves) { const wx = isoX(g.x, g.y), wy = isoY(g.x, g.y); if (vis(wx, wy)) put(A.grave, wx, wy + 4, { alpha: clamp((now - g.born) / 3000, 0, 1), cast: CAST_S }); }
   /* the fires of the other bands: a ring of stones, and a flame while theirs is lit */
   if (S.tribes && S.tribes.length > 1) for (const B of S.tribes) { if (B === T0 || !B.skills.fire) continue; const wx = isoX(B.x + 1.05, B.y + 0.65), wy = isoY(B.x + 1.05, B.y + 0.65); if (!vis(wx, wy)) continue; put(A.ring, wx, wy + 4); if (S.t - (B.fireT || -9) < 0.12 || dark > 0.2) put(A.fire[((t / 170) | 0) % 2], wx, wy + 2); }
   const fireLit = campOn && T0.skills.fire && (S.t - (T0.fireT || -9) < 0.12 || dark > 0.2);
@@ -1601,7 +2008,7 @@ function frame(t) {
     const L = lookOf(a), dd = a.d, k = kind(a); let set = L.grown;
     if (dd.people) { if (a.age < 2 && L.baby) set = null; else if (a.age < SMALL && L.tot) set = L.tot; else if (a.age < dd.mature) set = L.young; else if (L.old && a.age > 46) set = L.old; }
     else if (a.age < dd.mature * 0.75) set = L.young;
-    if (!set) { const b = L.baby[a.id % L.baby.length]; put(b, wx, wy, { shadow: { x: wx, y: wy, w: b.width }, alpha: r.alpha < 1 ? r.alpha : undefined }); continue; }
+    if (!set) { const b = L.baby[a.id % L.baby.length]; put(b, wx, wy, { shadow: { x: wx, y: wy, w: b.width }, person: dd.people, cast: CAST_S, alpha: r.alpha < 1 ? r.alpha : undefined }); continue; }
     // people drawn from sheets are put together one by one from their own looks; otherwise one of the built-in variants is picked
     const sp = dd.people && L.make ? L.make(a, set === L.tot ? 'tot' : set === L.young ? 'young' : set === L.old ? 'old' : 'grown')
       : set[(dd.people && a.fem !== undefined && (set === L.grown || set === L.old) ? ((a.id % 6) * 2 + (a.fem ? 1 : 0)) : a.id) % set.length]; let face = r.face;
@@ -1686,6 +2093,8 @@ function frame(t) {
         y: wy,
         w: sp.w,
         lifted: lift > 4 },
+      person: dd.people,
+      cast: CAST_S,
       alpha: al < 1 ? al : undefined,
       sq,
       bub: now - r.bubT < 4200 && now >= r.bubT ? r.bub : '',
@@ -1707,8 +2116,9 @@ function frame(t) {
     put(A.bones, isoX(r.x, r.y), isoY(r.x, r.y) + 2, { alpha: clamp(1 - (age - 200000) / 40000, 0, 1), y: isoY(r.x, r.y) - 6 });
   }
   // a crown that hides a creature turns glassy, so nothing is lost in the woods
-  if (z / dpr > 0.5) {
-    const live = draws.filter(d => d.shadow);
+  /* in the new look only a person behind it does that, and only seen from near: from afar the woods stay whole, with no haze over them */
+  if (z / dpr > (NEWLOOK ? 1.2 : 0.5)) {
+    const live = draws.filter(d => d.shadow && (!NEWLOOK || d.person));
     for (const d of draws) if (d.tree) {
       const x0 = d.x + 6, x1 = d.x + d.img.width - 6, y0 = d.top + 4, y1 = d.y - 14;
       for (const a of live) if (a.y < d.y && a.shadow.x > x0 && a.shadow.x < x1 && a.y > y0 && a.top < y1) {
@@ -1717,10 +2127,12 @@ function frame(t) {
       }
     }
   }
+  /* the new look: the shadows of everything standing, laid on the ground in one pass before anything stands on it */
+  if (NEWLOOK) castShadows(z, tod);
   draws.sort((p, q) => p.y - q.y);
   const wind = S.precip > 0 ? 2 : 1;
   for (const d of draws) {
-    if (d.shadow && !d.dead) {
+    if (d.shadow && !d.dead && !NEWLOOK) {
       cx.fillStyle = d.shadow.lifted ? 'rgba(20,30,20,.2)' : 'rgba(20,30,20,.34)';
       const sw = Math.round(d.shadow.w * 0.62), x0 = Math.round(d.shadow.x - sw / 2), y0 = Math.round(d.shadow.y);
       cx.globalAlpha = d.alpha === undefined ? 1 : d.alpha;
@@ -2128,7 +2540,7 @@ function showWho(a, text) { if (!a || !a.d.people) return; drawFace(whoBox.query
   box.querySelector('#askGo').onclick = answer; inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') answer(); });
   box.querySelector('#askNo').onclick = () => { passed = S.ask ? S.ask.id : 0; hide(); };   /* they go on waiting, and in the end find a word of their own */
   setInterval(() => { const q = S.ask; if (!q) { if (shownFor) hide(); return; } if (shownFor === q.id || passed === q.id || paused) return; const a = S.agents.find(b => b.id === q.id); if (!a || !a.alive) return;
-    shownFor = q.id; const L = lookOf(a), sp = L.make ? L.make(a, a.age > 46 ? 'old' : 'grown') : L.grown[a.id % L.grown.length], im = sp.r[0];
+    shownFor = q.id; const L = lookOf0(a), sp = L.make ? L.make(a, a.age > 46 ? 'old' : 'grown') : L.grown[a.id % L.grown.length], im = sp.r[0];
     drawFace(box.querySelector('#askFace'), a);
     box.querySelector('#askWho').textContent = a.name + ', ' + Math.floor(a.age);
     /* a later question: their words and the answers they offer come with it; the name box gives way to buttons */

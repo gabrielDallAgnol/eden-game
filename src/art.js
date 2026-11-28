@@ -664,6 +664,9 @@ const LEAF = {
   green: ['#9cc65a', '#6fa544', '#4c8237', '#2f5b2e'], dry: ['#c2c063', '#9a9a48', '#74783a', '#4f552c'], gold: ['#f2cf5e', '#dba23a', '#b3742b', '#7c4b22'], red: ['#ee9a50', '#cf6a34', '#a2452a', '#6f2c22'],
   pine: ['#6f9f58', '#4a7c46', '#33603c', '#1f4230'], bush: ['#a4c964', '#78a84a', '#55863c', '#356030'], rock: ['#c9c6b8', '#a39f90', '#7d796d', '#56534c']
 };
+/* the new look (the look test, 2026-11-28): leaves, pines and bushes a deeper, quieter green */
+if (root.EDEN_LOOK === 'new') Object.assign(LEAF, { green: ['#6b8248', '#4e6a3a', '#3a5230', '#24361f'], dry: ['#a39c5c', '#837f46', '#64633a', '#46482c'],
+  pine: ['#5b7449', '#405a3a', '#2e4530', '#1d3024'], bush: ['#7e955a', '#5f7a46', '#475f38', '#30452a'] });
 function leafTree(seed, state, young) {
   const W = young ? 50 : 92, H = young ? 56 : 104, c = mk(W, H), x = c.getContext('2d'), cx = W / 2, r = rngOf(seed + 7);
   if (state === 'bare' || state === 'bareSnow' || state === 'burnt') {
