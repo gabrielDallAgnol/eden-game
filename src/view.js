@@ -2204,7 +2204,7 @@ function showWho(a, text) { if (!a || !a.d.people) return; drawFace(whoBox.query
 // it stands at the right, full height, so the view keeps its whole height; it can be put away with the button at the top
 const deckEl = document.getElementById('deck');
 let deckHidden = false; try { deckHidden = localStorage.getItem('eden.deck') === 'off'; } catch (e) { /* no storage */ }
-let deckSel = null, deckMsgT = 0;
+let deckSel = null, deckMsgT = 0, deckFirstT = 0; const deckMiss = {};   /* wrong tries on each want, for a hint after three */
 function deckPlace() {
   const H = innerHeight, Wd = innerWidth; let h = 0, w = 0, fold = false;
   if (deckEl && !deckHidden) {
@@ -2220,8 +2220,9 @@ function deckPlace() {
     else h = clamp(Math.round(H * 0.3), 176, 230);
   }
   const side = w > 0;
-  if (deckEl) { deckEl.classList.toggle('on', h > 0 || side); deckEl.classList.toggle('fold', fold); deckEl.classList.toggle('side', side); deckEl.classList.toggle('slim', !side && h < 300); deckEl.style.height = (side ? H : h) + 'px'; deckEl.style.width = side ? w + 'px' : ''; }
-  cv.style.width = side ? (Wd - w) + 'px' : ''; cv.style.height = (H - h) + 'px';
+  if (deckEl) { deckEl.classList.toggle('on', h > 0 || side); deckEl.classList.toggle('fold', fold); deckEl.classList.toggle('side', side); deckEl.classList.toggle('slim', !side && h < 300); deckEl.style.height = side ? '' : h + 'px'; deckEl.style.width = side ? w + 'px' : ''; }
+  /* the view fills what the panel leaves (fixed to the edges in the page's style), so a size read too early after a turn or a fold never leaves a band */
+  cv.style.width = ''; cv.style.height = '';
   document.documentElement.style.setProperty('--deck', h + 'px'); document.documentElement.style.setProperty('--deckw', w + 'px');
 }
 function deckSay(text, how) { const m = document.getElementById('dMsg'); if (!m) return; m.textContent = text; m.className = ''; void m.offsetWidth; m.className = how || ''; deckMsgT = Date.now(); }
@@ -2231,7 +2232,10 @@ function deckTry(need, have) {
   /* the cards answer under the thumb: a nod for yes, a shake for no, the bar flickers when the want is not yet strong enough */
   const kick = (sel, cls) => { const b = document.querySelector(sel); if (!b) return; b.classList.remove(cls); void b.offsetWidth; b.classList.add(cls); setTimeout(() => b.classList.remove(cls), 1400); }, how = r.ok ? 'yes' : r.weak ? 'weak' : 'nope';
   kick('#dNeeds .card[data-k="' + need + '"]', how); if (how !== 'weak') kick('#dHaves .card[data-k="' + have + '"]', how);
-  deckSay(r.say || 'Nothing comes of it.', r.ok ? 'ok' : 'no');
+  if (!r.ok && !r.weak) deckMiss[need] = (deckMiss[need] || 0) + 1; else if (r.ok) deckMiss[need] = 0;
+  /* three wrong tries on a want that can be answered now: the people's eyes say what they are thinking of */
+  let say = r.say || 'Nothing comes of it.'; if (!r.ok && !r.weak && deckMiss[need] >= 3) { const q = W.combos().needs.find(o => o.k === need && o.ready); if (q) { const h = W.combos().haves.find(o => o.k === q.hint); if (h) say += ' They keep looking at the ' + h.word.replace(/^an? /, '') + '.'; } }
+  deckSay(say, r.ok ? 'ok' : 'no');
   if (r.ok) { logSeen = S.log.length; takeEvents(true); showSeen(); const rec = recOf(r.id), x = rec ? rec.x : r.x + 0.5, y = rec ? rec.y : r.y + 0.5; glide = { wx: isoX(x, y), wy: isoY(x, y) - 30, z: clamp(Math.max(cam.z, dpr * 1.8), minZ(), maxZ()) };
     /* where the idea took hold: a ring of gold on the ground as the view arrives, a few sparks, arms raised */
     setTimeout(() => ripples.push({ x: isoX(x, y), y: isoY(x, y), t: now, gold: 1 }), 400); if (speed) burst(x, y, 'sparkle', 14); if (rec) rec.cheer = now + 400;
@@ -2251,14 +2255,17 @@ function deckFill() {
       b.onclick = () => deckTap(kind, b.dataset.k, b.textContent); return b; }));
       if (!list.length && kind === 'need') el.replaceChildren(Object.assign(document.createElement('span'), { textContent: 'Nothing weighs on them just now.', style: 'font-size:12px;opacity:.7;padding-top:8px' })); }
     for (const b of el.querySelectorAll('.card')) { const q = list.find(o => o.k === b.dataset.k); if (!q) continue;
-      b.classList.toggle('ready', !!q.ready); b.classList.toggle('done', !!q.answered); b.classList.toggle('sel', !!(deckSel && deckSel.kind === kind && deckSel.k === q.k));
+      b.classList.toggle('ready', !!q.ready); b.classList.toggle('waiting', !!q.waiting && !q.ready); b.classList.toggle('done', !!q.answered); b.classList.toggle('sel', !!(deckSel && deckSel.kind === kind && deckSel.k === q.k));
       const f = b.querySelector('i b'); if (f) { f.parentNode.style.display = q.answered ? 'none' : ''; f.style.width = Math.round(100 * Math.min(1, q.at ? q.v / q.at : 0)) + '%'; } } };
   sync(nEl, 'need', c.needs); sync(hEl, 'have', c.haves);
   const known = W.ideas().filter(q => q.known).length, all = W.ideas().length, roofs = T0.huts || 0;
   document.getElementById('dStat').textContent = 'Year ' + Math.floor(S.cal) + ' · ' + S.popPeople + ' people · ' + roofs + ' roof' + (roofs === 1 ? '' : 's') + ' · ' + known + ' of ' + all + ' ideas known' + (c.mode === 'hand' ? '' : ' · they also work things out alone');
-  if (!document.getElementById('dMsg').textContent) deckSay(c.mode === 'hand' ? 'They learn only what you show them. Tap a want, then a thing they have.' : 'They work things out alone, slowly. Showing them is quicker: tap a want, then a thing.');
-  /* after a while with nothing chosen, the line names the want that is ready */
-  else if (!deckSel && Date.now() - deckMsgT > 15000) { const r = c.needs.find(q => q.ready && !q.answered); if (r) deckSay('Most pressing: ' + r.word + '. Tap it, then a thing they have.'); }
+  const ripe = c.needs.find(q => q.ready), cap = w => w.charAt(0).toUpperCase() + w.slice(1), thing = k => { const h = c.haves.find(o => o.k === k); return h ? h.word : k; };
+  /* until they have been shown anything, the first answer is shown the way: the hook of the first minute */
+  if (ripe && !(T0.shown && T0.shown.length) && !deckSel && (!deckFirstT || Date.now() - deckMsgT > 12000)) { deckFirstT = 1; deckSay('Start here: tap \u201c' + cap(ripe.word) + '\u201d, then \u201c' + thing(ripe.hint) + '\u201d.'); }
+  else if (!document.getElementById('dMsg').textContent) deckSay(c.mode === 'hand' ? 'They learn only what you show them. Tap a want, then a thing they have. A red card can be answered now.' : 'They work things out alone, slowly. Showing them is quicker: tap a want, then a thing.');
+  /* after a while with nothing chosen, the line names the want that can be answered now */
+  else if (!deckSel && Date.now() - deckMsgT > 15000 && ripe) deckSay('Ready now: ' + ripe.word + '. Tap it, then a thing they have.' + ((deckMiss[ripe.k] || 0) >= 3 ? ' They keep looking at the ' + thing(ripe.hint) + '.' : ''));
 }
 function deckTap(kind, k, word) {
   if (deckSel && deckSel.kind !== kind) { deckTry(kind === 'need' ? k : deckSel.k, kind === 'have' ? k : deckSel.k); return; }
@@ -2281,6 +2288,9 @@ setInterval(deckFill, 600);
 if (loaded) { const b = document.getElementById('begin'); if (b) b.textContent = 'Carry on'; }
 document.getElementById('bHelp').onclick = () => { document.body.classList.add('intro'); document.getElementById('intro').style.display = 'flex'; paused = true; };
 addEventListener('resize', resize); resize();
+/* a phone turned or unfolded reports its new size a moment late: measure again shortly after, and whenever the visible area changes */
+{ let t1 = 0, t2 = 0; const again = () => { clearTimeout(t1); clearTimeout(t2); t1 = setTimeout(resize, 150); t2 = setTimeout(resize, 600); };
+  addEventListener('resize', again); addEventListener('orientationchange', again); try { if (window.visualViewport) visualViewport.addEventListener('resize', again); } catch (e) { /* none */ } }
 cam.z = clamp(dpr * 1.1, minZ(), maxZ()); { const wx = isoX(camp.x, camp.y), wy = isoY(camp.x, camp.y); cam.x = wx - cv.width / cam.z / 2; cam.y = wy - 30 - cv.height / cam.z / 2; clampCam(); }
 for (const a of S.agents) if (a.alive) { const e = endOf(a); newRec(a, e.x, e.y); }
 huts.length = 0; onTick();

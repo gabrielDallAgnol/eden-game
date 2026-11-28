@@ -12,8 +12,8 @@
 <style>
 :root{--paper:#f4e9cf;--paper2:#e2d3ad;--ink:#3b2b1f;--line:#5b4632;--gold:#f2c14e}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:#27412a;font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--ink);touch-action:none;user-select:none;-webkit-user-select:none}
-#cv{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;touch-action:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#2b3a2d;font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--ink);touch-action:none;user-select:none;-webkit-user-select:none}
+#cv{position:fixed;left:0;top:0;width:calc(100% - var(--deckw,0px));height:calc(100% - var(--deck,0px));image-rendering:pixelated;image-rendering:crisp-edges;touch-action:none}
 #side{position:fixed;right:calc(max(var(--deckw, 0px), env(safe-area-inset-right, 0px)) + 8px);top:calc(8px + env(safe-area-inset-top));display:flex;gap:6px}
 #when{pointer-events:none;font-variant-numeric:tabular-nums}.btn{font:inherit;font-size:13px;font-weight:600;color:var(--ink);background:var(--paper);border:2px solid var(--line);border-radius:6px;min-width:36px;padding:5px 8px;box-shadow:0 2px 0 rgba(59,43,31,.5)}
 #news{position:fixed;left:calc((100vw - var(--deckw, 0px)) / 2);transform:translateX(-50%);bottom:calc(max(var(--deck,0px), env(safe-area-inset-bottom)) + 10px);z-index:3;max-width:min(calc((100vw - var(--deckw, 0px)) * .88),440px);width:max-content;background:rgba(36,48,38,.88);color:#fff7dc;border-left:4px solid var(--gold);border-radius:4px;padding:6px 10px;font-size:13px;line-height:1.25;opacity:0;transition:opacity .5s;pointer-events:none;text-align:center}
@@ -29,7 +29,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#27412a;font-family:ui
 #begin,#cont{font:inherit;font-weight:600;font-size:15px;margin-top:8px;padding:9px 18px;background:var(--gold);border:2px solid var(--line);border-radius:7px;color:var(--ink);width:100%}
 #deck{position:fixed;left:0;right:0;bottom:0;height:0;display:none;flex-direction:column;gap:6px;background:#2b3a2d;border-top:3px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom));color:#fff7dc;z-index:3;overflow:hidden}
 #deck.on{display:flex}#deck.fold{border-top:none;padding-top:12px}
-#deck.side{left:auto;top:0;border-top:none;border-left:3px solid var(--line);padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) 10px}
+#deck.side{left:auto;top:0;bottom:0;height:auto;border-top:none;border-left:3px solid var(--line);padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) 10px}
 #deck.side .dRow{flex-direction:column;gap:3px;min-height:62px;overflow:hidden}#deck.side .dLab{width:auto;padding-top:0}
 #deck.side .cards{flex:0 1 auto;min-height:0;overflow-y:auto;align-content:flex-start;scrollbar-width:none;touch-action:pan-y}#deck.side .dRow+.dRow{margin-top:3px}
 @media (max-height:480px){#deck.side{gap:5px}#deck.side #dMsg{font-size:12px;min-height:0;padding:4px 7px}#deck.side .cards{gap:5px}#deck.side .card{font-size:12.5px;padding:4px 8px 3px;min-height:36px}#deck.side .dRow{min-height:56px}#deck.side #dStat{font-size:11px}}
@@ -46,7 +46,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#27412a;font-family:ui
 #news.first{background:var(--paper);color:var(--ink);border:2px solid var(--line);border-left:6px solid var(--gold);font-weight:600}body.knowOpen #news{opacity:0!important}
 body.intro #side,body.intro #news,body.intro #deck{visibility:hidden}#intro{transition:opacity .3s}#begin:disabled{font-weight:400;animation:wait 1.1s ease-in-out infinite alternate}@keyframes wait{from{opacity:.75}to{opacity:.4}}
 .card.new{animation:cin .45s cubic-bezier(.2,1.5,.4,1)}@keyframes cin{from{opacity:0;transform:translateY(10px) scale(.85)}}
-.card.ready{animation:rdy 1.8s ease-in-out 4}@keyframes rdy{50%{background:#fff3d2;border-color:#f2a03a}}
+.card.ready{animation:rdy 1.8s ease-in-out 4}.card.waiting{opacity:.72}.card.waiting i b{background:#8a7a5a}@keyframes rdy{50%{background:#fff3d2;border-color:#f2a03a}}
 .card.nope{animation:nope .3s}@keyframes nope{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
 .card.weak i b{animation:weak .45s 3}@keyframes weak{50%{background:var(--gold)}}
 .card.yes{animation:yes .8s ease-out}@keyframes yes{0%{background:var(--gold);transform:translateY(-4px)}}

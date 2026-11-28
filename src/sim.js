@@ -1003,6 +1003,9 @@ function create(seed, opt) {
     }
   }
   for (const B of S.tribes) { const lead = S.agents.find(a => a.d.people && (a.band || 0) === B.band); if (lead && !B.name) { let nm = lead.name + "'s people", k = nm, n = 2; while (S.tribes.some(o => o.name === k)) k = nm + ' the ' + ['', '', 'second', 'third', 'fourth', 'fifth'][Math.min(5, n++)]; B.name = k; } }
+  /* the founders arrive with no roof over any household: they feel it from the first night (the want of a roof is otherwise
+     reckoned at the turn of the year) */
+  for (const B of S.tribes) { S.tribe = B; folkList = null; B.need.crowd = Math.max(B.need.crowd || 0, households() - B.sites.length); }
   S.tribe = S.tribes[0]; folkList = null;
   /* one who leaves the valley for good: not a death, nobody grieves; the view lets them go */
   const leave = a => { if (!a.alive) return; a.alive = false; a.left = true; folkList = null; S.stat.left = (S.stat.left || 0) + 1; S.fx.push({ kind: 'leave', sp: a.sp, id: a.id, x: a.x, y: a.y }); };
@@ -2393,7 +2396,7 @@ function create(seed, opt) {
   /* THE HAND'S IDEAS (owner's design, 2026-11-28). The player may put a want the people feel together with a thing they have at hand. Where the
      pair fits a row below, and the want is felt as strongly and the means are there exactly as for an idea found alone (IDEAS[k].at and can), the
      idea comes to the most curious grown mind as if it had been shown: the player stands in for the mind that works it out. With opt.invent 'hand'
-     nobody works anything out alone, so a place nobody shows anything to stays as it is. Each row may name its own want and its own strength (at)
+     nobody works anything out alone, so a place nobody shows anything to stays as it is. Each row may name its own want, its own strength (at) and its own means (can)
      where that differs from the idea's own (a bigger house from crowding as well as from cold). why: what is said when the means are not there yet */
   const NEED_WORD = { cold: 'the cold', hunger: 'hunger', spoil: 'food rotting', water: 'water carried far', danger: 'wolves', flood: 'floods', toil: 'heavy loads',
     crowd: 'too many under one roof', loss: 'the dead', reckon: 'too much to keep track of', cross: 'rivers to wade', sick: 'fever', order: 'quarrels' };
@@ -2417,6 +2420,7 @@ function create(seed, opt) {
     { need: 'cold', have: 'stone', k: 'house', why: 'They pile stones against the wind. A footing of stone wants timber walls on it, and nobody here has raised so much as a hut.' },
     { need: 'cold', have: 'stone', k: 'masonry' },
     { need: 'cold', have: 'wood', k: 'hut', why: 'They lean poles together, but they have never even pitched a tent to start from.' },
+    { need: 'crowd', have: 'wood', k: 'hut', at: 0.8, can: T => !!T.skills.tent || made(T, 'tent'), say: 'Too many under each roof, with timber all around. The people have learned to build huts.', why: 'They lean poles together, but they have never even pitched a tent to start from.' },
     { need: 'crowd', have: 'wood', k: 'house', at: 0.8, why: 'Too many under each roof, but nobody has ever raised a hut to build a bigger one from.' },
     { need: 'hunger', have: 'seed', k: 'farm', why: 'They look from the seed to the bare ground. A field wants someone who stays by it, under a roof of their own.' },
     { need: 'hunger', have: 'beast', k: 'plough', why: 'The beast could pull, but there is no sown field for it to pull through.' },
@@ -2450,15 +2454,18 @@ function create(seed, opt) {
   const curiousMind = () => { const minds = folk().filter(b => b.age >= GROWN && b.age <= 60); return minds.length ? minds.reduce((p, q) => (q.curious || 0) > (p.curious || 0) ? q : p) : null; };
   /* what the player may put together just now: the wants felt and the things at hand, for the panel */
   function combos() {
-    const T = S.tribe, N_ = T.need, needs = [];
+    const T = S.tribe, N_ = T.need, needs = [], has = {};
+    for (const k in HAVES) has[k] = HAVES[k].has(T);   /* each thing looked for once */
     for (const k in NEED_WORD) {
       const open = RECIPES.filter(r => r.need === k && !T.skills[r.k] && !BEYOND[r.k]), v = N_[k] || 0;
       if (v < 0.15 && !open.some(r => v >= (r.at || IDEAS[r.k].at))) continue;
-      const at = open.length ? Math.min(...open.map(r => r.at || IDEAS[r.k].at)) : 0;
-      needs.push({ k, word: NEED_WORD[k], v: Math.round(v * 100) / 100, at, ready: !!at && v >= at, answered: !open.length });
+      /* the bar runs toward the nearest answer they could take now (the means there, the thing at hand); failing that, toward any answer */
+      const can = open.filter(r => has[r.have] && (r.can ? r.can(T) : IDEAS[r.k].can(T))), pool = can.length ? can : open;
+      const at = pool.length ? Math.min(...pool.map(r => r.at || IDEAS[r.k].at)) : 0, fit = can.find(r => v >= (r.at || IDEAS[r.k].at));
+      needs.push({ k, word: NEED_WORD[k], v: Math.round(v * 100) / 100, at, ready: !!fit, hint: fit ? fit.have : '', waiting: !can.length && !!open.length, answered: !open.length });
     }
     needs.sort((p, q) => (q.at ? q.v / q.at : 0) - (p.at ? p.v / p.at : 0) || q.v - p.v);
-    const haves = Object.keys(HAVES).filter(k => HAVES[k].has(T)).map(k => ({ k, word: HAVES[k].card || HAVES[k].word }));
+    const haves = Object.keys(HAVES).filter(k => has[k]).map(k => ({ k, word: HAVES[k].card || HAVES[k].word }));
     return { needs, haves, mode: opt.invent === 'hand' ? 'hand' : 'idle' };
   }
   /* the player puts a want and a thing together. Returns what came of it: ok and the idea, or a word on why not */
@@ -2473,8 +2480,9 @@ function create(seed, opt) {
     const open = rs.filter(r => !T.skills[r.k]);
     if (!open.length) return { ok: false, known: true, say: 'They know that already: ' + rs.map(r => r.k).join(', ') + '.' };
     for (const r of open) {
-      if (BEYOND[r.k] || !IDEAS[r.k].can(T)) continue;
-      if ((T.need[need] || 0) < (r.at || IDEAS[r.k].at)) return { ok: false, weak: true, say: 'They feel ' + nw + ', and look at the ' + H.word + '. Not yet badly enough to try something new.' };
+      if (BEYOND[r.k] || !(r.can ? r.can(T) : IDEAS[r.k].can(T))) continue;
+      if ((T.need[need] || 0) < (r.at || IDEAS[r.k].at)) { const pc = Math.round(100 * (T.need[need] || 0) / (r.at || IDEAS[r.k].at));
+        return { ok: false, weak: true, say: 'They feel ' + nw + ' and look at the ' + H.word + ', but not yet badly enough to try something new (' + pc + '% of the way). Let time run and try again when the bar is full.' }; }
       const who = curiousMind(); if (!who) return { ok: false, say: 'There is no grown mind to show it to.' };
       const said = (r.say || IDEAS[r.k].say) + learn(r.k, who, need, true);
       tellFirst(said); handSeen(who.x, who.y, a => a === who ? 'gift' : '', a => a === who);

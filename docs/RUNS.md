@@ -1880,3 +1880,43 @@ What changed (owner's request; three tracks built side by side and merged): **so
 - **Checked.** Upright, on its side and on desktop at phone and desktop sizes: no console errors, the panel on the right on its side and on desktop, the mute button toggles, the manifest is linked. Each track was checked in its own copy before merging (sound by the audio graph's level meters at different moments; install offline with `?sw=1`; landscape at three sizes with the question box and the panel hidden).
 - **Not done.** Sound not yet heard by a person: headless browsers have no speakers, so the mix needs one listen on a phone. Install needs the game served over https (e.g. GitHub Pages) to be added to a home screen.
 - **No table.** The simulation is unchanged.
+
+
+## Fixes from the owner's phone (2026-11-28)
+
+What changed (the owner played on an iPhone on its side and reported five problems): **a red card can now be answered.** `combos()` marks a want ready only when a pair could teach something now (the thing at hand, the means there, the want strong enough) and names that thing (`hint`); a want that cannot be answered yet is shown waiting, greyed. Before, crowding turned red at once but its only answer, the house, needs a hut. **A first answer at the first moment:** the founders arrive with no roof over any household and feel it from the first night (`need.crowd` set when the band is founded), and crowding with wood at hand teaches huts (its own means: tents are known); the panel opens with "Start here: tap 'Too many under one roof', then 'wood'". After three wrong tries on a want that can be answered, the people "keep looking at" the right thing. A want not yet strong enough says how far along it is. **Sound on an iPhone with the silent switch on:** the page declares playback (`navigator.audioSession`) and plays a silent sound through an audio element inside the first touch. **No band cut off the screen:** the view and the panel are sized by the page to the real screen, not from a size read once, and measured again after a turn or a fold.
+- **Checked.** The guided-mode test passes and now also checks the first answer (4 of 4 valleys can answer crowding with wood at the first moment). In a browser upright, on its side and on desktop: no console errors; the view fills exactly what the panel leaves (on its side 500x342 next to a 250-wide panel); "Start here" shows at once and the first tap pair teaches huts. tests.html: the full run is still going on a loaded machine; the short run was cut off by its time limit before it finished. To be reported.
+- **Table.** The band arriving roofless weights builders a little more at the start, so the idle game moves slightly: means 11.8 / 26.9 / 201.9 at years 25, 50, 100 (were 12.1 / 27.2 / 195.2). The quick player: 13.6 / 35.1 / 232 (were 13.5 / 38.5 / 205).
+- **Not done.** Sound not heard on a real iPhone yet.
+
+Idle:
+
+| land | seed | y25 | y50 | y100 | peak | dwellings | hunger deaths | left | resettled | ideas | shown | animals | food trip | timber trip | stone trip | wood trip | hungry by full | starved out/avg | lots refused | pit trips | pit dist | quarry/new | quarry/flooded | days: food/hunt/wood/build/home % | known % | reach | lot reach | bridges | homes across water | ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| valley | 1 | 16 | 33 | 342 | 343 | 90 | 2 | 0 | 0 | 16 | 0 | 9/69/15 | 2.4 | 26.4 | 24.7 | 9.6 | 22 | 1.6 | 3377 | 273 | 28.7 | 3.7 | 0 (1) | 71/0/0/4/20 | 58 | 3.6 | 33 | 14 | 0 | 63086 |
+| valley | 2 | 17 | 24 | 189 | 189 | 51 | 3 | 0 | 0 | 15 | 0 | 17/131/7 | 2.8 | 20.9 | 20.2 | 6.7 | 4 | 1.2 | 841 | 76 | 23.5 | 2.3 |  | 56/0/0/6/29 | 40 | 3 | 21 | 3 | 0 | 48988 |
+| plains | 1 | 11 | 33 | 136 | 136 | 23 | 2 | 0 | 0 | 16 | 0 | 4/127/10 | 3.9 | 23.8 | 18.5 | 14.3 | 4 | 2.1 | 613 | 12 | 28.9 | 7.9 |  | 63/1/0/3/27 | 69 | 7.6 | 17 | 1 | 0 | 45405 |
+| plains | 2 | 20 | 54 | 421 | 429 | 71 | 6 | 0 | 0 | 16 | 0 | 5/140/5 | 2.8 | 27 | 22.6 | 12.3 | 32 | 1.8 | 5906 | 49 | 24.9 | 5.6 | 0 (2) | 74/0/0/4/20 | 67 | 7.9 | 33 | 2 | 0 | 51080 |
+| forest | 1 | 8 | 27 | 263 | 272 | 75 | 6 | 0 | 0 | 14 | 0 | 26/78/5 | 2.5 | 22.6 | 21.3 | 6.5 | 26 | 1.2 | 1625 | 107 | 18.8 | 5.1 | 0 (1) | 73/0/0/1/21 | 44 | 3 | 29 | 1 | 0 | 40650 |
+| forest | 2 | 10 | 34 | 272 | 272 | 80 | 4 | 0 | 0 | 17 | 0 | 46/56/0 | 2.5 | 21.2 | 23.8 | 7.4 | 18 | 0.9 | 2000 | 26 | 32 | 4.4 | 0 (5) | 65/0/0/7/22 | 38 | 3 | 33 | 2 | 0 | 110463 |
+| lakeland | 1 | 14 | 28 | 204 | 204 | 54 | 6 | 0 | 0 | 15 | 0 | 14/142/0 | 2.3 | 21.8 | 22 | 9.6 | 17 | 1 | 4919 | 94 | 26.9 | 4.2 |  | 59/0/0/10/25 | 40 | 4 | 29 | 5 | 0 | 93833 |
+| lakeland | 2 | 14 | 26 | 140 | 140 | 39 | 3 | 0 | 0 | 11 | 0 | 9/138/5 | 2.3 | 23.1 | 20.2 | 6.5 | 7 | 1.2 | 478 | 42 | 26.8 | 4.7 |  | 68/0/0/2/25 | 36 | 3.1 | 25 | 0 | 0 | 110423 |
+| highland | 1 | 7 | 6 | 39 | 40 | 9 | 5 | 0 | 0 | 14 | 0 | 6/35/5 | 2.2 | 29.5 | 14.8 | 15.3 | 10 | 1.2 | 92 | 58 | 19.7 | 2 | 1.5 (8) | 55/2/0/6/28 | 32 | 7.9 | 9 | 0 | 0 | 85305 |
+| highland | 2 | 1 | 4 | 13 | 13 | 4 | 12 | 0 | 2 | 10 | 0 | 5/56/5 | 2.6 | 6.6 | 4.8 | 5 | 4 | 1 | 274 | 24 | 8.7 | 2.1 |  | 63/0/0/0/25 | 16 | 3 | 9 | 0 | 0 | 66151 |
+| mean |  | 11.8 | 26.9 | 201.9 | 203.8 | 49.6 | 4.9 | 0 | 0.2 | 14.4 | 0 |  | 2.6 | 22.3 | 19.3 | 9.3 | 14.4 | 1.3 | 2012.5 | 76.1 | 23.9 | 4.2 |  |  | 44 | 4.6 | 23.8 | 2.8 | 0 | 71538.4 |
+
+Guided, a quick player:
+
+| land | seed | y25 | y50 | y100 | peak | dwellings | hunger deaths | left | resettled | ideas | shown | animals | food trip | timber trip | stone trip | wood trip | hungry by full | starved out/avg | lots refused | pit trips | pit dist | quarry/new | quarry/flooded | days: food/hunt/wood/build/home % | known % | reach | lot reach | bridges | homes across water | ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| valley | 1 | 23 | 56 | 340 | 340 | 91 | 3 | 0 | 0 | 16 | 15 | 11/121/5 | 2.5 | 25.2 | 24.7 | 9.6 | 28 | 1.4 | 5081 | 267 | 28.3 | 4.1 | 1 (2) | 75/0/0/0/20 | 69 | 9.4 | 29 | 9 | 0 | 72511 |
+| valley | 2 | 14 | 42 | 379 | 379 | 102 | 1 | 0 | 0 | 13 | 12 | 6/55/6 | 2.5 | 24.4 | 23.5 | 7.3 | 27 | 1.5 | 2865 | 260 | 21.6 | 3.9 | 0 (1) | 70/0/0/3/23 | 49 | 3.1 | 29 | 2 | 0 | 64502 |
+| plains | 1 | 8 | 34 | 130 | 132 | 35 | 3 | 0 | 0 | 13 | 12 | 7/150/6 | 2.4 | 23.1 | 19 | 15.6 | 6 | 2 | 609 | 32 | 33.2 | 5.9 |  | 56/0/0/8/30 | 62 | 4.8 | 17 | 4 | 0 | 46658 |
+| plains | 2 | 19 | 63 | 434 | 434 | 70 | 3 | 0 | 0 | 18 | 17 | 11/194/0 | 3.3 | 25.8 | 17.8 | 12.4 | 39 | 1.5 | 13099 | 82 | 24.9 | 4.2 | 0 (2) | 73/0/0/2/21 | 71 | 10 | 33 | 3 | 0 | 50139 |
+| forest | 1 | 22 | 57 | 445 | 448 | 127 | 2 | 0 | 0 | 17 | 16 | 55/13/6 | 2.9 | 22.9 | 24.3 | 8.5 | 31 | 0.6 | 4115 | 104 | 28.6 | 3.1 |  | 71/0/0/5/19 | 58 | 3.4 | 37 | 2 | 0 | 122882 |
+| forest | 2 | 20 | 59 | 419 | 420 | 117 | 2 | 3 | 0 | 16 | 15 | 26/49/7 | 2.4 | 13.9 | 23.5 | 6.8 | 42 | 1.2 | 3773 | 55 | 34.5 | 6 | 1.5 (6) | 72/0/0/4/18 | 50 | 3.2 | 37 | 2 | 0 | 194080 |
+| lakeland | 1 | 6 | 1 | 34 | 34 | 12 | 7 | 0 | 1 | 12 | 22 | 18/106/10 | 2.1 | 13 | 9.2 | 8.9 | 3 | 1.1 | 300 | 76 | 14 | 3.4 |  | 66/0/0/6/20 | 24 | 3.1 | 9 | 0 | 0 | 93537 |
+| lakeland | 2 | 7 | 2 | 21 | 21 | 6 | 2 | 0 | 1 | 8 | 16 | 15/97/8 | 2.4 | 11.6 | 9.1 | 4.5 | 1 | 1 | 22 | 13 | 14.6 | 4.1 |  | 86/0/0/0/14 | 16 | 3 | 8 | 0 | 0 | 88448 |
+| highland | 1 | 14 | 33 | 65 | 108 | 20 | 1 | 51 | 0 | 13 | 12 | 2/7/6 | 2.7 | 30.2 | 21 | 16.6 | 5 | 1.2 | 374 | 92 | 25.2 | 2.4 | 4.285714285714286 (7) | 71/0/0/1/22 | 61 | 5 | 17 | 0 | 0 | 64715 |
+| highland | 2 | 3 | 4 | 53 | 54 | 15 | 6 | 0 | 1 | 11 | 19 | 9/24/5 | 2.5 | 16.9 | 9.5 | 6.5 | 2 | 0.8 | 694 | 79 | 9.8 | 2.6 | 0 (3) | 63/0/0/8/25 | 30 | 3.1 | 13 | 2 | 0 | 45695 |
+| mean |  | 13.6 | 35.1 | 232 | 237 | 59.5 | 3 | 5.4 | 0.3 | 13.7 | 15.6 |  | 2.6 | 20.7 | 18.2 | 9.7 | 18.4 | 1.2 | 3093.2 | 106 | 23.5 | 4 |  |  | 49 | 4.8 | 22.9 | 2.4 | 0 | 84316.7 |
