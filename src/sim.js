@@ -1005,7 +1005,8 @@ function create(seed, opt) {
   for (const B of S.tribes) { const lead = S.agents.find(a => a.d.people && (a.band || 0) === B.band); if (lead && !B.name) { let nm = lead.name + "'s people", k = nm, n = 2; while (S.tribes.some(o => o.name === k)) k = nm + ' the ' + ['', '', 'second', 'third', 'fourth', 'fifth'][Math.min(5, n++)]; B.name = k; } }
   /* the founders arrive with no roof over any household: they feel it from the first night (the want of a roof is otherwise
      reckoned at the turn of the year) */
-  for (const B of S.tribes) { S.tribe = B; folkList = null; B.need.crowd = Math.max(B.need.crowd || 0, households() - B.sites.length); }
+  function arriveRoofless(B) { S.tribe = B; folkList = null; B.need.crowd = Math.max(B.need.crowd || 0, households() - B.sites.length); }
+  for (const B of S.tribes) arriveRoofless(B);
   S.tribe = S.tribes[0]; folkList = null;
   /* one who leaves the valley for good: not a death, nobody grieves; the view lets them go */
   const leave = a => { if (!a.alive) return; a.alive = false; a.left = true; folkList = null; S.stat.left = (S.stat.left || 0) + 1; S.fx.push({ kind: 'leave', sp: a.sp, id: a.id, x: a.x, y: a.y }); };
@@ -2454,7 +2455,7 @@ function create(seed, opt) {
   const curiousMind = () => { const minds = folk().filter(b => b.age >= GROWN && b.age <= 60); return minds.length ? minds.reduce((p, q) => (q.curious || 0) > (p.curious || 0) ? q : p) : null; };
   /* what the player may put together just now: the wants felt and the things at hand, for the panel */
   function combos() {
-    const T = S.tribe, N_ = T.need, needs = [], has = {};
+    const T = S.tribe, N_ = T.need, needs = [], has = {}, mind = S.popPeople > 0 && !!curiousMind();   /* nothing is ready without a grown mind to show it to */
     for (const k in HAVES) has[k] = HAVES[k].has(T);   /* each thing looked for once */
     for (const k in NEED_WORD) {
       const open = RECIPES.filter(r => r.need === k && !T.skills[r.k] && !BEYOND[r.k]), v = N_[k] || 0;
@@ -2462,7 +2463,7 @@ function create(seed, opt) {
       /* the bar runs toward the nearest answer they could take now (the means there, the thing at hand); failing that, toward any answer */
       const can = open.filter(r => has[r.have] && (r.can ? r.can(T) : IDEAS[r.k].can(T))), pool = can.length ? can : open;
       const at = pool.length ? Math.min(...pool.map(r => r.at || IDEAS[r.k].at)) : 0, fit = can.find(r => v >= (r.at || IDEAS[r.k].at));
-      needs.push({ k, word: NEED_WORD[k], v: Math.round(v * 100) / 100, at, ready: !!fit, hint: fit ? fit.have : '', waiting: !can.length && !!open.length, answered: !open.length });
+      needs.push({ k, word: NEED_WORD[k], v: Math.round(v * 100) / 100, at, ready: !!fit && mind, hint: fit && mind ? fit.have : '', waiting: (!can.length || !mind) && !!open.length, answered: !open.length });
     }
     needs.sort((p, q) => (q.at ? q.v / q.at : 0) - (p.at ? p.v / p.at : 0) || q.v - p.v);
     const haves = Object.keys(HAVES).filter(k => has[k]).map(k => ({ k, word: HAVES[k].card || HAVES[k].word }));
@@ -2481,7 +2482,10 @@ function create(seed, opt) {
     if (!open.length) return { ok: false, known: true, say: 'They know that already: ' + rs.map(r => r.k).join(', ') + '.' };
     for (const r of open) {
       if (BEYOND[r.k] || !(r.can ? r.can(T) : IDEAS[r.k].can(T))) continue;
-      if ((T.need[need] || 0) < (r.at || IDEAS[r.k].at)) { const pc = Math.round(100 * (T.need[need] || 0) / (r.at || IDEAS[r.k].at));
+      if ((T.need[need] || 0) < (r.at || IDEAS[r.k].at)) {
+        const v0 = T.need[need] || 0, alt = RECIPES.find(q => q.need === need && q.have !== have && !T.skills[q.k] && !BEYOND[q.k] && HAVES[q.have] && HAVES[q.have].has(T) && (q.can ? q.can(T) : IDEAS[q.k].can(T)) && v0 >= (q.at || IDEAS[q.k].at));
+        if (alt) return { ok: false, say: 'They feel ' + nw + ' and look at the ' + H.word + ', but their thoughts go elsewhere.' };
+        const pc = Math.min(99, Math.floor(100 * v0 / (r.at || IDEAS[r.k].at)));
         return { ok: false, weak: true, say: 'They feel ' + nw + ' and look at the ' + H.word + ', but not yet badly enough to try something new (' + pc + '% of the way). Let time run and try again when the bar is full.' }; }
       const who = curiousMind(); if (!who) return { ok: false, say: 'There is no grown mind to show it to.' };
       const said = (r.say || IDEAS[r.k].say) + learn(r.k, who, need, true);
@@ -3016,6 +3020,7 @@ function create(seed, opt) {
             S.fx.push({ kind: 'arrive', id: c.id, x: c.x, y: c.y });
           }
           S.fx.push({ kind: 'settlers', x: T.x, y: T.y });
+          arriveRoofless(T);   /* they too come with no roof over them */
           S.log.push({ t: S.t, text: 'Two strangers have come over the hills.' });
         }
       }

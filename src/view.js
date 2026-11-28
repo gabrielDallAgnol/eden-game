@@ -2265,7 +2265,7 @@ function deckFill() {
   if (ripe && !(T0.shown && T0.shown.length) && !deckSel && (!deckFirstT || Date.now() - deckMsgT > 12000)) { deckFirstT = 1; deckSay('Start here: tap \u201c' + cap(ripe.word) + '\u201d, then \u201c' + thing(ripe.hint) + '\u201d.'); }
   else if (!document.getElementById('dMsg').textContent) deckSay(c.mode === 'hand' ? 'They learn only what you show them. Tap a want, then a thing they have. A red card can be answered now.' : 'They work things out alone, slowly. Showing them is quicker: tap a want, then a thing.');
   /* after a while with nothing chosen, the line names the want that can be answered now */
-  else if (!deckSel && Date.now() - deckMsgT > 15000 && ripe) deckSay('Ready now: ' + ripe.word + '. Tap it, then a thing they have.' + ((deckMiss[ripe.k] || 0) >= 3 ? ' They keep looking at the ' + thing(ripe.hint) + '.' : ''));
+  else if (!deckSel && Date.now() - deckMsgT > 15000 && ripe) deckSay('Ready now: ' + ripe.word + '. Tap it, then a thing they have.' + ((deckMiss[ripe.k] || 0) >= 3 ? ' They keep looking at the ' + thing(ripe.hint).replace(/^an? /, '') + '.' : ''));
 }
 function deckTap(kind, k, word) {
   if (deckSel && deckSel.kind !== kind) { deckTry(kind === 'need' ? k : deckSel.k, kind === 'have' ? k : deckSel.k); return; }

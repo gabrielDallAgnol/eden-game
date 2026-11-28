@@ -36,6 +36,7 @@
      audio element inside the first touch, which moves the page into playback */
   let sessionSet = false, silentEl = null;
   function playbackSession() {
+    if (silentEl) { try { if (silentEl.paused && !document.hidden && on) { const q = silentEl.play(); if (q && q.catch) q.catch(noop); } } catch (e) { /* none */ } return; }
     if (sessionSet) return; sessionSet = true;
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* not there */ }
     try {
@@ -312,6 +313,8 @@
   }
   function setOn(v) {
     try { if (silentEl) { if (v) { const q = silentEl.play(); if (q && q.catch) q.catch(noop); } else silentEl.pause(); } } catch (e) { /* none */ }
+    /* muted, Eden gives the phone's sound back to whatever else is playing; unmuted, it takes the playback session again */
+    try { if (navigator.audioSession) navigator.audioSession.type = v ? 'playback' : 'auto'; } catch (e) { /* not there */ }
     on = !!v; show();
     try { localStorage.setItem('eden.sound', on ? 'on' : 'off'); } catch (e) { /* not remembered */ }
     if (on) { unlock(); if (g) { g.master.gain.setTargetAtTime(0.8, ac.currentTime, 0.05); const p = ac.resume(); if (p && p.then) p.then(() => { if (on) cue('pluck'); }, noop); } }
