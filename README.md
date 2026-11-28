@@ -29,6 +29,22 @@ Then open http://localhost:8765 (add `?seed=7` for a fixed valley). It has to be
 
 writes `dist/eden.html`, the whole game with its scripts and sprites inside one file. Open it directly, or publish it as a page.
 
+## On a phone's home screen
+
+Eden installs like an app: its own icon, full screen, and it opens with no network once it has been played online.
+
+1. Serve the folder over **https**, for example with GitHub Pages (publish the repository's root folder). Phones only install from, and only keep offline copies of, secure sites.
+2. Open the address on the phone.
+   - **iPhone, Safari:** Share, then *Add to Home Screen*.
+   - **Android, Chrome:** the menu, then *Add to Home screen* (or *Install app*).
+3. Open it once from the new icon while online. From then on it also opens offline.
+
+How it works: `manifest.webmanifest` gives the name, colours and icons; `sw.js` is a service worker that keeps a copy of the game. It is **network first**: when online, every file comes fresh from the server, so new code shows on the next launch, and the kept copy is used only when the network cannot be reached.
+
+The service worker only runs over https on a real host. On `localhost` (`serve.py`) it is never registered, and is removed if it was, so local work is never cached. To try it locally, add `?sw=1` to the address (the next load without it removes it again); `?sw=0` removes it anywhere. If you change how `sw.js` itself works, bump its `VERSION`; new game code needs nothing there.
+
+The icons in `icons/` are drawn in code in the game's own colours: `node tools/make-icons.js` remakes them (it needs Node and Playwright; the game itself still has no build step). A saved valley lives in the browser that saved it: on an iPhone the home-screen app keeps its own, separate from Safari's.
+
 ## Checking it still works
 
 Open http://localhost:8765/tests.html while the folder is being served. It runs fixed-seed worlds for 40 years each and checks invariants (nobody in water, no two buildings on one tile, stocks never negative, the same seed gives the same history, and so on). Options go in the address, e.g. `?years=10&seeds=1,2&lands=valley,highland`.
@@ -47,6 +63,7 @@ Open http://localhost:8765/tests.html while the folder is being served. It runs 
 ## Layout
 
 - `index.html` — page, styles and the loader
+- `manifest.webmanifest`, `sw.js`, `icons/` — installing on a phone's home screen and playing offline (`tools/make-icons.js` draws the icons)
 - `src/sim.js` — the valley itself: weather, soil, plants, animals, people, the god powers. No drawing; runs without a browser
 - `src/art.js` — built-in hand-placed pixel sprites and painted-by-rule props
 - `src/sprites.js` — swaps in art made outside the game (deer, fawn, leaf tree in every season, cottage) from `assets/sprites/`

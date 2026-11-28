@@ -354,7 +354,9 @@ const ICON = {
   garden: [['..r....', '.rpr.r.', '..r.rpr', '...g.r.', '..gg.g.', '...gg..', '..ggg..'], { r: '#e0507a', p: '#ffd95a', g: '#5fae4c' }],
   story: [['kkkkkkk', 'k.....k', 'k.kkk.k', 'k.....k', 'k.kk..k', 'kkkkkkk', '..k....'], { k: '#5b4632' }],
   carve: [['.....ww', '....ww.', '...ww..', '..k....', '.k.....', 'k......', '.......'], { w: '#c9c4b8', k: '#8a6a48' }],
-  dance: [['..k.k..', '.kk.kk.', '..k.k..', '..k.k..', 'kkk.kkk', 'kk..kk.', '.......'], { k: '#c0407a' }]
+  dance: [['..k.k..', '.kk.kk.', '..k.k..', '..k.k..', 'kkk.kkk', 'kk..kk.', '.......'], { k: '#c0407a' }],
+  /* someone saw the hand at work: an open hand */
+  hand: [['.s.s.s.', '.s.s.s.', '.sssss.', 'ssssss.', '.sssss.', '..sss..', '..sss..'], { s: '#c98d55' }]
 };
 function bubble(icon) {
   const c = mk(13, 14), g = c.getContext('2d');
@@ -749,6 +751,9 @@ const ITEMS = {
 const graveMap = ['....ggg....', '...gwwwg...', '...gwkwg...', '...gwwwg...', '.ddgwwwgdd.', 'dddddddddd.', '.dddddddd..'];
 const GRAVE = { g: '#6d6a62', w: '#a9a59a', k: '#6d6a62', d: '#7a5d3f' };
 const ringMap = ['..ggg.ggg..', '.g.......g.', 'g.........g', '.g.......g.', '..ggg.ggg..'];
+/* ash in a cold ring: grey, a charred stick, and for a while after the fire two embers that blink */
+const ASH = { a: '#5a5350', d: '#3a3432', l: '#4a3222', e: '#c9552c', y: '#f08a2c' };
+const ashMap = [['.aada..', 'aldlda.', '.adaada'], ['.aeda..', 'aldlea.', '.adaady'], ['.aada..', 'aedlda.', '.aeaada']];
 // a soft round blob, used for cloud shadows and glows
 function softBlob(r, rgb) { const c = mk(r * 2, r * 2), x = c.getContext('2d'), g = x.createRadialGradient(r, r, 0, r, r, r); g.addColorStop(0, 'rgba(' + rgb + ',1)'); g.addColorStop(0.55, 'rgba(' + rgb + ',.55)'); g.addColorStop(1, 'rgba(' + rgb + ',0)'); x.fillStyle = g; x.fillRect(0, 0, r * 2, r * 2); return c; }
 // a puffy pixel cloud for the rain tool
@@ -784,7 +789,7 @@ function build() {
   A.fire = fire.map(f => sprite(f, FIRE, { x2: true, flat: true, noOutline: true })); A.flame = flame.map(f => sprite(f, FIRE, { x2: true, flat: true, noOutline: true })); A.basket = sprite(basket, BASK, { x2: true }); A.bones = sprite(bones, BONE, { x2: true });
   A.bubble = {}; for (const k in ICON) A.bubble[k] = bubble(ICON[k]);
   A.item = {}; for (const k in ITEMS) A.item[k] = sprite(ITEMS[k][0], ITEMS[k][1]); A.item.basket = sprite(basket, BASK);
-  A.grave = sprite(graveMap, GRAVE, { x2: true }); A.ring = sprite(ringMap, { g: '#77736a' }, { x2: true });
+  A.grave = sprite(graveMap, GRAVE, { x2: true }); A.ring = sprite(ringMap, { g: '#77736a' }, { x2: true }); A.ash = ashMap.map(f => sprite(f, ASH, { x2: true, flat: true, noOutline: true }));
   A.shadowBlob = softBlob(64, '20,32,28'); A.glow = softBlob(64, '255,190,90'); A.cloud = cloudSprite(false); A.cloudDark = cloudSprite(true);
   A.shrink = shrink;
   A.tool = {}; for (const k in TOOL) A.tool[k] = sprite(TOOL[k][0], TOOL[k][1], { flat: true, noOutline: true });

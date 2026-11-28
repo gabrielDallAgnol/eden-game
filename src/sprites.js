@@ -129,6 +129,9 @@ S.apply = function (A, h) {
   const cottage = sized(one('cottage'), SCALE.cottage);
   A.house = cottage;
   A.houseSnow = recolour(cottage, (r, g, b, x, y) => b > r + 8 && g > r && !dark(r, g, b) ? (y % 4 === 3 ? [205, 218, 234] : hash(x >> 1, y) < 0.85 ? [246, 249, 252] : [227, 235, 245]) : null);
+  /* the cottage's side window, lit at night: the panes of cottage.png (about x 76-85%, y 58-71% of the sprite) turned warm */
+  const panes = src => recolour(src, (r, g, b, x, y) => { const s = r + g + b; return x >= src.width * 0.76 && x < src.width * 0.853 && y >= src.height * 0.58 && y < src.height * 0.71 && s >= 150 && s < 260 ? (y % 3 ? [255, 214, 120] : [255, 238, 170]) : null; });
+  A.houseLit = panes(cottage); A.houseSnowLit = panes(A.houseSnow);
 
   // ---------------------------------------------------------------- the rest of the village, where a drawing exists
   // snow lies on whatever faces the sky: the top few pixels of every column

@@ -2390,6 +2390,100 @@ function create(seed, opt) {
   const WORKS = { midden: 'waste carried from every house to a pit away from the roofs', hearth: 'a fire laid and fed at a hearth', fields: 'sown field tiles', ditches: 'ditch tiles dug from the well', bridge: 'a bridge laid across a ford' };
   const IDEA_VIA = { midden: 'midden', fire: 'hearth', hut: 'hut', house: 'house', masonry: 'masonsyard', farm: 'fields', plough: 'workshop', pottery: 'kiln', granary: 'granary', well: 'well',
     irrigation: 'ditches', palisade: 'fence', wheel: 'workshop', tools: 'smithy', medicine: 'healerhouse', writing: 'tallyhouse', bridge: 'bridge', concrete: 'limekiln', council: 'hall', rites: 'shrine', cheese: 'dairy' };
+  /* THE HAND'S IDEAS (owner's design, 2026-11-28). The player may put a want the people feel together with a thing they have at hand. Where the
+     pair fits a row below, and the want is felt as strongly and the means are there exactly as for an idea found alone (IDEAS[k].at and can), the
+     idea comes to the most curious grown mind as if it had been shown: the player stands in for the mind that works it out. With opt.invent 'hand'
+     nobody works anything out alone, so a place nobody shows anything to stays as it is. Each row may name its own want and its own strength (at)
+     where that differs from the idea's own (a bigger house from crowding as well as from cold). why: what is said when the means are not there yet */
+  const NEED_WORD = { cold: 'the cold', hunger: 'hunger', spoil: 'food rotting', water: 'water carried far', danger: 'wolves', flood: 'floods', toil: 'heavy loads',
+    crowd: 'too many under one roof', loss: 'the dead', reckon: 'too much to keep track of', cross: 'rivers to wade', sick: 'fever', order: 'quarrels' };
+  const nearOf = (T, r, f) => { let n = 0; area(T.x, T.y, r, i => { if (f(i)) n++; }); return n; };
+  const HAVES = {
+    wood:  { word: 'wood', has: T => (T.wood || 0) >= 1 || nearOf(T, 14, i => tree[i] > 0.5) >= 3 },
+    stone: { word: 'stone', has: T => (T.stone || 0) >= 1 || nearOf(T, 16, i => rock[i] >= 0.15 && !water[i]) >= 2 },
+    earth: { word: 'earth and clay', has: () => true },
+    water: { word: 'water', has: T => !!T.well || nearOf(T, 20, i => water[i]) > 0 },
+    fire:  { word: 'fire', has: T => !!T.skills.fire },
+    /* seed: grain, fruit or greens put by, or wild plants in fruit near the fire to take it from */
+    seed:  { word: 'seed', has: T => { const m = mixOf(T, 'store'); return m.grain > 0.2 || m.fruit > 0.5 || m.veg > 0.2 || T.sites.some(q => (q.larder || 0) > 0 && mixOf(q, 'larder').grain > 0.2) || nearOf(T, 14, i => fruit[i] > 0.1) >= 2; } },
+    beast: { word: 'tame beast', card: 'a tame beast', has: () => tameGrown() },
+    milk:  { word: 'milk', has: T => (T.milked || 0) > 0 },
+    herbs: { word: 'herbs', has: () => folk().some(a => (a.know && Object.values(a.know).some(v => v > 0.3)) || (a.skill && a.skill.gather > 1.2)) },
+    elder: { word: 'trusted elder', card: 'a trusted elder', has: () => folk().some(a => a.age >= WED && Object.values(a.ties || {}).filter(v => v >= 0.5).length >= 4) }
+  };
+  const NO_ROOF = 'Nobody here has a roof of their own yet: that comes first.';
+  const RECIPES = [
+    { need: 'cold', have: 'stone', k: 'fire', say: 'Stone struck on stone over dry moss, as if someone had shown them. The people have fire.' },
+    { need: 'cold', have: 'stone', k: 'house', why: 'They pile stones against the wind. A footing of stone wants timber walls on it, and nobody here has raised so much as a hut.' },
+    { need: 'cold', have: 'stone', k: 'masonry' },
+    { need: 'cold', have: 'wood', k: 'hut', why: 'They lean poles together, but they have never even pitched a tent to start from.' },
+    { need: 'crowd', have: 'wood', k: 'house', at: 0.8, why: 'Too many under each roof, but nobody has ever raised a hut to build a bigger one from.' },
+    { need: 'hunger', have: 'seed', k: 'farm', why: 'They look from the seed to the bare ground. A field wants someone who stays by it, under a roof of their own.' },
+    { need: 'hunger', have: 'beast', k: 'plough', why: 'The beast could pull, but there is no sown field for it to pull through.' },
+    { need: 'hunger', have: 'water', k: 'irrigation', at: 0.3, why: 'Water led to the crops wants fields to lead it to, and a well to draw it from.' },
+    { need: 'spoil', have: 'earth', k: 'pottery', why: 'Clay would keep food dry if it were hardened, and they have no fire to harden it.' },
+    { need: 'spoil', have: 'wood', k: 'granary', why: 'A store raised off the ground is for harvests kept in pots: it needs fields, pottery and a roof first.' },
+    { need: 'spoil', have: 'milk', k: 'cheese', why: 'Not yet enough milk goes sour for anyone to think of keeping it.' },
+    { need: 'water', have: 'earth', k: 'well', why: NO_ROOF },
+    { need: 'danger', have: 'wood', k: 'palisade', why: 'Stakes set close enough to stop a wolf want hands that have built a hut.' },
+    { need: 'toil', have: 'beast', k: 'wheel' },
+    { need: 'toil', have: 'stone', k: 'tools' },
+    { need: 'loss', have: 'herbs', k: 'medicine', why: 'Nobody knows the plants well enough yet to tell which ones help.' },
+    { need: 'sick', have: 'herbs', k: 'medicine', at: 1.5, why: 'Nobody knows the plants well enough yet to tell which ones help.' },
+    { need: 'loss', have: 'stone', k: 'rites', why: 'Without fire to keep by the stones, the dead are only left.' },
+    { need: 'loss', have: 'fire', k: 'rites' },
+    { need: 'sick', have: 'earth', k: 'midden', why: NO_ROOF },
+    { need: 'cross', have: 'wood', k: 'bridge', why: 'They look from the logs to the river. Nobody here has raised so much as a hut; laying timber over water is beyond them yet.' },
+    { need: 'reckon', have: 'wood', k: 'writing', why: 'Marks cut in a stick are for what is owed, and there is not yet so much in the store to keep count of.' },
+    { need: 'order', have: 'elder', k: 'council' },
+    { need: 'flood', have: 'stone', k: 'concrete' }
+  ];
+  /* an idea becomes known: by a mind of the place (idle), or because the player showed it (by hand). The want it answers eases */
+  function learn(k, best, eased, byHand) {
+    const T = S.tribe, d = IDEAS[k];
+    if (best) { T.foundBy = T.foundBy || {}; T.foundBy[k] = best.name; best.found = (best.found || []).concat([k]); }
+    T.skills[k] = true; if (k === 'writing') T.writingDebts = Object.keys(T.debts || {}).length;   /* how much was owed when marks were first made, for the record */
+    if (eased !== 'danger') T.need[eased] *= 0.5;
+    if (byHand) { S.stat.shown = (S.stat.shown || 0) + 1; T.shown = (T.shown || []).concat([k]); }
+    return T.foundBy && T.foundBy[k] ? (byHand ? ' It came to ' + T.foundBy[k] + ' all at once, as if someone had shown it.' : ' It was ' + T.foundBy[k] + ' who worked it out.') : '';
+  }
+  const curiousMind = () => { const minds = folk().filter(b => b.age >= GROWN && b.age <= 60); return minds.length ? minds.reduce((p, q) => (q.curious || 0) > (p.curious || 0) ? q : p) : null; };
+  /* what the player may put together just now: the wants felt and the things at hand, for the panel */
+  function combos() {
+    const T = S.tribe, N_ = T.need, needs = [];
+    for (const k in NEED_WORD) {
+      const open = RECIPES.filter(r => r.need === k && !T.skills[r.k] && !BEYOND[r.k]), v = N_[k] || 0;
+      if (v < 0.15 && !open.some(r => v >= (r.at || IDEAS[r.k].at))) continue;
+      const at = open.length ? Math.min(...open.map(r => r.at || IDEAS[r.k].at)) : 0;
+      needs.push({ k, word: NEED_WORD[k], v: Math.round(v * 100) / 100, at, ready: !!at && v >= at, answered: !open.length });
+    }
+    needs.sort((p, q) => (q.at ? q.v / q.at : 0) - (p.at ? p.v / p.at : 0) || q.v - p.v);
+    const haves = Object.keys(HAVES).filter(k => HAVES[k].has(T)).map(k => ({ k, word: HAVES[k].card || HAVES[k].word }));
+    return { needs, haves, mode: opt.invent === 'hand' ? 'hand' : 'idle' };
+  }
+  /* the player puts a want and a thing together. Returns what came of it: ok and the idea, or a word on why not */
+  function combine(need, have) {
+    const T = S.tribe, H = HAVES[have], nw = NEED_WORD[need];
+    if (!H || !nw) return { ok: false, say: '' };
+    S.stat.tried = (S.stat.tried || 0) + 1;
+    if (!S.popPeople) return { ok: false, say: 'There is nobody left to show it to.' };
+    if (!H.has(T)) return { ok: false, say: 'There is no ' + H.word + ' at hand.' };
+    const rs = RECIPES.filter(r => r.need === need && r.have === have);
+    if (!rs.length) return { ok: false, say: 'They turn the ' + H.word + ' over in their hands, thinking of ' + nw + '. Nothing comes of it.' };
+    const open = rs.filter(r => !T.skills[r.k]);
+    if (!open.length) return { ok: false, known: true, say: 'They know that already: ' + rs.map(r => r.k).join(', ') + '.' };
+    for (const r of open) {
+      if (BEYOND[r.k] || !IDEAS[r.k].can(T)) continue;
+      if ((T.need[need] || 0) < (r.at || IDEAS[r.k].at)) return { ok: false, weak: true, say: 'They feel ' + nw + ', and look at the ' + H.word + '. Not yet badly enough to try something new.' };
+      const who = curiousMind(); if (!who) return { ok: false, say: 'There is no grown mind to show it to.' };
+      const said = (r.say || IDEAS[r.k].say) + learn(r.k, who, need, true);
+      tellFirst(said); handSeen(who.x, who.y, a => a === who ? 'gift' : '', a => a === who);
+      return { ok: true, k: r.k, who: who.name, id: who.id, x: who.x, y: who.y, say: said };
+    }
+    const r = open.find(q => !BEYOND[q.k]);
+    if (r) return { ok: false, early: true, say: r.why || 'They are not far enough along for that yet.' };
+    return { ok: false, beyond: true, say: 'That belongs to an age after wood.' };
+  }
   // the ground settling, year by year, whether or not anyone lives there
   function settlePits() {
     const T = S.tribe;
@@ -2452,17 +2546,14 @@ function create(seed, opt) {
     { let grudges = 0; for (const a of folk()) for (const id in a.ties || {}) if (a.ties[id] <= -0.5) grudges++;
       N_.order += (grudges * 0.05 + (T.quarrelMoves || 0) * 0.3 + Math.max(0, openDebts - 15) * 0.02) * (presiding() ? 0.2 : 1); T.quarrelMoves = 0; }
     N_.danger = T.threat;
-    if (!opt.noIdeas) for (const k in IDEAS) {
+    if (!opt.noIdeas && opt.invent !== 'hand') for (const k in IDEAS) {
       const d = IDEAS[k];
       if (T.skills[k] || BEYOND[k] || N_[d.need] < d.at || !d.can(T)) continue;
       /* the want and the means only make it possible: somebody has to work it out. Each year each grown mind has its chance, the curious a better one, so a
          large place finds things sooner than a small one and no two places find them in the same year */
       { const minds = folk().filter(b => b.age >= GROWN && b.age <= 60); if (!minds.length) continue; const best = minds.reduce((p, q) => (q.curious || 0) > (p.curious || 0) ? q : p);
         if (!opt.sureIdeas && rnd() >= Math.min(0.7, IDEA_P * Math.sqrt(minds.length) * (0.5 + (best.curious === undefined ? 0.5 : best.curious)))) continue;
-        T.foundBy = T.foundBy || {}; T.foundBy[k] = best.name; best.found = (best.found || []).concat([k]); }
-      T.skills[k] = true; if (k === 'writing') T.writingDebts = openDebts;   /* how much was owed when marks were first made, for the record */
-      if (d.need !== 'danger') N_[d.need] *= 0.5;
-      tellFirst(d.say + (T.foundBy && T.foundBy[k] ? ' It was ' + T.foundBy[k] + ' who worked it out.' : ''));
+        tellFirst(d.say + learn(k, best, d.need, false)); }
       break;
     }   // one thing at a time; an answer eases the want
     /* the autumn slaughter: a kept herd is only as big as its pasture round the pen and the hay put by can carry through
@@ -3056,6 +3147,8 @@ function create(seed, opt) {
     /* THE HAND. The one power: lift a thing and set it down again. It makes nothing happen itself: a stone set down on stone
        strikes a spark, fire set down burns what will burn, water wets and puts out, a tree stands where it is put, a house is
        set on the nearest free lot. People who are near see it done (a.saw), which is where knowing of the hand begins */
+    /* the hand's ideas: a felt want put together with a thing at hand, in the band being watched */
+    combine(need, have) { return inBand(S.tribes[S.watch || 0] || S.tribe, () => combine(need, have)); },
     pick(x, y) { return inBand(bandAt(x, y), () => G.pick0(x, y)); }, drop(h, x, y) { return inBand(h && h.k === 'site' ? S.tribes.find(B => B.sites.some(q => q.id === h.id)) || bandAt(x, y) : bandAt(x, y), () => G.drop0(h, x, y)); }, setDown(b, x, y) { return inBand(b.d.people ? S.tribes[b.band || 0] : bandAt(x, y), () => G.setDown0(b, x, y)); },
     pick0(x, y) {
       x = clamp(x | 0, 0, N - 1); y = clamp(y | 0, 0, N - 1); const i = I(x, y), T = S.tribe;
@@ -3238,6 +3331,8 @@ function create(seed, opt) {
       known: !!S.tribe.skills[k],
       can: !S.tribe.skills[k] && !BEYOND[k] && !!IDEAS[k].can(S.tribe) })).filter(q => !BEYOND[q.k]),
     ledger,
+    RECIPES, HAVES, NEED_WORD, opt,
+    combos: () => inBand(S.tribes[S.watch || 0] || S.tribe, combos),
     HERBS,
     /* where the player is looking (tile and radius): beasts there are stepped every time, however far from a fire */
     tickSlice,

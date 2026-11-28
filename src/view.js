@@ -8,10 +8,15 @@ const TW = 64, TH = 32, CLIFF = 46, TICK_MS = 20000, DAY = 4, TS = TICK_MS / 100
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, ease = k => k * k * (3 - 2 * k);
 const SMALL = 4;   /* small children (the tot sprite) until this age; grown at the species' mature age (8 for people) */
 const qs = new URLSearchParams(location.search), seed = +(qs.get('seed') || 1 + Math.floor(Math.random() * 9999));
+/* the look test (2026-11-28): every change of the new look is behind this, so the classic look stays as it was */
+const NEWLOOK = window.EDEN_LOOK === 'new';
 let landKept = ''; try { landKept = localStorage.getItem('eden.land') || ''; } catch (e) { /* no storage: the address decides */ }
 const landQ = qs.get('land') || landKept || 'wide';
 let bandsKept = 0; try { bandsKept = +localStorage.getItem('eden.bands') || 0; } catch (e) { /* no storage */ }
 const bandsQ = Math.max(1, Math.min(6, +(qs.get('bands') || bandsKept || 1)));   /* how many bands of people begin on the land */
+/* how ideas come: shown by the player (the hand's ideas; nothing new is known unless shown), or worked out by the people alone as well ('idle') */
+let inventKept = ''; try { inventKept = localStorage.getItem('eden.invent') || ''; } catch (e) { /* no storage */ }
+const inventQ = (qs.get('invent') || inventKept || 'hand') === 'idle' ? 'idle' : 'hand';
 /* a saved valley is taken up again when the opening card's Continue was pressed (or ?continue=1); otherwise a new one is made */
 let saved = null;
 try {
@@ -24,7 +29,7 @@ let loaded = null; if (saved) { try { loaded = Eden.load(saved); } catch (e) { c
 /* a turn of the seasons takes up to this many times as long as a year of a life (midsummer); winter keeps its old length */
 const yearQ = clamp(+(qs.get('yearK') || 3), 1, 8);
 const sizeQ = clamp(+(qs.get('size') || (landQ === 'wide' ? 192 : 96)), 24, 256);   /* the wide country is four times the ground of the others */   /* the map, in tiles a side */
-const W = loaded || Eden.create(seed, { resettle: true, startT: 0.3, dayCycle: DAY, family: true, land: landQ, size: sizeQ, yearK: yearQ, age: 'wood', human: 6, bands: bandsQ, startWith: ['fire'] }), N = W.N, S = W.S, A = EdenArt.build();
+const W = loaded || Eden.create(seed, { resettle: true, startT: 0.3, dayCycle: DAY, family: true, land: landQ, size: sizeQ, yearK: yearQ, age: 'wood', human: 6, bands: bandsQ, startWith: ['fire'], invent: inventQ === 'hand' ? 'hand' : undefined }), N = W.N, S = W.S, A = EdenArt.build();
 const OX = N * TW / 2, OY = 170, WW = N * TW, WH = OY + N * TH + CLIFF + 30;
 const isoX = (x, y) => (x - y) * (TW / 2) + OX, isoY = (x, y) => (x + y) * (TH / 2) + OY;
 const cellAt = (wx, wy) => { const u = (wx - OX) / (TW / 2), v = (wy - OY) / (TH / 2); return { x: (u + v) / 2, y: (v - u) / 2 }; };
@@ -653,7 +658,7 @@ function syncHuts() {
       if (h.kind !== st.kind) h.p = 0.05;
     }   // washed out, or being rebuilt as something better
     if (!st.lifted) { h.x = st.x + 0.5; h.y = st.y + 0.5; }
-    h.kind = st.kind; h.was = st.was; h.lake = st.lake; h.target = tp; h.upon = st.upon || 0;
+    h.kind = st.kind; h.lit = st.lit; h.was = st.was; h.lake = st.lake; h.target = tp; h.upon = st.upon || 0;
     /* I1: a floor built upon a house is drawn as part of it; the house below counts its floors, the finished ones and one being built */
     h.floors = 1 + sites.filter(u => u.upon === st.id && u.stage >= W.DWELL[u.kind].stages).length; h.floorUp = sites.some(u => u.upon === st.id && u.stage < W.DWELL[u.kind].stages); h.live = !!(W.BUILDINGS[st.kind] || { room: 1 }).room && (!!st.was || st.stage >= n);
     const K = W.DWELL[st.kind]; h.wood = st.wood - st.stage * K.wood; h.stone = st.stone - st.stage * K.stone;   // lying on the plot, not yet built in
@@ -708,7 +713,7 @@ const PCOL = { grass: ['#8fbf52', '#6da247'], fruit: ['#d8402f', '#f2c14e'], chi
   sparkle: ['#e9ffb0', '#b6f07a', '#fff6c0'],
   heat: ['#ffd27a', '#ffb24a'],
   steam: ['#f4f7fb', '#e3ebf5'],
-  smoke: ['#8d8984', '#a9a49d'],
+  smoke: ['#a09a93', '#b9b3aa', '#cdc7be'],
   blood: ['#a8352c', '#7a2620'],
   debris: ['#a8853f', '#6a4c30', '#c9a85a'],
   leafG: ['#d09a34', '#b9552c', '#e6b94a'], petal: ['#fbf4e2', '#e08fb8'], drop: ['#8fc4ea'], snow: ['#ffffff'], ember: ['#ffd95a', '#f08a2c'], heart: ['#e0507a'], zz: ['#e8ecff'] };
@@ -1148,6 +1153,8 @@ function takeEvents(instant) {
       const r = recOf(f.id); if (!r) continue; if (instant) { actors.delete(f.id); continue; }
       const ex = r.x < N - r.x ? -1.5 : N + 1.5, ey = r.y < N - r.y ? -1.5 : N + 1.5;
       r.leave = Math.min(r.x, N - r.x) < Math.min(r.y, N - r.y) ? { x: ex, y: r.y, n: 0 } : { x: r.x, y: ey, n: 0 }; r.pose = r.a.age < r.a.d.mature ? 'walk' : 'carry';
+    } else if (f.kind === 'pair') {   /* two have become a couple: a heart over each, so the news can be matched to faces */
+      for (const id of [f.a, f.b]) { const r = recOf(id); if (r && !r.dead) { r.bub = 'love'; r.bubT = now + Math.random() * 400; } }
     } else if (f.kind === 'arrive') {
       const a = S.byId.get(f.id); if (!a) continue; const ex = a.x < N / 2 ? -0.4 : N + 0.4; newRec(a, ex, a.y + 0.5, { born: now, arrive: 1, alpha: 0 });
     }
@@ -1156,7 +1163,8 @@ function takeEvents(instant) {
 function onTick() {
   syncCrossings();
   /* the year and the season, from how high the sun stands */
-  { const el = document.getElementById('when'); if (el) { const ph = (((S.cal - 0.08) % 1) + 1) % 1; el.textContent = 'Year ' + Math.floor(S.cal) + ' \u00b7 ' + (ph < 0.125 || ph >= 0.875 ? 'winter' : ph < 0.375 ? 'spring' : ph < 0.625 ? 'summer' : 'autumn'); } }
+  { const el = document.getElementById('when'); if (el) { const ph = (((S.cal - 0.08) % 1) + 1) % 1, sn = ph < 0.125 || ph >= 0.875 ? 'winter' : ph < 0.375 ? 'spring' : ph < 0.625 ? 'summer' : 'autumn', txt = 'Year ' + Math.floor(S.cal) + ' \u00b7 ' + sn;
+    if (el.textContent !== txt) { const turn = !!el.dataset.season && el.dataset.season !== sn && speed > 0 && speed <= 16; el.textContent = txt; el.dataset.season = sn; if (turn) { el.classList.remove('turn'); void el.offsetWidth; el.classList.add('turn'); } } } }
   /* newcomers to an emptied valley may camp somewhere else: the fixed places of the camp follow the fire */
   if (camp.x !== T0.x + 0.5 || camp.y !== T0.y + 0.5) { camp.x = T0.x + 0.5; camp.y = T0.y + 0.5; fire.x = camp.x + 0.55; fire.y = camp.y + 0.15; store.x = camp.x - 0.45; store.y = camp.y + 0.35; }
   if ((W.YK === 1 ? S.tickNo % W.TPY === 0 : S.newYear) && !window.EDEN_NOSAVE) { try { localStorage.setItem('eden.save', W.save()); } catch (e) { /* storage full or off: play on unsaved */ } }   /* autosave once a game year */
@@ -1220,7 +1228,7 @@ function stepAt(r, u, dts) {
    loses little by it). The view stays where it is: the zoom is carried over */
 let dprCap = 2, slowMs = 16, slowN = 0, fastN = 0, lastDprT = 0;
 function resize() { const old = dpr; dpr = Math.max(1, Math.min(dprCap, window.devicePixelRatio || 1)); if (old !== dpr && cv.width) { const k = dpr / old; cam.z *= k; cam.x /= 1; }
-  cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr); clampCam(); }
+  if (typeof deckPlace === 'function') deckPlace(); cv.width = Math.round((cv.clientWidth || innerWidth) * dpr); cv.height = Math.round((cv.clientHeight || innerHeight) * dpr); clampCam(); }
 /* the view carried gently to a place (the one who asks), until it is there or the player takes hold of it */
 const HOLD_MS = 380, HOLD_SLACK = 9;   /* how long a touch must be kept still to take hold, and how far a finger may wander meanwhile */
 let glide = null;
@@ -1272,8 +1280,9 @@ function liftAt(c, w, ground) {
     if (!(tall || (d === 0 && (low || (ground && bare))))) continue;
     const pr = props.get('t' + i), img = pr ? pr.img : null, h = W.G.pick(x, y); if (!h) continue;
     heldThing = { h, img, wx: w.x, wy: w.y, cx: x, cy: y };
-    say({ fire: 'Fire.', water: 'Water, cupped in the hand.', tree: 'A tree, roots and all.', site: 'A ' + (h.kind || 'building') + ', lifted off its ground.', pile: { meat: 'Meat.', wood: 'Logs.', stone: 'A stone.' }[h.kind] }[h.k] || '');
+    say({ fire: 'Fire.', water: 'Water, cupped in the hand.', tree: 'A tree, roots and all.', site: 'A ' + (h.kind || 'building') + ', lifted off its ground.', pile: { meat: 'Meat.', wood: 'Logs.', stone: 'A stone.' }[h.kind] }[h.k] || '', false, true);
     if (h.k === 'tree' || h.k === 'pile') repaintCells(x - 2, y - 2, x + 2, y + 2);
+    if (h.k === 'tree') props.delete('t' + i);   /* the tree is in the hand now, not left standing as a ghost */
     reconcile(); return true; }
   return false;
 }
@@ -1318,8 +1327,10 @@ cv.addEventListener('pointermove', e => {
     return;
   }
   if (!act || act.id !== e.pointerId) return; act.x = p.x; act.y = p.y;
-  if (held) { const c = toCell(p.x, p.y + 10); held.x = c.x; held.y = c.y; }
-  else if (heldThing) { const w2 = toWorld(p.x, p.y); heldThing.wx = w2.x; heldThing.wy = w2.y; if (heldThing.h.k === 'site') { const c2 = toCell(p.x, p.y), hu = huts.find(q => q && q.id === heldThing.h.id); if (hu) { hu.x = c2.x; hu.y = c2.y; } } }
+  /* a finger carried over the panel (below, or at the side) still sets things on the ground that can be seen: the last row or column of the view */
+  const px = Math.min(p.x, (cv.clientWidth || innerWidth) - 1), py = Math.min(p.y, (cv.clientHeight || innerHeight) - 1);
+  if (held) { const c = toCell(px, Math.min(p.y + 10, (cv.clientHeight || innerHeight) - 1)); held.x = c.x; held.y = c.y; }
+  else if (heldThing) { const w2 = toWorld(px, py); heldThing.wx = w2.x; heldThing.wy = w2.y; if (heldThing.h.k === 'site') { const c2 = toCell(px, py), hu = huts.find(q => q && q.id === heldThing.h.id); if (hu) { hu.x = c2.x; hu.y = c2.y; } } }
   else if (act.pan) { if (!act.moved && Math.hypot(p.x - act.x0, p.y - act.y0) < HOLD_SLACK) return;   /* a finger is never quite still: this much is not yet moving the view */
     if (!act.moved) { act.moved = true; cam.x -= (p.x - act.x0) * dpr / cam.z; cam.y -= (p.y - act.y0) * dpr / cam.z; } else { cam.x -= (p.x - ox) * dpr / cam.z; cam.y -= (p.y - oy) * dpr / cam.z; } clampCam(); }
 });
@@ -1334,17 +1345,18 @@ function dropHeld() {
 }
 const up = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (act && act.id === e.pointerId) { if (held) dropHeld(); if (heldThing) dropThing(e); act = null; } };
 /* those who saw the hand just now show what they made of it: a heart for a want answered, fear for harm, the hand for a wonder */
-function showSeen() { for (const r of actors.values()) { const a = r.a; if (!a.d.people || r.dead || a.sawT !== S.tickNo || !a.sawHow) continue; r.bub = a.sawHow === 'gift' ? 'love' : a.sawHow === 'harm' ? 'afraid' : 'hand'; r.bubT = now + Math.random() * 500; a.sawHow = ''; } }
+function showSeen() { let w = 0; for (const r of actors.values()) { const a = r.a; if (!a.d.people || r.dead || a.sawT !== S.tickNo || !a.sawHow) continue; const b = a.sawHow === 'gift' ? 'love' : a.sawHow === 'harm' ? 'afraid' : 'hand'; a.sawHow = ''; if (b === 'hand' && w++ >= 5) continue; r.bub = b; r.bubT = now + Math.random() * 500; } }
 function dropThing(e) {
-  const ht = heldThing; heldThing = null; const c = toCell(e.clientX, e.clientY), x = clamp(c.x | 0, 0, N - 1), y = clamp(c.y | 0, 0, N - 1), res = W.G.drop(ht.h, x, y);
+  const ht = heldThing; heldThing = null; const c = toCell(Math.min(e.clientX, (cv.clientWidth || innerWidth) - 1), Math.min(e.clientY, (cv.clientHeight || innerHeight) - 1)), x = clamp(c.x | 0, 0, N - 1), y = clamp(c.y | 0, 0, N - 1), res = W.G.drop(ht.h, x, y);
   const SAY = { store: 'Set down by the fire: it is the village\'s now.', spark: 'Stone on stone: a spark, and the dry grass has caught.', fire: 'Fire, set down.', out: 'The fire is out in the water.', doused: 'The water has put the fire out.',
     wet: 'Water on the ground.', tree: 'The tree stands where it was put.', logs: 'The tree has come down as logs.', site: 'Set down on the nearest free lot.', back: 'There is no free lot there: it is back where it stood.' };
-  if (SAY[res]) say(SAY[res]);
+  if (SAY[res]) say(SAY[res], false, true);
   if (res === 'spark' || res === 'fire') { burst(c.x, c.y, 'ember', 12); burst(c.x, c.y, 'smoke', 8); scatterFrom(c.x, c.y, 3); for (let i = 0; i < N * N; i++) if (W.burn[i] > 0) scar[i] = 1; }
   else if (res === 'wet' || res === 'doused') burst(c.x, c.y, 'splash', 8, { vy: -0.03, max: 350 }); else if (res === 'out' || res === 'water') ripples.push({ x: isoX(c.x, c.y), y: isoY(c.x, c.y), t: now });
   else burst(c.x, c.y, 'dust', 6);
   if (res === 'site' || res === 'back') { syncLots(); syncHuts(); startPaint(); }
   takeEvents(true); reconcile(); repaintCells(x - 3, y - 3, x + 3, y + 3); showSeen();
+  for (const p of props.values()) if (p.born === now) { p.born = now - 1100; p.pop = now; }   /* set down whole, with a small bounce, not faded in */
 }
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.15 : 0.87); }, { passive: false });
@@ -1362,7 +1374,7 @@ function scatterFrom(x, y, rad) {
 function usePower(dtMs) {
   if (act && tool === 'hand' && act.pan && !act.moved && !held && !heldThing && now - act.t0 > HOLD_MS) {
     const r = act.cand && !act.cand.dead && act.cand.a.alive ? act.cand : null;
-    if (r) { held = r; r.held = true; r.a.held = true; r.bub = 'afraid'; r.bubT = now; const c = toCell(act.x, act.y + 10); held.x = c.x; held.y = c.y; if (!r.a.d.people) { const who = W.describe(r.a); if (who) say(who); } act.pan = false; }
+    if (r) { held = r; r.held = true; r.a.held = true; r.bub = 'afraid'; r.bubT = now; const c = toCell(act.x, act.y + 10); held.x = c.x; held.y = c.y; if (!r.a.d.people) { const who = W.describe(r.a); if (who) say(who, false, true); } act.pan = false; }
     else if (liftAt(toCell(act.x, act.y), toWorld(act.x, act.y), true)) act.pan = false; else act.t0 = 1e15;
     if (!act.pan) { act.tookT = now; try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* no matter */ } } }
   if (!act || tool === 'hand' || tool === 'strike') return; act.acc += dtMs; act.t += dtMs; if (act.acc < 120) return;
@@ -1397,18 +1409,16 @@ function usePower(dtMs) {
 
 // ================================================================== chronicle: a few words when something big happens
 const say = (() => {
-  const el = document.getElementById('news');
-  let h;
-  return t => {
-    el.textContent = t;
-    el.style.opacity = 1;
-    clearTimeout(h);
-    h = setTimeout(() => el.style.opacity = 0, 6500);
-  };
+  const el = document.getElementById('news'), q = []; let h = 0, at = -1e9, cur = null;
+  const next = () => { clearTimeout(h); cur = q.shift(); if (!cur) { el.style.opacity = 0; h = 0; return; }
+    el.textContent = cur.t; el.classList.toggle('first', !!cur.first); el.style.opacity = 1; at = Date.now(); h = setTimeout(next, cur.first ? 9000 : 6500); };
+  /* one line at a time, each long enough to read; three wait at most, the oldest gives way; what the hand does is said at once */
+  return (t, first, urgent) => { if (!t) return; if (urgent) q.length = 0; else if (q.length > 2) q.shift(); q.push({ t, first });
+    if (!h || urgent) return next(); clearTimeout(h); h = setTimeout(next, Math.max(0, at + (cur && cur.first ? 5000 : 2800) - Date.now())); };
 })();
 let logSeen = 0, hadPeople = true, hadFlood = false;
 function chronicle() {
-  while (logSeen < S.log.length) { const e = S.log[logSeen++]; if (e.band === undefined || e.band === -1 || e.band === (S.watch || 0)) say(e.text); }   /* the news of the band being watched, and of what passes between bands */
+  while (logSeen < S.log.length) { const e = S.log[logSeen++]; if (e.band === undefined || e.band === -1 || e.band === (S.watch || 0)) say(e.text, e.first); }   /* the news of the band being watched, and of what passes between bands */
   if (hadPeople && !S.popPeople) say('The valley is empty of people.'); hadPeople = S.popPeople > 0;
   const fl = W.flood[T0.y * N + T0.x]; if (fl && !hadFlood && S.popPeople) say('The water has reached the camp.'); hadFlood = !!fl;
 }
@@ -1458,15 +1468,16 @@ function frame(t) {
   cx.globalAlpha = 1;
   // ripples on the water
   for (let k = ripples.length - 1; k >= 0; k--) {
-    const r = ripples[k], age = (now - r.t) / (r.small ? 600 : 1300);
+    const r = ripples[k], age = (now - r.t) / (r.gold ? 1800 : r.small ? 600 : 1300);
     if (age > 1) {
       ripples.splice(k, 1);
       continue;
     }
-    cx.strokeStyle = 'rgba(230,248,250,' + (0.7 * (1 - age)).toFixed(2) + ')';
-    cx.lineWidth = 1;
+    cx.strokeStyle = r.gold ? 'rgba(255,217,90,' + (0.9 * (1 - age)).toFixed(2) + ')' : 'rgba(230,248,250,' + (0.7 * (1 - age)).toFixed(2) + ')';
+    cx.lineWidth = r.gold ? 2 : 1;
+    const rr = r.gold ? 4 + 30 * ease(Math.max(0, age)) : 3 + age * (r.small ? 7 : 16);
     cx.beginPath();
-    cx.ellipse(r.x, r.y, 3 + age * (r.small ? 7 : 16), (3 + age * (r.small ? 7 : 16)) * 0.5, 0, 0, 6.3);
+    cx.ellipse(r.x, r.y, Math.max(0.1, rr), Math.max(0.1, rr) * 0.5, 0, 0, 6.3);
     cx.stroke();
   }
   draws.length = 0;
@@ -1501,14 +1512,21 @@ function frame(t) {
     const working = workingOn.has(h.k);
     if (working) h.workedAt = now;
     /* it rises only under someone's hands: while a builder is at it, and for a few moments after they put down their tools */
+    const pWas = h.p;
     if (h.p < h.target && dts > 0 && (working || now - (h.workedAt || -1e9) < 6000)) h.p = Math.min(h.target, h.p + dts * (working ? 1 / 10 : 1 / 30));
+    /* a roof finished: it settles with a bounce and a puff of dust, and those who built it raise their arms */
+    if (pWas < 1 && h.p >= 1) { h.doneT = now; burst(h.x, h.y, 'dust', 14); for (const r of actors.values()) if (r.a.d.people && !r.dead && Math.hypot(r.x - h.x, r.y - h.y) < 3) { r.bub = 'play'; r.bubT = now + Math.random() * 400; r.cheer = now; } }
     const snowy = W.snow[(h.y | 0) * N + (h.x | 0)] > 0.08;
     /* a house turns its door toward the fire and the way its people walk: the drawing has the door on its left, so a house
        with the fire off to its right on screen is drawn mirrored (straight below the fire, half each way) */
     const toFire = (camp.x - camp.y) - (h.x - h.y), flip = toFire > 0.5 || (Math.abs(toFire) <= 0.5 && h.id % 2 === 1), face = im => flip ? mirrorOf(im) : im;
     if (h.upon) continue;   /* drawn with the house it stands on */
     if (h.was && h.p < 1) put(face(storeyed(dwellImg(h.was, h.lake, snowy), h.floors || 1)), wx, wy, { scaf: h.p, alpha: al < 1 ? al : undefined, hut: h });   // lived in while it is rebuilt around them
-    else put(face(storeyed(dwellImg(h.kind, h.lake, snowy), (h.floors || 1) + (h.floorUp ? 1 : 0))), wx, wy, { build: h.p < 1 ? h.p : undefined, scaf: h.floorUp ? 0.6 : undefined, alpha: al < 1 ? al : undefined, hut: h });
+    else { const d = put(face(storeyed(dwellImg(h.kind, h.lake, snowy), (h.floors || 1) + (h.floorUp ? 1 : 0))), wx, wy, { build: h.p < 1 ? h.p : undefined, scaf: h.floorUp ? 0.6 : undefined, alpha: al < 1 ? al : undefined, hut: h, pop: h.doneT && now - h.doneT < 450 ? (now - h.doneT) / 450 : undefined });
+      /* a hearth burning inside: smoke from the chimney, or up through a hut's roof */
+      if ((h.kind === 'house' || h.kind === 'hut') && !h.lake && h.p >= 1 && S.tickNo - (h.lit ?? -9) <= 1 && dts > 0 && Math.random() < dts * 1.6 && vis(wx, wy)) { const k2 = h.kind === 'house' ? 0.8 : 0.5; spawn('smoke', d.x + (flip ? 1 - k2 : k2) * d.img.width + R(-1, 1), d.top + 4, { vy: -0.014, vx: 0.005, max: 3400, s: 2, grow: 5 }); }
+      /* windows lit at night where people are home */
+      h.win = null; if (h.kind === 'house' && !h.lake && h.p >= 1 && (h.floors || 1) === 1 && !h.floorUp && A.houseLit) { const L = snowy ? A.houseSnowLit : A.houseLit; h.win = { x: d.x + (flip ? 0.19 : 0.81) * d.img.width, y: d.top + 0.64 * d.img.height }; d.lit = h.sleepers && dark > 0.1 ? (flip ? mirrorOf(L) : L) : null; } }
   }
   for (let k = huts.length - 1; k >= 0 && !huts[k]; k--) huts.pop();
   for (const g of graves) { const wx = isoX(g.x, g.y), wy = isoY(g.x, g.y); if (vis(wx, wy)) put(A.grave, wx, wy + 4, { alpha: clamp((now - g.born) / 3000, 0, 1) }); }
@@ -1518,9 +1536,11 @@ function frame(t) {
   if (fireLit) {
     const wx = isoX(fire.x, fire.y), wy = isoY(fire.x, fire.y);
     put(A.fire[((t / 170) | 0) % 2], wx, wy + 2);
-    if (dts > 0 && Math.random() < dts * 1.5) spawn('smoke', wx + R(-2, 2), wy - 14, { vy: -0.02, vx: 0.004, max: 2600, s: 2 });
+    if (dts > 0 && Math.random() < dts * 3) spawn('smoke', wx + R(-2, 2), wy - 14, { vy: -0.016, vx: 0.005, max: 3200, s: 2, grow: 5 });
     if (dts > 0 && Math.random() < dts * 1.2) spawn('ember', wx + R(-3, 3), wy - 10, { vy: -0.03, vx: R(-0.005, 0.005), max: 900 });
   }
+  /* a fire that is out: ash in the ring, and for a few days after it burned two embers that blink and a thread of smoke */
+  else if (campOn && T0.skills.fire) { const wx = isoX(fire.x, fire.y), wy = isoY(fire.x, fire.y), warm = S.t - (T0.fireT || -9) < 0.5; put(A.ash[warm ? 1 + (((t / 650) | 0) % 2) : 0], wx, wy + 1); if (warm && dts > 0 && Math.random() < dts * 0.5) spawn('smoke', wx + R(-2, 2), wy - 6, { vy: -0.01, vx: 0.004, max: 2600, s: 1, grow: 3 }); }
   // ---- creatures
   const u2 = paused ? u : u;
   for (const r of actors.values()) {
@@ -1642,7 +1662,10 @@ function frame(t) {
         break;
       }
       case 'fish': im = sp[face][0]; extra.rod = { face, catch: s && s.catch, id }; break;
-      case 'look': im = sp[face][0]; break;
+      case 'look': case 'idle': im = sp[face][0];
+        /* standing about: a breath, and now and then a glance the other way, on the clock of the room, not of the days */
+        if (k === 'person') { if (!look && (now / 1000 + id * 1.37) % 9 > 7.7) im = sp[face === 'r' ? 'l' : 'r'][0]; if ((now / 1700 + id * 0.29) % 1 < 0.25) sq = 1; }
+        break;
       case 'enter': { const k2 = s ? clamp((u - s.u0) / Math.max(1e-4, s.u1 - s.u0), 0, 1) : 1; extra.alpha = 1 - k2; sq = Math.round(k2 * im.height * 0.5); break; }
       case 'emerge': { const k2 = s ? clamp((u - s.u0) / Math.max(1e-4, s.u1 - s.u0), 0, 1) : 1; extra.alpha = k2; sq = Math.round((1 - k2) * im.height * 0.5); break; }
       case 'held': im = sp[face][((now / 90) | 0) % 2]; lift = 16; break;
@@ -1650,6 +1673,7 @@ function frame(t) {
       default: im = sp[face][0];
     }
     if (S.ask && id === S.ask.id && sp.up && !moving) im = sp.up[face];   /* the one who asks stands with arms raised */
+    if (r.cheer && now >= r.cheer && now - r.cheer < 1600 && sp.up && !moving) im = sp.up[face];   /* arms raised: an idea taken, a roof finished */
     // the newborn and the newly arrived ease into view
     let al = r.alpha; if (r.newborn) { const k2 = clamp((now - r.born) / 1400, 0, 1); if (k2 >= 1) r.newborn = 0; extra.grow = 0.45 + 0.55 * ease(k2); }
     /* children grow a little every year, not only when they move up to the next size of sprite */
@@ -1697,11 +1721,11 @@ function frame(t) {
   const wind = S.precip > 0 ? 2 : 1;
   for (const d of draws) {
     if (d.shadow && !d.dead) {
-      cx.fillStyle = d.shadow.lifted ? 'rgba(20,30,20,.18)' : 'rgba(20,30,20,.28)';
-      const sw = Math.round(d.shadow.w * 0.62);
+      cx.fillStyle = d.shadow.lifted ? 'rgba(20,30,20,.2)' : 'rgba(20,30,20,.34)';
+      const sw = Math.round(d.shadow.w * 0.62), x0 = Math.round(d.shadow.x - sw / 2), y0 = Math.round(d.shadow.y);
       cx.globalAlpha = d.alpha === undefined ? 1 : d.alpha;
-      cx.fillRect(Math.round(d.shadow.x - sw / 2), Math.round(d.shadow.y - 2), sw, 3);
-      cx.fillRect(Math.round(d.shadow.x - sw / 2) + 2, Math.round(d.shadow.y - 3), sw - 4, 5);
+      /* three rows that do not overlap: a flat oval, no darker in the middle than at the rim */
+      cx.fillRect(x0 + 2, y0 - 3, sw - 4, 1); cx.fillRect(x0, y0 - 2, sw, 3); cx.fillRect(x0 + 2, y0 + 1, sw - 4, 1);
       cx.globalAlpha = 1;
     }
     const al = d.alpha === undefined ? 1 : d.alpha, im = d.img, w = im.width, h = im.height;
@@ -1719,6 +1743,7 @@ function frame(t) {
       else if (d.sq) cx.drawImage(im, 0, 0, w, h - d.sq, d.x, d.top + d.sq, w, h - d.sq);
       else if (d.sway >= 0) drawSway(im, d, wind);
       else cx.drawImage(d.img, d.x, d.top);
+      if (d.lit) { cx.globalAlpha = al * Math.min(1, dark * 1.4); cx.drawImage(d.lit, d.x, d.top); }
       cx.globalAlpha = 1;
     }
     if (d.cart) { const ci = d.cart === 'r' ? A.cart : A.cartL; cx.drawImage(ci, d.cart === 'r' ? d.x - ci.width + 6 : d.x + w - 6, d.top + h - ci.height + 2); }
@@ -1758,6 +1783,7 @@ function frame(t) {
     if (p.floor !== undefined && p.y > p.floor && p.vy > 0) { p.y = p.floor; p.vx *= 0.5; p.vy = 0; p.g = 0; }
     const fade = 1 - p.life / p.max; cx.globalAlpha = clamp(fade * 1.5, 0, 1);
     if (p.z) { cx.fillStyle = '#e8ecff'; const zx = Math.round(p.x), zy = Math.round(p.y); cx.fillRect(zx, zy, 3, 1); cx.fillRect(zx + 1, zy + 1, 1, 1); cx.fillRect(zx, zy + 2, 3, 1); }
+    else if (p.grow) { const sz = p.s + Math.round(p.grow * p.life / p.max); cx.globalAlpha *= 0.65; cx.fillStyle = p.col; cx.fillRect(Math.round(p.x - sz / 2), Math.round(p.y - sz / 2), sz, sz); }   /* a puff that swells as it fades */
     else { cx.fillStyle = p.col; cx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s); }
   }
   cx.globalAlpha = 1;
@@ -1775,6 +1801,8 @@ function frame(t) {
         }
       }
     }
+    /* rain rings on open water: a few drops land in view, at the pace the rain falls on screen */
+    if (S.precip > 0 && S.sky !== 'snow' && ripples.length < 40) for (let q = 0; q < 3; q++) { if (Math.random() > dtMs / 90) continue; const rx = cam.x + Math.random() * vw, ry = cam.y + Math.random() * vh, c = cellAt(rx, ry), i = (c.y | 0) * N + (c.x | 0); if (c.x >= 0 && c.y >= 0 && c.x < N && c.y < N && W.water[i] && W.tempAt(i) > 0) ripples.push({ x: rx, y: ry, t: now, small: 1 }); }
     const warmDay = S.air > 12 && dark < 0.3, summerNight = S.air > 13 && dark > 0.6;
     while (flies.length < (warmDay ? 7 : summerNight ? 14 : 0)) {
       const q = near(camp.x + R(-8, 8), camp.y + R(-8, 8), 2);
@@ -1864,6 +1892,9 @@ function frame(t) {
       cx.strokeStyle = '#ffd95a'; cx.lineWidth = 2; cx.beginPath(); cx.arc(w2.x, w2.y, 11, -1.5708, -1.5708 + 6.2832 * Math.min(1, (k - 0.2) / 0.8)); cx.stroke();
       cx.strokeStyle = 'rgba(255,217,90,' + (0.35 + 0.5 * k).toFixed(2) + ')'; cx.lineWidth = 1.5; cx.beginPath(); cx.ellipse(mx, my, r2 ? 9 : TW / 2 - 4, r2 ? 4.5 : TH / 2 - 2, 0, 0, 6.2832); cx.stroke(); }
     else if ((held || heldThing) && !act.pan) { const pop = clamp(1 - (now - (act.tookT || 0)) / 260, 0, 1); cx.strokeStyle = 'rgba(255,217,90,.9)'; cx.lineWidth = 1.5 + pop * 2; cx.beginPath(); cx.ellipse(w2.x, w2.y + 4, 8 + pop * 8, 4 + pop * 4, 0, 0, 6.2832); cx.stroke(); } }
+  /* where a carried thing will land: a tile outline round the finger */
+  if (heldThing && act && heldThing.h.k !== 'site') { const c3 = toCell(act.x, Math.min(act.y, (cv.clientHeight || innerHeight) - 1)), lx = isoX((c3.x | 0) + 0.5, (c3.y | 0) + 0.5), ly = isoY((c3.x | 0) + 0.5, (c3.y | 0) + 0.5);
+    cx.strokeStyle = 'rgba(255,217,90,' + (0.45 + 0.25 * Math.sin(now / 160)).toFixed(2) + ')'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(lx, ly - TH / 2); cx.lineTo(lx + TW / 2, ly); cx.lineTo(lx, ly + TH / 2); cx.lineTo(lx - TW / 2, ly); cx.closePath(); cx.stroke(); }
   if (heldThing) { const ht = heldThing, hx = Math.round(ht.wx), hy = Math.round(ht.wy);
     if (ht.h.k === 'pile') { const im = A.item[ht.h.kind === 'wood' ? 'log' : ht.h.kind]; for (let k = 0; k < 3; k++) cx.drawImage(im, Math.round(hx - im.width / 2 + (k - 1) * 4), hy - 18 - k * 3); }
     else if (ht.h.k === 'tree' && ht.img) cx.drawImage(ht.img, Math.round(hx - ht.img.width / 2), hy - ht.img.height + 4);
@@ -1902,6 +1933,7 @@ function frame(t) {
       const r = 26 * z, hx = sx(isoX(h.x, h.y)), hy = sy(isoY(h.x, h.y)) - 4 * z;
       cx.globalAlpha = dark * 0.5;
       cx.drawImage(A.glow, hx - r, hy - r * 0.6, r * 2, r * 1.2);
+      if (h.win) { const r2 = 9 * z; cx.globalAlpha = dark * 0.7; cx.drawImage(A.glow, sx(h.win.x) - r2, sy(h.win.y) - r2, r2 * 2, r2 * 2); }
     }
     cx.globalAlpha = dark; for (const f of flies) if (f.kind === 'f') { const r = 5 * z; cx.drawImage(A.glow, sx(f.x) - r, sy(f.y) - r, r * 2, r * 2); }
     cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over';
@@ -2017,10 +2049,8 @@ for (const [id, label] of []) {
   b.onclick = () => { tool = id; for (const q of tools.children) q.classList.toggle('sel', q.dataset.t === id); }; tools.appendChild(b);
 }
 const bS2 = document.getElementById('bSpeed'), SPEEDS = [1, 4, 16, 48, 0];
-bS2.onclick = () => {
-  speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
-  bS2.textContent = speed === 0 ? 'II' : speed + 'x';
-};
+const speedLabel = () => { bS2.textContent = speed === 0 ? 'II' : speed + 'x'; bS2.classList.toggle('on', speed === 0); };
+bS2.onclick = () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; speedLabel(); };
 {
   const el = document.getElementById('lands');
   if (el) for (const k in W.LANDS) {
@@ -2046,6 +2076,11 @@ bS2.onclick = () => {
     for (const n of [1, 2, 3, 4]) { const b = document.createElement('button'); b.className = 'btn land' + (n === (S.tribes ? Math.max(1, S.tribes.filter(B => !B.from && B.from !== 0).length) : 1) ? ' sel' : ''); b.textContent = String(n);
       b.onclick = () => { try { localStorage.setItem('eden.bands', String(n)); } catch (e) { /* ignore */ } if (window.EDEN_EMBED) { location.reload(); return; } const q = new URLSearchParams(location.search); q.set('bands', String(n)); q.set('fresh', '1'); location.search = q.toString(); }; row.appendChild(b); }
     el.parentNode.insertBefore(row, el.nextSibling); }
+  /* how they learn: only what the player shows them, or also on their own (the idle game) */
+  if (el) { const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap'; row.innerHTML = '<b style="font-size:14px">They learn:</b>';
+    for (const [k, label] of [['hand', 'only what you show them'], ['idle', 'on their own too']]) { const b = document.createElement('button'); b.className = 'btn land' + (k === (W.opt && W.opt.invent === 'hand' ? 'hand' : (W.opt ? 'idle' : inventQ)) ? ' sel' : ''); b.style.textTransform = 'none'; b.textContent = label;
+      b.onclick = () => { try { localStorage.setItem('eden.invent', k); } catch (e) { /* ignore */ } if (window.EDEN_EMBED) { location.reload(); return; } const q = new URLSearchParams(location.search); q.set('invent', k); q.set('fresh', '1'); location.search = q.toString(); }; row.appendChild(b); }
+    el.parentNode.insertBefore(row, el.nextSibling.nextSibling); }
 }
 // A FACE for each person, drawn feature by feature from how they are made (their looks): the shape of the head, skin, hair and its style, eyes,
 // brow, nose, mouth, a beard, the grey and lines of age, and what they feel just now. A child has each feature from one parent or the other.
@@ -2079,12 +2114,12 @@ function drawFace(c, a) {
   px(10 - rows[13] / 2, top + 14, rows[13], 1, S3);
 }
 /* who it is, when a person is lifted or touched: their face beside what is known of them, for a few moments */
-const whoBox = document.createElement('div'); whoBox.style.cssText = 'display:none;position:fixed;left:8px;top:calc(48px + env(safe-area-inset-top));width:min(72vw,300px);box-sizing:border-box;background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:7px;padding:8px;z-index:4;box-shadow:0 3px 0 rgba(59,43,31,.5);font-size:12px;line-height:1.3;pointer-events:none';
+const whoBox = document.createElement('div'); whoBox.style.cssText = 'display:none;position:fixed;left:calc(8px + env(safe-area-inset-left, 0px));top:calc(48px + env(safe-area-inset-top));width:min(72vw, calc(100vw - var(--deckw, 0px) - 16px), 300px);box-sizing:border-box;background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:7px;padding:8px;z-index:4;box-shadow:0 3px 0 rgba(59,43,31,.5);font-size:12px;line-height:1.3;pointer-events:none';
 whoBox.innerHTML = '<div style="display:flex;gap:8px;align-items:flex-start"><canvas width="60" height="75" style="width:60px;height:75px;image-rendering:pixelated;flex:none;background:rgba(0,0,0,.08);border-radius:5px"></canvas><div class="whoText"></div></div>'; document.body.appendChild(whoBox); let whoT = 0;
 function showWho(a, text) { if (!a || !a.d.people) return; drawFace(whoBox.querySelector('canvas'), a); whoBox.querySelector('.whoText').textContent = text; whoBox.style.display = 'block'; clearTimeout(whoT); whoT = setTimeout(() => { whoBox.style.display = 'none'; }, 9000); }
 // THE FIRST QUESTION: when someone asks who is there, their face comes up with their words, and the player may answer with a name
 { const box = document.createElement('div'); box.id = 'ask';
-  box.style.cssText = 'display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));width:min(92vw,400px);box-sizing:border-box;background:var(--paper);color:var(--ink);border:3px solid var(--line);border-radius:9px;padding:12px;z-index:6;box-shadow:0 5px 0 rgba(59,43,31,.5);font-size:14px';
+  box.style.cssText = 'display:none;position:fixed;left:calc((100vw - var(--deckw, 0px)) / 2);transform:translateX(-50%);bottom:calc(var(--deck, 0px) + 14px + env(safe-area-inset-bottom));width:min(calc((100vw - var(--deckw, 0px)) * .92), 400px);box-sizing:border-box;background:var(--paper);color:var(--ink);border:3px solid var(--line);border-radius:9px;padding:12px;z-index:6;box-shadow:0 5px 0 rgba(59,43,31,.5);font-size:14px';
   box.innerHTML = '<div style="display:flex;gap:12px;align-items:center"><canvas id="askFace" width="80" height="100" style="width:96px;height:120px;image-rendering:pixelated;flex:none;background:rgba(0,0,0,.08);border-radius:6px"></canvas><div><b id="askWho"></b><p id="askSay" style="margin:6px 0 0;line-height:1.35"></p></div></div>'
     + '<div style="display:flex;gap:6px;margin-top:10px"><input id="askIn" maxlength="24" placeholder="A name" autocomplete="off" style="flex:1;min-width:0;font:inherit;padding:7px;border:2px solid var(--line);border-radius:6px;background:#fffdf2;color:var(--ink)"><button class="btn" id="askGo">Answer</button><button class="btn" id="askNo">Say nothing</button></div>';
   document.body.appendChild(box); let shownFor = 0, passed = 0;
@@ -2102,6 +2137,8 @@ function showWho(a, text) { if (!a || !a.d.people) return; drawFace(whoBox.query
     if (!nameQ) for (const [k, label] of q.options) { const b = document.createElement('button'); b.className = 'btn askOpt'; b.textContent = label; b.style.flex = '1'; b.onclick = () => { W.G.answer(k); hide(); takeEvents(true); }; row.insertBefore(b, box.querySelector('#askNo')); }
     box.querySelector('#askSay').textContent = !nameQ ? q.say : q.fear ? 'Things move that no hand of ours has touched, and we have been hurt by it. What are you? What are we to call you?' : 'Someone is there. I have seen what you do. Who are you? What shall we call you?';
     box.style.display = 'block';
+    /* lifted above the panel below, but never past the top of the screen: where it does not fit it lies over the panel */
+    { const room = innerHeight - box.offsetHeight - 8; box.style.bottom = 'max(14px, min(calc(var(--deck, 0px) + 14px + env(safe-area-inset-bottom)), ' + Math.max(14, room) + 'px))'; }
     /* the view goes to the one who asks */
     const r = recOf(a.id), wx = isoX(r ? r.x : a.x + 0.5, r ? r.y : a.y + 0.5), wy = isoY(r ? r.x : a.x + 0.5, r ? r.y : a.y + 0.5); glide = { wx, wy: wy - 30, z: clamp(Math.max(cam.z, dpr * 2.2), minZ(), maxZ()) }; }, 700); }
 // what the place has become and what its people know: a panel that opens from the corner
@@ -2128,11 +2165,11 @@ function showWho(a, text) { if (!a || !a.d.people) return; drawFace(whoBox.query
       sick: 'fever',
       order: 'quarrels unsettled' };
     const felt = Object.keys(T0.need).filter(k => T0.need[k] > 0.15).sort((p, q) => T0.need[q] - T0.need[p]);
-    const bar = v => '<span style="display:inline-block;height:6px;width:' + Math.round(Math.min(1, v / 3) * 70 + 4) + 'px;background:#b8453a;border-radius:2px;vertical-align:middle"></span>';
+    const bar = v => '<span style="display:inline-block;width:74px;height:6px;margin-right:6px;background:rgba(59,43,31,.18);border-radius:2px;vertical-align:middle;overflow:hidden"><span style="display:block;height:100%;width:' + Math.round(Math.min(1, v / 3) * 100) + '%;background:#b8453a"></span></span>';
     const near = ideas.filter(q => q.can).sort((p, q) => (T0.need[q.need] / q.at) - (T0.need[p.need] / p.at)).slice(0, 4);
     el.innerHTML = '<b>' + names[T0.level] + ' of ' + S.popPeople + '</b>, year ' + Math.floor(S.cal) + '<br>' + T0.huts + ' roofs' + (T0.wall ? (T0.wall.done
         ? ', fenced' : ', fence going up') : '') + (T0.carts ? ', ' + T0.carts + ' cart' + (T0.carts > 1 ? 's' : '') : '')
-      + '<p><b>What weighs on them</b><br>' + (felt.length ? felt.map(k => bar(T0.need[k]) + ' ' + WANT[k]).join('<br>') : 'nothing much: a good season') + '</p>'
+      + '<p><b>What weighs on them</b><br>' + (felt.length ? felt.map(k => bar(T0.need[k]) + WANT[k]).join('<br>') : 'nothing much: a good season') + '</p>'
       + (() => { const f = T0.foodLast || {}, src = [['grain', 'the fields, grain'], ['veg', 'the fields, greens'], ['fruit', 'gathered'], ['fish', 'fished'], ['meat', 'hunted']], tot = src.reduce((p, [k]) => p + (f[k] || 0), 0); if (!tot) return '';
           return '<p><b>Food last year</b> (' + (tot / Math.max(1, S.popPeople)).toFixed(1) + ' a head)<br>' + src.filter(([k]) => f[k] > 0.5).map(([k, w]) => Math.round(100 * f[k] / tot) + '% ' + w).join('<br>') + '</p>'; })()
       /* the ledger: everything the place has, counted */
@@ -2148,24 +2185,101 @@ function showWho(a, text) { if (!a || !a.d.people) return; drawFace(whoBox.query
       + (() => { const wp = W.workplaces ? W.workplaces() : []; if (!wp.length) return ''; const nm = l => l.length > 3 ? l.slice(0, 3).join(', ') + ' and ' + (l.length - 3) + ' more' : l.join(', ');
           return '<p><b>Places of work</b><br>' + wp.map(w => (w.job ? w.place + ' (' + w.job + 's)' : 'the ' + w.place) + ': ' + (w.workers.length ? nm(w.workers) : '<i>nobody</i>')).join('<br>') + '</p>'; })()
       + '<p><b>Worked out so far</b><br>' + (known.join(', ') || 'only what they came with') + '</p>'
-      + (near.length ? '<p><b>Would come, if the want grew</b><br>' + near.map(q => q.k + ' (from ' + WANT[q.need] + ', ' + Math.min(99,
+      + (near.length && !(W.opt && W.opt.invent === 'hand') ? '<p><b>Would come, if the want grew</b><br>' + near.map(q => q.k + ' (from ' + WANT[q.need] + ', ' + Math.min(99,
           Math.round(100 * T0.need[q.need] / q.at)) + '%)').join('<br>') + '</p>' : '');
   };
   if (el && btn) {
     btn.onclick = () => {
       const open = el.style.display !== 'block';
       el.style.display = open ? 'block' : 'none';
+      btn.classList.toggle('on', open); document.body.classList.toggle('knowOpen', open);
       if (open) fill();
     };
     setInterval(() => {
       if (el.style.display === 'block') fill();
     }, 1500);
   } }
-document.getElementById('begin').onclick = () => { document.getElementById('intro').style.display = 'none'; paused = false; };
+// THE PANEL: what the people feel and what they have, put together by the player (the hand's ideas). On a folding screen held half shut it fills
+// the lower half, below the fold; on a phone held upright it takes the lower third; on a screen held on its side (a phone turned over, a wide window)
+// it stands at the right, full height, so the view keeps its whole height; it can be put away with the button at the top
+const deckEl = document.getElementById('deck');
+let deckHidden = false; try { deckHidden = localStorage.getItem('eden.deck') === 'off'; } catch (e) { /* no storage */ }
+let deckSel = null, deckMsgT = 0;
+function deckPlace() {
+  const H = innerHeight, Wd = innerWidth; let h = 0, w = 0, fold = false;
+  if (deckEl && !deckHidden) {
+    let segs = null;
+    try { segs = (window.viewport && window.viewport.segments) || (window.getWindowSegments && window.getWindowSegments()) || null; } catch (e) { segs = null; }
+    const split = !!(segs && segs.length >= 2), folded = !!(navigator.devicePosture && navigator.devicePosture.type === 'folded');
+    /* two parts of the screen one above the other: the fold is where the first ends */
+    if (split && segs.length === 2 && segs[1].top >= segs[0].bottom - 2 && segs[1].top > H * 0.25) { h = Math.round(H - segs[1].top); fold = true; }
+    else if (!split && folded && H > Wd * 0.55) { h = Math.round(H / 2); fold = true; }
+    else if (H > Wd * 1.15) h = clamp(Math.round(H * 0.36), 190, 380);
+    /* held on its side with no fold reported: the panel stands at the right, and the view beside it keeps the whole height */
+    else if (Wd > H * 1.15 && !split && !folded) w = clamp(Math.round(Wd * 0.32), 250, 360);
+    else h = clamp(Math.round(H * 0.3), 176, 230);
+  }
+  const side = w > 0;
+  if (deckEl) { deckEl.classList.toggle('on', h > 0 || side); deckEl.classList.toggle('fold', fold); deckEl.classList.toggle('side', side); deckEl.classList.toggle('slim', !side && h < 300); deckEl.style.height = (side ? H : h) + 'px'; deckEl.style.width = side ? w + 'px' : ''; }
+  cv.style.width = side ? (Wd - w) + 'px' : ''; cv.style.height = (H - h) + 'px';
+  document.documentElement.style.setProperty('--deck', h + 'px'); document.documentElement.style.setProperty('--deckw', w + 'px');
+}
+function deckSay(text, how) { const m = document.getElementById('dMsg'); if (!m) return; m.textContent = text; m.className = ''; void m.offsetWidth; m.className = how || ''; deckMsgT = Date.now(); }
+function deckTry(need, have) {
+  chronicle();   /* older news out first, so the line of this idea can be kept out of the news below */
+  const r = W.G.combine(need, have); deckSel = null;
+  /* the cards answer under the thumb: a nod for yes, a shake for no, the bar flickers when the want is not yet strong enough */
+  const kick = (sel, cls) => { const b = document.querySelector(sel); if (!b) return; b.classList.remove(cls); void b.offsetWidth; b.classList.add(cls); setTimeout(() => b.classList.remove(cls), 1400); }, how = r.ok ? 'yes' : r.weak ? 'weak' : 'nope';
+  kick('#dNeeds .card[data-k="' + need + '"]', how); if (how !== 'weak') kick('#dHaves .card[data-k="' + have + '"]', how);
+  deckSay(r.say || 'Nothing comes of it.', r.ok ? 'ok' : 'no');
+  if (r.ok) { logSeen = S.log.length; takeEvents(true); showSeen(); const rec = recOf(r.id), x = rec ? rec.x : r.x + 0.5, y = rec ? rec.y : r.y + 0.5; glide = { wx: isoX(x, y), wy: isoY(x, y) - 30, z: clamp(Math.max(cam.z, dpr * 1.8), minZ(), maxZ()) };
+    /* where the idea took hold: a ring of gold on the ground as the view arrives, a few sparks, arms raised */
+    setTimeout(() => ripples.push({ x: isoX(x, y), y: isoY(x, y), t: now, gold: 1 }), 400); if (speed) burst(x, y, 'sparkle', 14); if (rec) rec.cheer = now + 400;
+    try { navigator.vibrate && navigator.vibrate(30); } catch (e) { /* none */ } }
+  deckFill();
+}
+function deckFill() {
+  if (!deckEl || deckHidden) return;
+  const c = W.combos(), nEl = document.getElementById('dNeeds'), hEl = document.getElementById('dHaves');
+  if (deckSel && !(deckSel.kind === 'need' ? c.needs : c.haves).some(q => q.k === deckSel.k)) deckSel = null;
+  /* the cards are kept and only brought up to date, so a tap is never lost to a card being made again under the finger */
+  const sync = (el, kind, list) => {
+    const keys = list.map(q => q.k).join(',');
+    if (el.dataset.keys !== keys) { const had = el.dataset.keys === undefined ? null : new Set(el.dataset.keys.split(',')); el.dataset.keys = keys; el.replaceChildren(...list.map(q => { const b = document.createElement('button'); b.className = 'card' + (had && !had.has(q.k) ? ' new' : ''); b.dataset.k = q.k;
+      b.textContent = kind === 'need' ? q.word.charAt(0).toUpperCase() + q.word.slice(1) : q.word;
+      if (kind === 'need') { const i = document.createElement('i'); i.appendChild(document.createElement('b')); b.appendChild(i); }
+      b.onclick = () => deckTap(kind, b.dataset.k, b.textContent); return b; }));
+      if (!list.length && kind === 'need') el.replaceChildren(Object.assign(document.createElement('span'), { textContent: 'Nothing weighs on them just now.', style: 'font-size:12px;opacity:.7;padding-top:8px' })); }
+    for (const b of el.querySelectorAll('.card')) { const q = list.find(o => o.k === b.dataset.k); if (!q) continue;
+      b.classList.toggle('ready', !!q.ready); b.classList.toggle('done', !!q.answered); b.classList.toggle('sel', !!(deckSel && deckSel.kind === kind && deckSel.k === q.k));
+      const f = b.querySelector('i b'); if (f) { f.parentNode.style.display = q.answered ? 'none' : ''; f.style.width = Math.round(100 * Math.min(1, q.at ? q.v / q.at : 0)) + '%'; } } };
+  sync(nEl, 'need', c.needs); sync(hEl, 'have', c.haves);
+  const known = W.ideas().filter(q => q.known).length, all = W.ideas().length, roofs = T0.huts || 0;
+  document.getElementById('dStat').textContent = 'Year ' + Math.floor(S.cal) + ' · ' + S.popPeople + ' people · ' + roofs + ' roof' + (roofs === 1 ? '' : 's') + ' · ' + known + ' of ' + all + ' ideas known' + (c.mode === 'hand' ? '' : ' · they also work things out alone');
+  if (!document.getElementById('dMsg').textContent) deckSay(c.mode === 'hand' ? 'They learn only what you show them. Tap a want, then a thing they have.' : 'They work things out alone, slowly. Showing them is quicker: tap a want, then a thing.');
+  /* after a while with nothing chosen, the line names the want that is ready */
+  else if (!deckSel && Date.now() - deckMsgT > 15000) { const r = c.needs.find(q => q.ready && !q.answered); if (r) deckSay('Most pressing: ' + r.word + '. Tap it, then a thing they have.'); }
+}
+function deckTap(kind, k, word) {
+  if (deckSel && deckSel.kind !== kind) { deckTry(kind === 'need' ? k : deckSel.k, kind === 'have' ? k : deckSel.k); return; }
+  deckSel = deckSel && deckSel.k === k ? null : { kind, k };
+  if (deckSel) deckSay(kind === 'need' ? word + '. Now tap something they have.' : 'The ' + word.replace(/^an? /, '') + '. Now tap a want to put it to.');
+  deckFill();
+}
+{ const b = document.getElementById('bDeck'); if (b) b.onclick = () => { deckHidden = !deckHidden; try { localStorage.setItem('eden.deck', deckHidden ? 'off' : 'on'); } catch (e) { /* ignore */ } deckPlace(); resize(); deckFill(); }; }
+try { if (window.viewport && window.viewport.addEventListener) window.viewport.addEventListener('segmentschange', () => { deckPlace(); resize(); }); } catch (e) { /* none */ }
+try { if (navigator.devicePosture) navigator.devicePosture.addEventListener('change', () => { deckPlace(); resize(); }); } catch (e) { /* none */ }
+try { matchMedia('(vertical-viewport-segments: 2)').addEventListener('change', () => { deckPlace(); resize(); }); } catch (e) { /* none */ }
+setInterval(deckFill, 600);
+{ const b = document.getElementById('begin'), it = document.getElementById('intro'); b.disabled = false; b.textContent = 'Begin';
+  b.onclick = () => { document.body.classList.remove('intro'); it.style.opacity = 0; it.style.pointerEvents = 'none'; paused = false; setTimeout(() => { it.style.display = 'none'; it.style.opacity = ''; it.style.pointerEvents = ''; }, 300); }; }
+/* a small fire beside the title, lit once the valley is ready */
+{ const h = document.querySelector('#card h1'), c = document.createElement('canvas'), g = c.getContext('2d'), it = document.getElementById('intro'); c.width = A.fire[0].width; c.height = A.fire[0].height; c.style.cssText = 'width:' + c.width * 2 + 'px;height:' + c.height * 2 + 'px;image-rendering:pixelated;margin-right:10px;vertical-align:-2px'; if (h) h.prepend(c); let k = -1;
+  setInterval(() => { if (it.style.display === 'none') return; const n = ((Date.now() / 170) | 0) % 2; if (n !== k) { k = n; g.clearRect(0, 0, c.width, c.height); g.drawImage(A.fire[n], 0, 0); } }, 85); }
 { const c = document.getElementById('cont'); let has = false; try { has = !!localStorage.getItem('eden.save'); } catch (e) { /* no storage */ }
   if (c && has && !loaded) { c.style.display = 'block'; c.onclick = () => { try { sessionStorage.setItem('eden.continue', '1'); } catch (e) { /* ignore */ } location.reload(); }; } }
 if (loaded) { const b = document.getElementById('begin'); if (b) b.textContent = 'Carry on'; }
-document.getElementById('bHelp').onclick = () => { document.getElementById('intro').style.display = 'flex'; paused = true; };
+document.getElementById('bHelp').onclick = () => { document.body.classList.add('intro'); document.getElementById('intro').style.display = 'flex'; paused = true; };
 addEventListener('resize', resize); resize();
 cam.z = clamp(dpr * 1.1, minZ(), maxZ()); { const wx = isoX(camp.x, camp.y), wy = isoY(camp.x, camp.y); cam.x = wx - cv.width / cam.z / 2; cam.y = wy - 30 - cv.height / cam.z / 2; clampCam(); }
 for (const a of S.agents) if (a.alive) { const e = endOf(a); newRec(a, e.x, e.y); }
@@ -2174,10 +2288,11 @@ syncCrossings(); startPaint(); paintSome(1e9, true); for (const p of props.value
 window.EdenGame = { W, cam, actors, props, huts, isoX, isoY, lookOf, drawFace, setTool: t => {
     tool = t;
   }, start: () => {
+    document.body.classList.remove('intro');
     document.getElementById('intro').style.display = 'none';
     paused = false;
   }, setSpeed: s => {
-    speed = s;
+    speed = s; speedLabel();
   }, clampCam, sync: onTick, A, get tickFrac() {
     return tickFrac;
   }, set tickFrac(v) {
