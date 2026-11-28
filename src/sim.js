@@ -2406,10 +2406,10 @@ function create(seed, opt) {
     fire:  { word: 'fire', has: T => !!T.skills.fire },
     /* seed: grain, fruit or greens put by, or wild plants in fruit near the fire to take it from */
     seed:  { word: 'seed', has: T => { const m = mixOf(T, 'store'); return m.grain > 0.2 || m.fruit > 0.5 || m.veg > 0.2 || T.sites.some(q => (q.larder || 0) > 0 && mixOf(q, 'larder').grain > 0.2) || nearOf(T, 14, i => fruit[i] > 0.1) >= 2; } },
-    beast: { word: 'a tame beast', has: () => tameGrown() },
+    beast: { word: 'tame beast', card: 'a tame beast', has: () => tameGrown() },
     milk:  { word: 'milk', has: T => (T.milked || 0) > 0 },
     herbs: { word: 'herbs', has: () => folk().some(a => (a.know && Object.values(a.know).some(v => v > 0.3)) || (a.skill && a.skill.gather > 1.2)) },
-    elder: { word: 'a trusted elder', has: () => folk().some(a => a.age >= WED && Object.values(a.ties || {}).filter(v => v >= 0.5).length >= 4) }
+    elder: { word: 'trusted elder', card: 'a trusted elder', has: () => folk().some(a => a.age >= WED && Object.values(a.ties || {}).filter(v => v >= 0.5).length >= 4) }
   };
   const NO_ROOF = 'Nobody here has a roof of their own yet: that comes first.';
   const RECIPES = [
@@ -2458,7 +2458,7 @@ function create(seed, opt) {
       needs.push({ k, word: NEED_WORD[k], v: Math.round(v * 100) / 100, at, ready: !!at && v >= at, answered: !open.length });
     }
     needs.sort((p, q) => (q.at ? q.v / q.at : 0) - (p.at ? p.v / p.at : 0) || q.v - p.v);
-    const haves = Object.keys(HAVES).filter(k => HAVES[k].has(T)).map(k => ({ k, word: HAVES[k].word }));
+    const haves = Object.keys(HAVES).filter(k => HAVES[k].has(T)).map(k => ({ k, word: HAVES[k].card || HAVES[k].word }));
     return { needs, haves, mode: opt.invent === 'hand' ? 'hand' : 'idle' };
   }
   /* the player puts a want and a thing together. Returns what came of it: ok and the idea, or a word on why not */

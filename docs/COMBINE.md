@@ -22,17 +22,17 @@ Each is measured where it happens (`T.need`) and fades by 15% a year. Peak value
 | Want | Shown as | Raised by | Peak seen |
 |---|---|---|---|
 | cold | the cold | a person out in the cold, by how cold | 1.2 to 1.4 |
-| crowd | too many under one roof | a household with no roof of its own (each year) | 3.4 |
+| crowd | too many under one roof | a household with no roof of its own (each year); a grown child put out of an over-full house | 3.4 |
 | hunger | hunger | a person below 0.35 energy; a death of hunger | 0.5 to 2.2 |
 | spoil | food rotting | food lost to rot, per head | 10 to 30 |
-| water | water carried far | the walk from the fire to water, by mouths | 1.5 to 6 |
-| danger | wolves | the threat of wolves (not faded) | 0.6 to 5 |
+| water | water carried far | the walk from the fire to water, by mouths; fields gone dry at harvest | 1.5 to 6 |
+| danger | wolves | the threat: someone taken by a beast, a beast of prey among the houses, howls heard at night, a raid by another band (not faded) | 0.6 to 5 |
 | toil | heavy loads | each log felled and stone quarried without a cart | 2 to 11 |
-| loss | the dead | each death not by wolves | 4.7 to 11 |
+| loss | the dead | each death not by a beast or by the hand | 4.7 to 11 |
 | sick | fever | each death of fever | 1.9 to 5.6 |
 | cross | rivers to wade | each trip that goes round or through water | 0 to 1.2 |
-| flood | floods | the fire's ground under water | 0 to 6 |
-| reckon | too much to keep track of | open debts over 8, no scribe | 0 (never rose) |
+| flood | floods | the fire's ground under water; each building the flood takes | 0 to 6 |
+| reckon | too much to keep track of | open debts over 8, no scribe | 0 in 60 years; 3.3 by year 100 in valley 1 |
 | order | quarrels | grudges, quarrel moves, unpaid debts | 0 to 1.5 |
 
 ## The things (what they have)
@@ -97,9 +97,9 @@ What each needs first (the means, unchanged from `IDEAS`):
 
 ## How good the matrix is, and where it is thin
 
-- **Wood answers seven wants.** A player soon learns to try wood first. It is true to the age, but it makes guessing easy. Rows that need other things would balance it (below).
+- **Wood answers six wants.** A player soon learns to try wood first. It is true to the age, but it makes guessing easy. Rows that need other things would balance it (below).
 - **Water, fire, seed, milk and elder fit only one or two rows each.** They feel like single-use keys.
-- **Writing cannot come in these worlds.** "Too much to keep track of" never rose above 0 in any run, so the reckon card never appears. Council is rare for the same reason (quarrels seldom pile up).
+- **Writing comes very late.** "Too much to keep track of" stays at 0 until a village has many open debts: in the 100-year idle run of valley 1 it first rose after year 80, and writing came in year 86 (council in year 93). In a guided game the card may appear late in a large village but seldom reaches writing's 2.5.
 - **House has two ways in** (cold + stone, or crowd + wood), and so do medicine and rites. More ideas with two ways would make the panel less of a lookup table.
 - **The means are hidden until tried.** The panel shows how strong each want is (the red bar), but not which thing fits. The only teacher is trying, and the hints for wrong pairs.
 

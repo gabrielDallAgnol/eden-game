@@ -1810,3 +1810,59 @@ What changed (owner's report: moving the view kept moving things by accident): a
 What changed (owner's request: more flowers, the medicine ones among them, drawn here and moving in the wind): the four herbs are now plants you can tell apart (meadowsweet cream by water, yarrow pink in dry grass, gentian blue on the heights, wild garlic white under trees), and five wild flowers grow with them (heather, bluebell, buttercup, poppy, daisy), each on its own ground, in drifts. All are drawn in code at no cost. They lean when a gust passes and are gone in frost and snow.
 - **Checked.** Two views of one wide world in its first summer: 9 kinds on screen in the hills (72 heather, 50 gentian), 7 by a lowland stream (62 meadowsweet, 52 daisy, 46 buttercup, 36 bluebell); 60 frames a second in a headless browser; console clean. Two pictures 0.9 s apart differ, so things move. Only the view changed: tests.html stands at 545 passed, 0 failed from the step above, and the table is unchanged.
 - **Not done.** The wild flowers are drawing only. Poppies are rare (2 on screen). Nobody is drawn picking a herb.
+
+
+## The hand's ideas: a want put together with a thing (2026-11-28)
+
+What changed (owner's design): the player sees what the people feel and what they have, and puts a want together with a thing to teach an idea. The pair must be a row of the matrix (`docs/COMBINE.md`: 13 wants, 10 things, 24 rows, 21 in the Wood Age), the idea's means must be there and the want strong enough, exactly as when an idea is found alone. The most curious grown person learns it and the want halves. The game now starts in the guided mode (`invent: 'hand'`): nothing is worked out unless shown. The idle mode is kept and chosen on the opening card. A panel of cards sits under the view; on a folding screen that reports its fold it fills the part below the fold.
+- **Checked.** tests.html: 546 passed, 0 failed (1 warning, 36 skipped, as before); the new check fails if the means, the age limit, the thing at hand or the gift to the finder is taken out of `combine()` (each tried). The idle game is the same tick for tick as before on three worlds over 40 years, and its table below is the same as the last one row for row. In a browser at phone size upright and on its side, with an emulated fold one above the other and one side by side: no console errors; tapping "food rotting" then "earth and clay" taught pottery and the view went to the one who learned it.
+- **Not right.** With nobody showing them anything, guided worlds stay small: 8 people on average at year 100, 22 deaths of hunger. That is the design (they wait for the player), but a new player who does not understand the panel loses the band. On its side a phone gives the view only 166 points of height.
+- **Not done.** Not tried on a real folding phone; Safari may not report the fold. The quick player below tries every pair once a month: a perfect player, not a real one.
+
+Idle (people work things out alone), the standard table:
+
+| land | seed | y25 | y50 | y100 | peak | dwellings | hunger deaths | left | resettled | ideas | shown | animals | food trip | timber trip | stone trip | wood trip | hungry by full | starved out/avg | lots refused | pit trips | pit dist | quarry/new | quarry/flooded | days: food/hunt/wood/build/home % | known % | reach | lot reach | bridges | homes across water | ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| valley | 1 | 16 | 33 | 342 | 343 | 90 | 2 | 0 | 0 | 16 | 0 | 9/69/15 | 2.4 | 26.4 | 24.7 | 9.6 | 22 | 1.6 | 3377 | 273 | 28.7 | 3.7 | 0 (1) | 71/0/0/4/20 | 58 | 3.6 | 33 | 14 | 0 | 46255 |
+| valley | 2 | 17 | 24 | 189 | 189 | 51 | 3 | 0 | 0 | 15 | 0 | 17/131/7 | 2.8 | 20.9 | 20.2 | 6.7 | 4 | 1.2 | 841 | 76 | 23.5 | 2.3 |  | 56/0/0/6/29 | 40 | 3 | 21 | 3 | 0 | 32117 |
+| plains | 1 | 11 | 33 | 136 | 136 | 23 | 2 | 0 | 0 | 16 | 0 | 4/127/10 | 3.9 | 23.8 | 18.5 | 14.3 | 4 | 2.1 | 613 | 12 | 28.9 | 7.9 |  | 63/1/0/3/27 | 69 | 7.6 | 17 | 1 | 0 | 42865 |
+| plains | 2 | 20 | 54 | 421 | 429 | 71 | 6 | 0 | 0 | 16 | 0 | 5/140/5 | 2.8 | 27 | 22.6 | 12.3 | 32 | 1.8 | 5906 | 49 | 24.9 | 5.6 | 0 (2) | 74/0/0/4/20 | 67 | 7.9 | 33 | 2 | 0 | 48902 |
+| forest | 1 | 8 | 27 | 263 | 272 | 75 | 6 | 0 | 0 | 14 | 0 | 26/78/5 | 2.5 | 22.6 | 21.3 | 6.5 | 26 | 1.2 | 1625 | 107 | 18.8 | 5.1 | 0 (1) | 73/0/0/1/21 | 44 | 3 | 29 | 1 | 0 | 31920 |
+| forest | 2 | 13 | 37 | 205 | 207 | 54 | 4 | 0 | 0 | 14 | 0 | 29/86/9 | 2.9 | 17 | 19.8 | 7.4 | 17 | 0.9 | 1079 | 25 | 26.9 | 2.7 | 5 (1) | 73/0/0/1/21 | 34 | 3 | 25 | 2 | 0 | 28670 |
+| lakeland | 1 | 14 | 28 | 204 | 204 | 54 | 6 | 0 | 0 | 15 | 0 | 14/142/0 | 2.3 | 21.8 | 22 | 9.6 | 17 | 1 | 4919 | 94 | 26.9 | 4.2 |  | 59/0/0/10/25 | 40 | 4 | 29 | 5 | 0 | 24817 |
+| lakeland | 2 | 14 | 26 | 140 | 140 | 39 | 3 | 0 | 0 | 11 | 0 | 9/138/5 | 2.3 | 23.1 | 20.2 | 6.5 | 7 | 1.2 | 478 | 42 | 26.8 | 4.7 |  | 68/0/0/2/25 | 36 | 3.1 | 25 | 0 | 0 | 22773 |
+| highland | 1 | 7 | 6 | 39 | 40 | 9 | 5 | 0 | 0 | 14 | 0 | 6/35/5 | 2.2 | 29.5 | 14.8 | 15.3 | 10 | 1.2 | 92 | 58 | 19.7 | 2 | 1.5 (8) | 55/2/0/6/28 | 32 | 7.9 | 9 | 0 | 0 | 11967 |
+| highland | 2 | 1 | 4 | 13 | 13 | 4 | 12 | 0 | 2 | 10 | 0 | 5/56/5 | 2.6 | 6.6 | 4.8 | 5 | 4 | 1 | 274 | 24 | 8.7 | 2.1 |  | 63/0/0/0/25 | 16 | 3 | 9 | 0 | 0 | 10175 |
+| mean |  | 12.1 | 27.2 | 195.2 | 197.3 | 47 | 4.9 | 0 | 0.2 | 14.1 | 0 |  | 2.7 | 21.9 | 18.9 | 9.3 | 14.3 | 1.3 | 1920.4 | 76 | 23.4 | 4 |  |  | 43.6 | 4.6 | 23 | 2.8 | 0 | 30046.1 |
+
+Guided, nobody showing them anything (`?invent=hand`):
+
+| land | seed | y25 | y50 | y100 | peak | dwellings | hunger deaths | left | resettled | ideas | shown | animals | food trip | timber trip | stone trip | wood trip | hungry by full | starved out/avg | lots refused | pit trips | pit dist | quarry/new | quarry/flooded | days: food/hunt/wood/build/home % | known % | reach | lot reach | bridges | homes across water | ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| valley | 1 | 19 | 30 | 31 | 42 | 17 | 26 | 0 | 0 | 1 | 0 | 11/104/16 | 2.1 | 14.5 | 0 | 6.4 | 25 | 1 | 0 | 0 |  |  |  | 90/0/0/0/9 | 31 | 3.2 | 9 | 0 | 0 | 26955 |
+| valley | 2 | 13 | 14 | 12 | 18 | 11 | 41 | 0 | 0 | 1 | 0 | 7/116/5 | 2.1 | 9.1 | 0 | 5.9 | 25 | 1.2 | 0 | 0 |  |  |  | 84/4/0/0/11 | 34 | 3.6 | 9 | 0 | 0 | 21864 |
+| plains | 1 | 2 | 0 | 5 | 9 | 2 | 8 | 0 | 1 | 1 | 0 | 9/297/5 | 2.1 | 8.6 | 0 | 6.6 | 11 | 1.4 | 0 | 0 |  |  |  | 86/0/0/0/14 | 7 | 3 | 8 | 0 | 0 | 18091 |
+| plains | 2 | 13 | 5 | 3 | 14 | 1 | 11 | 0 | 1 | 1 | 0 | 15/222/4 | 2.1 | 19.1 | 0 | 5.5 | 9 | 1.2 | 0 | 0 |  |  |  | 89/0/0/0/11 | 4 | 3 | 8 | 0 | 0 | 21240 |
+| forest | 1 | 6 | 2 | 10 | 14 | 6 | 27 | 0 | 1 | 1 | 0 | 34/87/0 | 2.3 | 0 | 0 | 3.3 | 19 | 1 | 0 | 0 |  |  |  | 88/3/0/0/9 | 15 | 3 | 8 | 0 | 0 | 24630 |
+| forest | 2 | 1 | 4 | 8 | 15 | 6 | 27 | 0 | 1 | 1 | 0 | 46/106/5 | 2.5 | 2.4 | 0 | 4 | 4 | 1.1 | 0 | 0 |  |  |  | 79/0/0/0/21 | 19 | 3.3 | 8 | 0 | 0 | 19434 |
+| lakeland | 1 | 2 | 2 | 2 | 10 | 4 | 16 | 0 | 1 | 1 | 0 | 14/155/8 | 2 | 11.3 | 0 | 7.5 | 13 | 1.4 | 0 | 0 |  |  |  | 83/0/0/0/17 | 10 | 3 | 8 | 0 | 0 | 16683 |
+| lakeland | 2 | 9 | 3 | 10 | 13 | 4 | 11 | 0 | 2 | 1 | 0 | 9/130/7 | 2.3 | 0 | 0 | 1.8 | 3 | 1.6 | 0 | 0 |  |  |  | 84/5/0/0/12 | 13 | 3 | 8 | 0 | 0 | 17280 |
+| highland | 1 | 5 | 2 | 0 | 10 | 1 | 22 | 0 | 5 | 1 | 0 | 7/5/7 | 1.9 | 17.7 | 0 | 6.7 | 2 | 1.2 | 0 | 0 |  |  |  |  | 4 |  | 8 | 0 | 0 | 12212 |
+| highland | 2 | 0 | 0 | 2 | 10 | 1 | 31 | 0 | 5 | 1 | 0 | 5/83/1 | 2.3 | 9 | 0 | 4.7 | 4 | 1.2 | 0 | 0 |  |  |  | 85/0/0/0/15 | 3 | 6 | 8 | 0 | 0 | 11659 |
+| mean |  | 7 | 6.2 | 8.3 | 15.5 | 5.3 | 22 | 0 | 1.7 | 1 | 0 |  | 2.2 | 9.2 | 0 | 5.2 | 11.5 | 1.2 | 0 | 0 |  |  |  |  | 14 | 3.5 | 8.2 | 0 | 0 | 19004.8 |
+
+Guided, a quick player who tries every felt want with every thing at hand once a month (`?invent=hand&player=quick`). Means at year 25, 50 and 100: 13.5, 38.5, 205 against 12.1, 27.2, 195.2 idle; hunger deaths 3.3 against 4.9:
+
+| land | seed | y25 | y50 | y100 | peak | dwellings | hunger deaths | left | resettled | ideas | shown | animals | food trip | timber trip | stone trip | wood trip | hungry by full | starved out/avg | lots refused | pit trips | pit dist | quarry/new | quarry/flooded | days: food/hunt/wood/build/home % | known % | reach | lot reach | bridges | homes across water | ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| valley | 1 | 14 | 31 | 168 | 168 | 44 | 3 | 0 | 0 | 12 | 11 | 7/149/7 | 2.5 | 20.5 | 17.7 | 6.6 | 10 | 0.7 | 594 | 139 | 17.9 | 3.7 | 0 (5) | 72/0/0/0/21 | 51 | 3.1 | 17 | 4 | 0 | 34108 |
+| valley | 2 | 19 | 51 | 391 | 391 | 100 | 1 | 0 | 0 | 14 | 13 | 18/64/16 | 2.6 | 23.1 | 25.1 | 7.8 | 12 | 1.5 | 6468 | 261 | 27.7 | 3.9 |  | 65/0/0/6/25 | 53 | 3.2 | 29 | 3 | 0 | 49604 |
+| plains | 1 | 1 | 5 | 75 | 76 | 12 | 3 | 0 | 1 | 12 | 23 | 5/224/6 | 2.2 | 19.2 | 9.1 | 12.7 | 5 | 1.7 | 93 | 38 | 12.4 | 3.6 |  | 62/1/0/9/23 | 43 | 8.7 | 13 | 1 | 0 | 34008 |
+| plains | 2 | 16 | 50 | 307 | 307 | 65 | 3 | 0 | 0 | 14 | 13 | 43/124/5 | 2.5 | 25.3 | 19.3 | 11.1 | 6 | 1.1 | 5135 | 74 | 25 | 2.6 |  | 72/0/0/2/23 | 62 | 11.7 | 25 | 3 | 0 | 44070 |
+| forest | 1 | 9 | 27 | 184 | 184 | 47 | 4 | 0 | 0 | 13 | 12 | 34/90/0 | 2.4 | 20.2 | 19.4 | 6.5 | 4 | 0.9 | 1239 | 68 | 19.9 | 4.1 |  | 66/0/0/2/24 | 39 | 3.7 | 25 | 1 | 0 | 30597 |
+| forest | 2 | 15 | 48 | 406 | 418 | 116 | 5 | 0 | 0 | 15 | 14 | 41/58/0 | 2.5 | 12.3 | 25.4 | 6.9 | 35 | 1 | 2729 | 81 | 42 | 6.1 |  | 73/0/0/3/19 | 47 | 3.2 | 37 | 2 | 0 | 43194 |
+| lakeland | 1 | 19 | 59 | 285 | 285 | 77 | 5 | 0 | 0 | 18 | 17 | 9/143/5 | 3 | 25 | 21.8 | 11.2 | 56 | 1 | 1999 | 57 | 23.4 | 2.9 | 1.3333333333333333 (3) | 68/0/0/5/22 | 51 | 5.1 | 37 | 11 | 0 | 37272 |
+| lakeland | 2 | 16 | 27 | 32 | 33 | 11 | 1 | 0 | 0 | 12 | 11 | 35/106/8 | 2.6 | 21 | 12.3 | 5.8 | 3 | 1.3 | 659 | 13 | 11.9 | 3.2 | 0 (3) | 64/0/0/3/23 | 27 | 3 | 13 | 0 | 0 | 18669 |
+| highland | 1 | 22 | 75 | 148 | 149 | 31 | 1 | 54 | 0 | 14 | 13 | 3/19/5 | 3.5 | 30.1 | 19.3 | 17.9 | 26 | 0.4 | 425 | 161 | 19.5 | 4.1 | 0 (3) | 71/0/0/0/22 | 71 | 10 | 17 | 12 | 0 | 29127 |
+| highland | 2 | 4 | 12 | 54 | 54 | 16 | 7 | 0 | 0 | 11 | 10 | 6/44/10 | 2.6 | 16.3 | 8.9 | 12.7 | 14 | 1.1 | 103 | 57 | 12.6 | 7.8 | 1.4 (5) | 60/1/0/7/26 | 37 | 3.2 | 13 | 2 | 0 | 15148 |
+| mean |  | 13.5 | 38.5 | 205 | 206.5 | 51.9 | 3.3 | 5.4 | 0.1 | 13.5 | 13.7 |  | 2.6 | 21.3 | 17.8 | 9.9 | 17.1 | 1.1 | 1944.4 | 94.9 | 21.2 | 4.2 |  |  | 48.1 | 5.5 | 22.6 | 3.9 | 0 | 33579.7 |

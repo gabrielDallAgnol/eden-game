@@ -1321,8 +1321,10 @@ cv.addEventListener('pointermove', e => {
     return;
   }
   if (!act || act.id !== e.pointerId) return; act.x = p.x; act.y = p.y;
-  if (held) { const c = toCell(p.x, p.y + 10); held.x = c.x; held.y = c.y; }
-  else if (heldThing) { const w2 = toWorld(p.x, p.y); heldThing.wx = w2.x; heldThing.wy = w2.y; if (heldThing.h.k === 'site') { const c2 = toCell(p.x, p.y), hu = huts.find(q => q && q.id === heldThing.h.id); if (hu) { hu.x = c2.x; hu.y = c2.y; } } }
+  /* a finger carried down over the panel below still sets things on the ground that can be seen: the lowest row of the view */
+  const py = Math.min(p.y, (cv.clientHeight || innerHeight) - 1);
+  if (held) { const c = toCell(p.x, Math.min(p.y + 10, (cv.clientHeight || innerHeight) - 1)); held.x = c.x; held.y = c.y; }
+  else if (heldThing) { const w2 = toWorld(p.x, py); heldThing.wx = w2.x; heldThing.wy = w2.y; if (heldThing.h.k === 'site') { const c2 = toCell(p.x, py), hu = huts.find(q => q && q.id === heldThing.h.id); if (hu) { hu.x = c2.x; hu.y = c2.y; } } }
   else if (act.pan) { if (!act.moved && Math.hypot(p.x - act.x0, p.y - act.y0) < HOLD_SLACK) return;   /* a finger is never quite still: this much is not yet moving the view */
     if (!act.moved) { act.moved = true; cam.x -= (p.x - act.x0) * dpr / cam.z; cam.y -= (p.y - act.y0) * dpr / cam.z; } else { cam.x -= (p.x - ox) * dpr / cam.z; cam.y -= (p.y - oy) * dpr / cam.z; } clampCam(); }
 });
@@ -1339,7 +1341,7 @@ const up = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if 
 /* those who saw the hand just now show what they made of it: a heart for a want answered, fear for harm, the hand for a wonder */
 function showSeen() { for (const r of actors.values()) { const a = r.a; if (!a.d.people || r.dead || a.sawT !== S.tickNo || !a.sawHow) continue; r.bub = a.sawHow === 'gift' ? 'love' : a.sawHow === 'harm' ? 'afraid' : 'hand'; r.bubT = now + Math.random() * 500; a.sawHow = ''; } }
 function dropThing(e) {
-  const ht = heldThing; heldThing = null; const c = toCell(e.clientX, e.clientY), x = clamp(c.x | 0, 0, N - 1), y = clamp(c.y | 0, 0, N - 1), res = W.G.drop(ht.h, x, y);
+  const ht = heldThing; heldThing = null; const c = toCell(e.clientX, Math.min(e.clientY, (cv.clientHeight || innerHeight) - 1)), x = clamp(c.x | 0, 0, N - 1), y = clamp(c.y | 0, 0, N - 1), res = W.G.drop(ht.h, x, y);
   const SAY = { store: 'Set down by the fire: it is the village\'s now.', spark: 'Stone on stone: a spark, and the dry grass has caught.', fire: 'Fire, set down.', out: 'The fire is out in the water.', doused: 'The water has put the fire out.',
     wet: 'Water on the ground.', tree: 'The tree stands where it was put.', logs: 'The tree has come down as logs.', site: 'Set down on the nearest free lot.', back: 'There is no free lot there: it is back where it stood.' };
   if (SAY[res]) say(SAY[res]);
@@ -2110,6 +2112,8 @@ function showWho(a, text) { if (!a || !a.d.people) return; drawFace(whoBox.query
     if (!nameQ) for (const [k, label] of q.options) { const b = document.createElement('button'); b.className = 'btn askOpt'; b.textContent = label; b.style.flex = '1'; b.onclick = () => { W.G.answer(k); hide(); takeEvents(true); }; row.insertBefore(b, box.querySelector('#askNo')); }
     box.querySelector('#askSay').textContent = !nameQ ? q.say : q.fear ? 'Things move that no hand of ours has touched, and we have been hurt by it. What are you? What are we to call you?' : 'Someone is there. I have seen what you do. Who are you? What shall we call you?';
     box.style.display = 'block';
+    /* lifted above the panel below, but never past the top of the screen: where it does not fit it lies over the panel */
+    { const room = innerHeight - box.offsetHeight - 8; box.style.bottom = 'max(14px, min(calc(var(--deck, 0px) + 14px + env(safe-area-inset-bottom)), ' + Math.max(14, room) + 'px))'; }
     /* the view goes to the one who asks */
     const r = recOf(a.id), wx = isoX(r ? r.x : a.x + 0.5, r ? r.y : a.y + 0.5), wy = isoY(r ? r.x : a.x + 0.5, r ? r.y : a.y + 0.5); glide = { wx, wy: wy - 30, z: clamp(Math.max(cam.z, dpr * 2.2), minZ(), maxZ()) }; }, 700); }
 // what the place has become and what its people know: a panel that opens from the corner
@@ -2156,7 +2160,7 @@ function showWho(a, text) { if (!a || !a.d.people) return; drawFace(whoBox.query
       + (() => { const wp = W.workplaces ? W.workplaces() : []; if (!wp.length) return ''; const nm = l => l.length > 3 ? l.slice(0, 3).join(', ') + ' and ' + (l.length - 3) + ' more' : l.join(', ');
           return '<p><b>Places of work</b><br>' + wp.map(w => (w.job ? w.place + ' (' + w.job + 's)' : 'the ' + w.place) + ': ' + (w.workers.length ? nm(w.workers) : '<i>nobody</i>')).join('<br>') + '</p>'; })()
       + '<p><b>Worked out so far</b><br>' + (known.join(', ') || 'only what they came with') + '</p>'
-      + (near.length ? '<p><b>Would come, if the want grew</b><br>' + near.map(q => q.k + ' (from ' + WANT[q.need] + ', ' + Math.min(99,
+      + (near.length && !(W.opt && W.opt.invent === 'hand') ? '<p><b>Would come, if the want grew</b><br>' + near.map(q => q.k + ' (from ' + WANT[q.need] + ', ' + Math.min(99,
           Math.round(100 * T0.need[q.need] / q.at)) + '%)').join('<br>') + '</p>' : '');
   };
   if (el && btn) {
@@ -2181,9 +2185,9 @@ function deckPlace() {
     try { segs = (window.viewport && window.viewport.segments) || (window.getWindowSegments && window.getWindowSegments()) || null; } catch (e) { segs = null; }
     /* two parts of the screen one above the other: the fold is where the first ends */
     if (segs && segs.length === 2 && segs[1].top >= segs[0].bottom - 2 && segs[1].top > H * 0.25) { h = Math.round(H - segs[1].top); fold = true; }
-    else if (navigator.devicePosture && navigator.devicePosture.type === 'folded' && H > Wd * 0.55) { h = Math.round(H / 2); fold = true; }
+    else if (!(segs && segs.length >= 2) && navigator.devicePosture && navigator.devicePosture.type === 'folded' && H > Wd * 0.55) { h = Math.round(H / 2); fold = true; }
     else if (H > Wd * 1.15) h = clamp(Math.round(H * 0.36), 190, 380);
-    else h = clamp(Math.round(H * 0.3), 140, 230);
+    else h = clamp(Math.round(H * 0.3), 176, 230);
   }
   if (deckEl) { deckEl.classList.toggle('on', h > 0); deckEl.classList.toggle('fold', fold); deckEl.classList.toggle('slim', h < 300); deckEl.style.height = h + 'px'; }
   cv.style.height = (H - h) + 'px'; document.documentElement.style.setProperty('--deck', h + 'px');
@@ -2218,7 +2222,7 @@ function deckFill() {
 function deckTap(kind, k, word) {
   if (deckSel && deckSel.kind !== kind) { deckTry(kind === 'need' ? k : deckSel.k, kind === 'have' ? k : deckSel.k); return; }
   deckSel = deckSel && deckSel.k === k ? null : { kind, k };
-  if (deckSel) deckSay(kind === 'need' ? word + '. Now tap something they have.' : 'The ' + word + '. Now tap a want to put it to.');
+  if (deckSel) deckSay(kind === 'need' ? word + '. Now tap something they have.' : 'The ' + word.replace(/^an? /, '') + '. Now tap a want to put it to.');
   deckFill();
 }
 { const b = document.getElementById('bDeck'); if (b) b.onclick = () => { deckHidden = !deckHidden; try { localStorage.setItem('eden.deck', deckHidden ? 'off' : 'on'); } catch (e) { /* ignore */ } deckPlace(); resize(); deckFill(); }; }

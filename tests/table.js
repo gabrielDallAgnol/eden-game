@@ -6,7 +6,7 @@ var q = new URLSearchParams(location.search);
 var YEARS = +(q.get('years') || 100), SEEDS = (q.get('seeds') || '1,2').split(',').map(Number), LANDS = (q.get('lands') || 'valley,plains,forest,lakeland,highland').split(',');
 var OPT = { resettle: true, startT: 0.3, dayCycle: 4, family: true, size: +(q.get('size') || 96), yearK: +(q.get('yearK') || 3), age: q.get('age') || 'wood', human: +(q.get('human') || 6), startWith: ['fire'] };   /* the game's own map size and year */   /* the game's own map size */
 /* the hand's ideas: ?invent=hand makes a world where nothing is worked out unless shown; ?player=quick plays it as an attentive player would,
-   trying every felt want with every thing at hand every half month (24 tries a year at most per pair) */
+   trying every felt want with every thing at hand once a month (every 2 ticks: 12 tries a year at most per pair) */
 if (q.get('invent')) OPT.invent = q.get('invent');
 var PLAYER = q.get('player') || '';
 // Columns: [heading, function(world, record) -> value]. Steps add their own columns here.

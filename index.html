@@ -24,7 +24,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#27412a;font-family:ui
 #dMsg{font-size:13px;line-height:1.3;min-height:2.6em;max-height:5.2em;overflow-y:auto;flex:none;background:rgba(0,0,0,.18);border-left:4px solid #8a7a5a;border-radius:4px;padding:5px 8px}
 #dMsg.ok{border-left-color:var(--gold);background:rgba(242,193,78,.16)}#dMsg.no{border-left-color:#b8453a}
 .dRow{display:flex;gap:6px;align-items:flex-start;min-height:44px;flex:0 1 auto;overflow-y:auto;scrollbar-width:none;touch-action:pan-x pan-y}.dLab{flex:none;width:52px;font-size:11px;opacity:.75;padding-top:8px;line-height:1.1}
-.cards{display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:0}#deck.slim .cards{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}#deck.slim .dRow{flex:none}
+.cards{display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:0}#deck.slim #dMsg{max-height:2.6em}#deck.slim .cards{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}#deck.slim .dRow{flex:none}
 .card{flex:none;font:inherit;font-size:13px;font-weight:600;color:var(--ink);background:var(--paper);border:2px solid var(--line);border-radius:7px;padding:6px 9px 5px;box-shadow:0 3px 0 rgba(0,0,0,.35);text-align:left;min-height:40px;touch-action:manipulation}
 .card i{display:block;height:4px;margin-top:4px;background:rgba(59,43,31,.18);border-radius:2px;overflow:hidden}.card i b{display:block;height:100%;background:#b8453a}
 .card.ready{border-color:#d8402f}.card.ready i b{background:#d8402f}.card.done{opacity:.55}.card.sel{background:var(--gold);transform:translateY(-3px)}
@@ -40,7 +40,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#27412a;font-family:ui
 <ul><li><b>Drag</b> to look around, pinch or scroll to zoom. <b>Tap</b> a person to see who they are.</li>
 <li><b>Your hand is your only power.</b> Press on a thing and <b>hold still</b> until the ring closes to take hold of it; move, then let go to set it down: a person, a beast, a tree, a stone, fire, a handful of water, a house.</li>
 <li>What follows is the world's doing. A stone set on stone strikes a spark. Fire burns what will burn. Water puts it out.</li>
-<li><b>Show them what they lack.</b> The panel below lists what they feel and what they have. Tap a want, then a thing. If the pair fits and the want is strong enough (a full red bar), someone works it out: wood for the cold, a hut.</li>
+<li><b>Show them what they lack.</b> The panel below lists what they feel and what they have. Tap a want, then a thing. If the pair fits and the want is strong enough, someone works it out: wood for the cold, a hut. A full red bar means the want is strong enough for at least one answer.</li>
 <li>People see what you do. Help them and they come to trust whoever is there; hurt them and they fear it. In time one of them may ask your name.</li></ul>
 <p>Days pass slowly and nights fall; a year takes about eight minutes. The button at the top right speeds time up (4x, 16x, 48x: a year in ten seconds) or pauses it.</p>
 <p style="margin-bottom:4px"><b>The land</b> (choosing one starts a new valley):</p><div id="lands"></div>
