@@ -1339,13 +1339,12 @@ UNITS.push(['the hand\'s ideas: every row of the table names a real want, thing 
   T = S.tribe; if (!S.popPeople) return out.concat(['the band died out in 12 years']).join('; ');
   /* the means come first: no hut raised, so no house and no bridge, however strong the want */
   T.stone = Math.max(T.stone || 0, 2); T.need.cold = 2; var e0 = W.G.combine('cold', 'stone'); if (e0.ok || !e0.early || T.skills.house) out.push('cold and stone taught a house with no hut raised: ' + e0.say);
-  T.need.crowd = 3; var e1 = W.G.combine('crowd', 'wood'); if (e1.ok || !e1.early || T.skills.house) out.push('a house was shown before anyone had raised a hut: ' + e1.say);
   T.need.cross = 3; var e2 = W.G.combine('cross', 'wood'); if (e2.ok || !e2.early || T.skills.bridge) out.push('a bridge was shown before anyone had raised a hut: ' + e2.say);
   /* the age: tools are past the Wood Age, whatever the want and the stone worked */
   var sw = T.stoneWork; T.stoneWork = 8; T.need.toil = 3; var b1 = W.G.combine('toil', 'stone'); if (b1.ok || !b1.beyond || T.skills.tools) out.push('tools were shown in the Wood Age: ' + b1.say); T.stoneWork = sw; T.need.toil = 0;
   /* the thing must be at hand */
   var hs = W.HAVES.wood.has; W.HAVES.wood.has = function () { return false; }; T.need.cold = 2; var nh = W.G.combine('cold', 'wood'); W.HAVES.wood.has = hs; if (nh.ok || T.skills.hut) out.push('a hut was shown with no wood at hand');
-  T.need.crowd = 0; T.need.cross = 0;
+  T.need.cross = 0;
   T.need.cold = 0.1; var weak = W.G.combine('cold', 'wood'); if (weak.ok || !weak.weak || T.skills.hut) out.push('a hut was shown, or refused for another reason, with the cold hardly felt: ' + weak.say);
   var wrong = W.G.combine('cold', 'water'); if (wrong.ok || !/Nothing comes of it/.test(wrong.say)) out.push('cold and water: ' + wrong.say);
   T.need.cold = 2; var n0 = S.log.length, g0 = S.stat.gifts || 0, r = W.G.combine('cold', 'wood');
@@ -1361,6 +1360,10 @@ UNITS.push(['the hand\'s ideas: every row of the table names a real want, thing 
   var Wi = Eden.create(1, { resettle: true, startT: 0.3, dayCycle: 4, family: true, yearK: 3, land: 'valley', size: 96, age: 'wood', human: 6, startWith: ['fire'] });
   for (i = 0; i < 24 * 12; i++) Wi.tick(); if (!Object.keys(Wi.S.tribe.skills).some(function (k) { return Wi.S.tribe.skills[k] && Wi.IDEAS[k] && k !== 'fire'; })) out.push('an idle world worked nothing out in 12 years');
   var s1 = W.save(), W2 = Eden.load(s1); if (W2.opt.invent !== 'hand') out.push('the mode is not kept in a save');
+  /* the first answer of the game: the founders arrive roofless, and crowding with wood at hand teaches huts (not a house) from the first moment */
+  var Wf = Eden.create(3, { resettle: true, startT: 0.3, dayCycle: 4, family: true, yearK: 3, land: 'valley', size: 64, age: 'wood', human: 6, startWith: ['fire'], invent: 'hand' });
+  if (!Wf.combos().needs.some(function (q) { return q.k === 'crowd' && q.ready && q.hint === 'wood'; })) out.push('at the start, crowding is not ready to be answered with wood');
+  var f1 = Wf.G.combine('crowd', 'wood'); if (!f1.ok || f1.k !== 'hut' || Wf.S.tribe.skills.house) out.push('crowding and wood at the start did not teach huts: ' + f1.say);
   return out.join('; ');
 }]);
 })();

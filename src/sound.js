@@ -31,8 +31,25 @@
   let gust = 0.5, gustT = 0.5, gustNext = 0, flick = 1, firePanV = 0, waterPanV = 0;
 
   // ---------------------------------------------------------------- the audio graph, made once on the first touch
+  /* an iPhone keeps web sound silent while its ring/silent switch is on, unless the page says it plays like a music app:
+     the audio session API where there is one (Safari 16.4 and later), and on older ones a silent sound played through an
+     audio element inside the first touch, which moves the page into playback */
+  let sessionSet = false, silentEl = null;
+  function playbackSession() {
+    if (sessionSet) return; sessionSet = true;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* not there */ }
+    try {
+      const n = 2205, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf), w = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+      w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, 22050, true); v.setUint32(28, 44100, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+      let bin = ''; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i++) bin += String.fromCharCode(u[i]);
+      silentEl = document.createElement('audio'); silentEl.src = 'data:audio/wav;base64,' + btoa(bin); silentEl.loop = true; silentEl.setAttribute('playsinline', ''); silentEl.preload = 'auto';
+      const p = silentEl.play(); if (p && p.catch) p.catch(noop);
+    } catch (e) { /* not needed */ }
+  }
   function unlock() {
     if (!AC || !on) return;
+    playbackSession();
     if (!ac) {
       try { ac = new AC({ latencyHint: 'balanced' }); } catch (e) { try { ac = new AC(); } catch (e2) { ac = null; return; } }
     }
@@ -294,6 +311,7 @@
     b.title = on ? 'Sound is on: tap for quiet' : 'Sound is off: tap for sound'; b.setAttribute('aria-pressed', on ? 'true' : 'false');
   }
   function setOn(v) {
+    try { if (silentEl) { if (v) { const q = silentEl.play(); if (q && q.catch) q.catch(noop); } else silentEl.pause(); } } catch (e) { /* none */ }
     on = !!v; show();
     try { localStorage.setItem('eden.sound', on ? 'on' : 'off'); } catch (e) { /* not remembered */ }
     if (on) { unlock(); if (g) { g.master.gain.setTargetAtTime(0.8, ac.currentTime, 0.05); const p = ac.resume(); if (p && p.then) p.then(() => { if (on) cue('pluck'); }, noop); } }
@@ -329,6 +347,7 @@
     setTimeout(() => { const bright = okAt >= tapAt; okAt = 0; lastPluck = performance.now(); cue(bright ? 'bright' : 'pluck'); }, 0);
   }, true);
   document.addEventListener('visibilitychange', () => {
+    try { if (silentEl) { if (document.hidden || !on) silentEl.pause(); else { const q = silentEl.play(); if (q && q.catch) q.catch(noop); } } } catch (e) { /* none */ }
     if (!ac) return; const p = document.hidden ? ac.suspend() : on ? ac.resume() : null; if (p && p.catch) p.catch(noop);
   });
   function hookPage() {
