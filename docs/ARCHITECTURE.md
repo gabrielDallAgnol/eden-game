@@ -112,6 +112,7 @@ Each step is useful on its own and unlocks the next. "Check" is how to know it w
 - `docs/WORLD-GROWTH.md`: a 128x128 world that becomes known as people have reason to go further, and the chunked ground drawing it needs.
 - `docs/ENVIRONMENT.md`: how the land grows and reacts: wet and dry years, runoff and ground water, soil that is spent and fed, plant succession with seed, fire from fuel, animals and people as forces on the ground. Phase M.
 - `docs/AGES.md`: what drove each historical age and which buildings to draw for it.
+- `docs/MATRIX.md`: the expanded matrix of the hand's ideas for the whole Wood Age (24 things, 15 wants, 117 want + thing rows, 22 thing + thing rows found by play), with a first slice in four steps and the decisions it needs. Design only. `docs/MAKING-HISTORY.md` is the research behind it: what people made from 50,000 to 4000 BCE, by want, with sites and dates.
 
 ## Planned on purpose
 
