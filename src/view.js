@@ -8,6 +8,8 @@ const TW = 64, TH = 32, CLIFF = 46, TICK_MS = 20000, DAY = 4, TS = TICK_MS / 100
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, ease = k => k * k * (3 - 2 * k);
 const SMALL = 4;   /* small children (the tot sprite) until this age; grown at the species' mature age (8 for people) */
 const qs = new URLSearchParams(location.search), seed = +(qs.get('seed') || 1 + Math.floor(Math.random() * 9999));
+/* the look test (2026-11-28): every change of the new look is behind this, so the classic look stays as it was */
+const NEWLOOK = window.EDEN_LOOK === 'new';
 let landKept = ''; try { landKept = localStorage.getItem('eden.land') || ''; } catch (e) { /* no storage: the address decides */ }
 const landQ = qs.get('land') || landKept || 'wide';
 let bandsKept = 0; try { bandsKept = +localStorage.getItem('eden.bands') || 0; } catch (e) { /* no storage */ }

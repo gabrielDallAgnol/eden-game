@@ -73,6 +73,13 @@ body.intro #side,body.intro #news,body.intro #deck{visibility:hidden}#intro{tran
 <p style="margin-bottom:4px"><b>The land</b> (choosing one starts a new valley):</p><div id="lands"></div>
 <button id="begin" disabled>Making the valley&hellip;</button><button id="cont" style="display:none">Continue the saved valley</button>
 <p style="font-size:11px;opacity:.7;margin-top:8px">Rocks, bushes and tall grass drawn by Yar (<a href="https://opengameart.org/content/isometric-64x64-outside-tileset" target="_blank" rel="noopener">CC-BY 3.0</a>), recoloured for Eden.</p></div></div>
+<script>
+/* which look the valley is drawn in: 'classic', or 'new' (cast shadows, calmer colours, true scale: the look test of 2026-11-28).
+   ?look=new or ?look=classic in the address chooses it and it is remembered on this device */
+window.EDEN_LOOK = (() => { try { const q = new URLSearchParams(location.search).get('look'); if (q) { try { localStorage.setItem('eden.look', q); } catch (e) { /* no storage */ } }
+  let v = q; if (!v) { try { v = localStorage.getItem('eden.look'); } catch (e) { /* no storage */ } } return v === 'new' ? 'new' : 'classic'; } catch (e) { return 'classic'; } })();
+document.documentElement.dataset.look = window.EDEN_LOOK;
+</script>
 <script src="src/sim.js"></script>
 <script src="src/art.js"></script>
 <script src="src/sprites.js"></script>
