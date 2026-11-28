@@ -1327,4 +1327,30 @@ UNITS.push(['an idea is worked out by somebody: the want and the means make it p
   if (who < 3) out.push('a finder is named in only ' + who + ' of 5 worlds');
   return out.join('; ');
 }]);
+UNITS.push(['the hand\'s ideas: every row of the table names a real want, thing and idea, and every idea of the age can be shown; with invent \'hand\' nothing new is known unless shown; a fitting pair with the want felt teaches it, a wrong pair or a weak want does not', function () {
+  var out = [], W0 = Eden.create(1, { age: 'wood' }), R = W0.RECIPES, reach = {};
+  R.forEach(function (r) { if (!W0.IDEAS[r.k]) out.push('row for unknown idea ' + r.k); if (!W0.HAVES[r.have]) out.push('row with unknown thing ' + r.have); if (!W0.NEED_WORD[r.need]) out.push('row with unknown want ' + r.need); reach[r.k] = 1; });
+  W0.ideas().forEach(function (q) { if (!reach[q.k]) out.push(q.k + ' cannot be shown by any pair'); });
+  var W = Eden.create(1, { resettle: true, startT: 0.3, dayCycle: 4, family: true, yearK: 3, land: 'valley', size: 96, age: 'wood', human: 6, startWith: ['fire'], invent: 'hand' }), S = W.S, T = S.tribe, i;
+  var start = Object.keys(T.skills).filter(function (k) { return T.skills[k] && W.IDEAS[k]; }).join(',');
+  for (i = 0; i < 24 * 12; i++) W.tick();
+  var now = Object.keys(S.tribe.skills).filter(function (k) { return S.tribe.skills[k] && W.IDEAS[k]; }).join(',');
+  if (now !== start) out.push('with nobody showing them, they came to know ' + now + ' (began with ' + start + ')');
+  T = S.tribe; if (!S.popPeople) return out.concat(['the band died out in 12 years']).join('; ');
+  T.need.cold = 0.1; var weak = W.G.combine('cold', 'wood'); if (weak.ok || T.skills.hut) out.push('a hut was shown with the cold hardly felt');
+  var wrong = W.G.combine('cold', 'water'); if (wrong.ok) out.push('cold and water taught ' + wrong.k);
+  T.need.cold = 2; var n0 = S.log.length, r = W.G.combine('cold', 'wood');
+  if (!r.ok || r.k !== 'hut' || !T.skills.hut) out.push('cold felt and wood at hand did not teach huts: ' + r.say);
+  else { if (!(T.need.cold < 2)) out.push('the cold did not ease once huts were known'); if (!S.log.slice(n0).some(function (e) { return e.first && /shown/.test(e.text); })) out.push('no first in the chronicle for a shown idea');
+    var f = S.agents.filter(function (a) { return a.alive && a.found && a.found.indexOf('hut') >= 0; })[0]; if (!f) out.push('nobody is the finder of a shown idea'); }
+  var again = W.G.combine('cold', 'wood'); if (again.ok || !again.known) out.push('showing huts again was not met with "they know that"');
+  T.need.cross = 3; if (T.skills.bridge) out.push('bridge known before it was shown');
+  var c = W.combos(); if (!c.needs.some(function (q) { return q.k === 'cross' && q.ready; })) out.push('a strong want of crossing is not shown as ready');
+  if (c.mode !== 'hand') out.push('combos do not say the mode');
+  /* idle: an idle world still works things out alone */
+  var Wi = Eden.create(1, { resettle: true, startT: 0.3, dayCycle: 4, family: true, yearK: 3, land: 'valley', size: 96, age: 'wood', human: 6, startWith: ['fire'] });
+  for (i = 0; i < 24 * 12; i++) Wi.tick(); if (!Object.keys(Wi.S.tribe.skills).some(function (k) { return Wi.S.tribe.skills[k] && Wi.IDEAS[k] && k !== 'fire'; })) out.push('an idle world worked nothing out in 12 years');
+  var s1 = W.save(), W2 = Eden.load(s1); if (W2.opt.invent !== 'hand') out.push('the mode is not kept in a save');
+  return out.join('; ');
+}]);
 })();

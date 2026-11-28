@@ -1,0 +1,120 @@
+# The hand's ideas: wants put together with things
+
+Owner's design, 2026-11-28. The people learn something new when the player puts a **want they feel** together with a **thing they have at hand**, and the pair fits. If the player does nothing, a guided world stays where it began. In the idle world people still work ideas out alone, slowly, and the player can show them sooner.
+
+Code: `RECIPES`, `HAVES`, `NEED_WORD`, `combine()`, `combos()` in `src/sim.js`; the panel is `deckFill()` in `src/view.js`. The mode is `opt.invent: 'hand'`, chosen on the opening card ("They learn: only what you show them / on their own too") and kept in saves.
+
+## How a pair is judged
+
+1. The thing must be at hand (table of things below).
+2. The pair must be a row of the matrix. If it is not: "They turn the stone over in their hands, thinking of the cold. Nothing comes of it."
+3. The idea must not be known yet ("They know that already").
+4. The means must be there, exactly as for an idea found alone (`IDEAS[k].can`). If not, the row's own reason is shown: "Nobody here has raised so much as a hut; laying timber over water is beyond them yet."
+5. The want must be felt at least as strongly as the idea needs (`IDEAS[k].at`, or the row's own `at`). If not: "Not yet badly enough to try something new." A right pair given too early still tells the player they were right.
+6. If all of that holds, the most curious grown person works it out. They are named in the chronicle ("It came to Garth all at once, as if someone had shown it"), they see it as a gift from the hand (faith and trust rise), and the want eases by half.
+
+This keeps rule 1: what is learned, and when, is still decided by a want and the means at hand. The player only stands in for the mind that puts them together.
+
+## The wants (what they feel)
+
+Each is measured where it happens (`T.need`) and fades by 15% a year. Peak values are from 60-year idle runs (valley 1, forest 2, wide 3).
+
+| Want | Shown as | Raised by | Peak seen |
+|---|---|---|---|
+| cold | the cold | a person out in the cold, by how cold | 1.2 to 1.4 |
+| crowd | too many under one roof | a household with no roof of its own (each year) | 3.4 |
+| hunger | hunger | a person below 0.35 energy; a death of hunger | 0.5 to 2.2 |
+| spoil | food rotting | food lost to rot, per head | 10 to 30 |
+| water | water carried far | the walk from the fire to water, by mouths | 1.5 to 6 |
+| danger | wolves | the threat of wolves (not faded) | 0.6 to 5 |
+| toil | heavy loads | each log felled and stone quarried without a cart | 2 to 11 |
+| loss | the dead | each death not by wolves | 4.7 to 11 |
+| sick | fever | each death of fever | 1.9 to 5.6 |
+| cross | rivers to wade | each trip that goes round or through water | 0 to 1.2 |
+| flood | floods | the fire's ground under water | 0 to 6 |
+| reckon | too much to keep track of | open debts over 8, no scribe | 0 (never rose) |
+| order | quarrels | grudges, quarrel moves, unpaid debts | 0 to 1.5 |
+
+## The things (what they have)
+
+| Thing | At hand when |
+|---|---|
+| wood | 1 timber in store, or 3 stands of grown trees within 14 tiles of the fire |
+| stone | 1 stone in store, or 2 tiles of bare rock within 16 tiles |
+| earth and clay | always (digging) |
+| water | a well, or any water within 20 tiles |
+| fire | fire is known |
+| seed | grain, fruit or greens put by, or 2 plants in fruit within 14 tiles |
+| a tame beast | a tame beast nearly grown |
+| milk | anything ever milked |
+| herbs | someone knows a herb's use, or is a skilled gatherer |
+| a trusted elder | a grown person with four close friends |
+
+## The matrix
+
+Rows are wants, columns are things. † is beyond the Wood Age (shown as "That belongs to an age after wood").
+
+| | wood | stone | earth | water | fire | seed | beast | milk | herbs | elder |
+|---|---|---|---|---|---|---|---|---|---|---|
+| **cold** | hut | fire, then house, then masonry† | | | | | | | | |
+| **crowd** | house | | | | | | | | | |
+| **hunger** | | | | irrigation | | farm | plough | | | |
+| **spoil** | granary | | pottery | | | | | cheese | | |
+| **water** | | | well | | | | | | | |
+| **danger** | palisade | | | | | | | | | |
+| **toil** | | tools† | | | | | cart | | | |
+| **loss** | | rites | | | rites | | | | medicine | |
+| **sick** | | | midden | | | | | | medicine | |
+| **cross** | bridge | | | | | | | | | |
+| **reckon** | writing | | | | | | | | | |
+| **order** | | | | | | | | | | council |
+| **flood** | | concrete† | | | | | | | | |
+
+What each needs first (the means, unchanged from `IDEAS`):
+
+| Idea | Pair(s) | Want strength | Needs first |
+|---|---|---|---|
+| fire | cold + stone | 0.2 | nothing |
+| hut | cold + wood | 0.4 | a tent made |
+| house | cold + stone, or crowd + wood | 0.75 / 0.8 | a hut made |
+| farm | hunger + seed | 0.15 | a roof |
+| plough | hunger + beast | 0.3 | farming, a tame beast |
+| irrigation | hunger + water | 0.3 | farming, a well |
+| pottery | spoil + earth | 1.0 | fire |
+| granary | spoil + wood | 1.6 | farming, pottery, a hut or house |
+| cheese | spoil + milk | 1.5 | over 20 milkings |
+| well | water + earth | 0.45 | a roof |
+| palisade | danger + wood | 2.0 | huts |
+| cart | toil + beast | 0.5 | a tame beast |
+| medicine | loss + herbs, or sick + herbs | 2.0 / 1.5 | a skilled gatherer |
+| rites | loss + stone, or loss + fire | 1.2 | fire |
+| midden | sick + earth | 2.0 | a roof |
+| bridge | cross + wood | 1.2 | huts |
+| writing | reckon + wood | 2.5 | more food than people |
+| council | order + elder | 2.0 | someone with four friends |
+
+130 pairs are possible (13 wants by 10 things); 24 rows fit, 21 of them in the Wood Age. Every idea of the age can be shown (a test holds this).
+
+## How good the matrix is, and where it is thin
+
+- **Wood answers seven wants.** A player soon learns to try wood first. It is true to the age, but it makes guessing easy. Rows that need other things would balance it (below).
+- **Water, fire, seed, milk and elder fit only one or two rows each.** They feel like single-use keys.
+- **Writing cannot come in these worlds.** "Too much to keep track of" never rose above 0 in any run, so the reckon card never appears. Council is rare for the same reason (quarrels seldom pile up).
+- **House has two ways in** (cold + stone, or crowd + wood), and so do medicine and rites. More ideas with two ways would make the panel less of a lookup table.
+- **The means are hidden until tried.** The panel shows how strong each want is (the red bar), but not which thing fits. The only teacher is trying, and the hints for wrong pairs.
+
+### Rows to consider next
+
+Each of these needs a new effect in the simulation, so none are built. They are listed for the owner to choose from.
+
+| Want + thing | Would make | What it would do |
+|---|---|---|
+| spoil + fire | smoking | meat and fish keep longer before there are pots |
+| hunger + wood | fish weir | more fish from the same river tiles |
+| danger + fire | watch fire | wolves keep further from the houses at night |
+| toil + wood | sledge | half the toil of a cart, no beast needed |
+| water + wood | trough and buckets | the walk to water counts for less before a well |
+| crowd + stone | a second storey | taller houses on the same lot (now from rent, step 6) |
+| cold + earth | daub walls | a hut that keeps out more cold, before stone |
+
+New things that would widen the right-hand side: **hides** (from the hunt: tents, clothes, cold), **reeds** (by water: thatch, baskets, spoil), **flint** (from rock: knives, the hunt), **fibre** (from plants: nets, rope, hunger by fishing). Each would be a new good in `GOODS`, and the land would have to put it somewhere.

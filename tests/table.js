@@ -5,6 +5,10 @@
 var q = new URLSearchParams(location.search);
 var YEARS = +(q.get('years') || 100), SEEDS = (q.get('seeds') || '1,2').split(',').map(Number), LANDS = (q.get('lands') || 'valley,plains,forest,lakeland,highland').split(',');
 var OPT = { resettle: true, startT: 0.3, dayCycle: 4, family: true, size: +(q.get('size') || 96), yearK: +(q.get('yearK') || 3), age: q.get('age') || 'wood', human: +(q.get('human') || 6), startWith: ['fire'] };   /* the game's own map size and year */   /* the game's own map size */
+/* the hand's ideas: ?invent=hand makes a world where nothing is worked out unless shown; ?player=quick plays it as an attentive player would,
+   trying every felt want with every thing at hand every half month (24 tries a year at most per pair) */
+if (q.get('invent')) OPT.invent = q.get('invent');
+var PLAYER = q.get('player') || '';
 // Columns: [heading, function(world, record) -> value]. Steps add their own columns here.
 var hungerDeaths = function (S) { return (S.deaths['human:hunger'] || 0) + (S.deaths['human:cold and hunger'] || 0); };
 var COLS = [
@@ -17,6 +21,8 @@ var COLS = [
   ['left', function (W) { return W.S.stat.left || 0; }],
   ['resettled', function (W, r) { return r.resettled; }],
   ['ideas', function (W) { return W.ideas().filter(function (i) { return i.known; }).length; }],
+  /* ideas shown by the player (the hand's ideas) */
+  ['shown', function (W) { return W.S.stat.shown || 0; }],
   ['animals', function (W) { var p = W.S.pop; return (p.deer || 0) + '/' + (p.rabbit || 0) + '/' + (p.wolf || 0); }],
   /* B1: mean length, along the ways, of a food trip from the door, and of timber and stone trips from the building plot */
   ['food trip', function (W) { var s = W.S.stat; return s ? s.forageD / Math.max(1, s.forageN) : ''; }],
@@ -64,6 +70,7 @@ function slice() {
   while (at < jobs.length && performance.now() < end) {
     if (!W) { var o = {}; for (var k in OPT) o[k] = OPT[k]; o.land = jobs[at].land; W = Eden.create(jobs[at].seed, o); r = { land: jobs[at].land, seed: jobs[at].seed, at: {}, peak: 0, resettled: 0, ticks: 0, logSeen: 0, ms: performance.now() }; }
     W.tick(); r.ticks++;
+    if (PLAYER === 'quick' && r.ticks % 2 === 0) { var cb = W.combos(); cb.needs.forEach(function (n) { cb.haves.forEach(function (h) { W.G.combine(n.k, h.k); }); }); }
     var p = W.S.popPeople; if (p > r.peak) r.peak = p;
     for (; r.logSeen < W.S.log.length; r.logSeen++) if (/^Two strangers have come/.test(W.S.log[r.logSeen].text)) r.resettled++;
     if (r.ticks % W.TPY === 0) { var y = r.ticks / W.TPY; r.at[y] = p; for (var x = 0; x < EXTRA.length; x++) if (EXTRA[x].year) EXTRA[x].year(W, r, y); }

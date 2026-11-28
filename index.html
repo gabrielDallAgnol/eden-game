@@ -12,23 +12,35 @@ html,body{margin:0;height:100%;overflow:hidden;background:#27412a;font-family:ui
 #tools{position:fixed;left:0;right:0;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;gap:5px;justify-content:center;pointer-events:none}
 .tool{pointer-events:auto;width:62px;padding:5px 0 3px;display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit;font-size:11px;color:var(--ink);background:var(--paper);border:2px solid var(--line);border-radius:7px;box-shadow:0 3px 0 rgba(59,43,31,.55)}
 .tool canvas{width:30px;height:30px;image-rendering:pixelated}.tool.sel{background:var(--gold);transform:translateY(-4px)}
-#intro{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(20,30,22,.6);z-index:5;padding:18px}
+#intro{position:fixed;inset:0;display:flex;align-items:flex-start;justify-content:center;background:rgba(20,30,22,.6);z-index:5;padding:18px;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch}#card{margin:auto 0}
 #card{background:var(--paper);border:3px solid var(--line);border-radius:9px;max-width:400px;width:100%;padding:18px 18px 16px;box-shadow:0 5px 0 rgba(59,43,31,.5)}
 #card h1{margin:0 0 4px;font-size:28px;letter-spacing:.04em}#card p{margin:8px 0;font-size:14px;line-height:1.35}
 #card ul{margin:8px 0;padding-left:18px;font-size:13.5px;line-height:1.4}#card li{margin:3px 0}
 #know{display:none;position:fixed;right:8px;top:calc(48px + env(safe-area-inset-top));width:230px;max-height:70vh;overflow:auto;background:var(--paper);border:2px solid var(--line);border-radius:7px;padding:10px 12px;font-size:12.5px;line-height:1.35;box-shadow:0 3px 0 rgba(59,43,31,.5);z-index:4}#know p{margin:8px 0 0}
 #lands{display:flex;flex-wrap:wrap;gap:6px}.land{text-transform:capitalize}.land.sel{background:var(--gold)}
 #begin,#cont{font:inherit;font-weight:600;font-size:15px;margin-top:8px;padding:9px 18px;background:var(--gold);border:2px solid var(--line);border-radius:7px;color:var(--ink);width:100%}
+#deck{position:fixed;left:0;right:0;bottom:0;height:0;display:none;flex-direction:column;gap:6px;background:#2b3a2d;border-top:3px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom));color:#fff7dc;z-index:3;overflow:hidden}
+#deck.on{display:flex}#deck.fold{border-top:none;padding-top:12px}
+#dMsg{font-size:13px;line-height:1.3;min-height:2.6em;max-height:5.2em;overflow-y:auto;flex:none;background:rgba(0,0,0,.18);border-left:4px solid #8a7a5a;border-radius:4px;padding:5px 8px}
+#dMsg.ok{border-left-color:var(--gold);background:rgba(242,193,78,.16)}#dMsg.no{border-left-color:#b8453a}
+.dRow{display:flex;gap:6px;align-items:flex-start;min-height:44px;flex:0 1 auto;overflow-y:auto;scrollbar-width:none;touch-action:pan-x pan-y}.dLab{flex:none;width:52px;font-size:11px;opacity:.75;padding-top:8px;line-height:1.1}
+.cards{display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:0}#deck.slim .cards{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}#deck.slim .dRow{flex:none}
+.card{flex:none;font:inherit;font-size:13px;font-weight:600;color:var(--ink);background:var(--paper);border:2px solid var(--line);border-radius:7px;padding:6px 9px 5px;box-shadow:0 3px 0 rgba(0,0,0,.35);text-align:left;min-height:40px;touch-action:manipulation}
+.card i{display:block;height:4px;margin-top:4px;background:rgba(59,43,31,.18);border-radius:2px;overflow:hidden}.card i b{display:block;height:100%;background:#b8453a}
+.card.ready{border-color:#d8402f}.card.ready i b{background:#d8402f}.card.done{opacity:.55}.card.sel{background:var(--gold);transform:translateY(-3px)}
+.card:active{transform:translateY(1px)}#dStat{font-size:11.5px;opacity:.8;margin-top:auto;font-variant-numeric:tabular-nums}
 </style></head><body>
 <canvas id="cv"></canvas>
-<div id="side"><span class="btn" id="when">Year 0</span><button class="btn" id="bSpeed">1x</button><button class="btn" id="bKnow">Town</button><button class="btn" id="bHelp">?</button></div>
+<div id="side"><span class="btn" id="when">Year 0</span><button class="btn" id="bSpeed">1x</button><button class="btn" id="bKnow">Town</button><button class="btn" id="bDeck" title="Show or hide the panel">&#9636;</button><button class="btn" id="bHelp">?</button></div>
 <div id="know"></div>
 <div id="news"></div><div id="tools"></div>
+<div id="deck"><div id="dMsg"></div><div class="dRow"><span class="dLab">They feel</span><div class="cards" id="dNeeds"></div></div><div class="dRow"><span class="dLab">They have</span><div class="cards" id="dHaves"></div></div><div id="dStat"></div></div>
 <div id="intro"><div id="card"><h1>Eden</h1>
 <p>A small band on a wide land: three couples and two children, who know how to make fire and little else. Nothing here is scripted: warmth, water and hunger decide everything. Watch for a while: people fish, pick, carry and build, children play, animals graze, rest together, raise their young and hunt.</p>
 <ul><li><b>Drag</b> to look around, pinch or scroll to zoom. <b>Tap</b> a person to see who they are.</li>
 <li><b>Your hand is your only power.</b> Press on a thing and <b>hold still</b> until the ring closes to take hold of it; move, then let go to set it down: a person, a beast, a tree, a stone, fire, a handful of water, a house.</li>
 <li>What follows is the world's doing. A stone set on stone strikes a spark. Fire burns what will burn. Water puts it out.</li>
+<li><b>Show them what they lack.</b> The panel below lists what they feel and what they have. Tap a want, then a thing. If the pair fits and the want is strong enough (a full red bar), someone works it out: wood for the cold, a hut.</li>
 <li>People see what you do. Help them and they come to trust whoever is there; hurt them and they fear it. In time one of them may ask your name.</li></ul>
 <p>Days pass slowly and nights fall; a year takes about eight minutes. The button at the top right speeds time up (4x, 16x, 48x: a year in ten seconds) or pauses it.</p>
 <p style="margin-bottom:4px"><b>The land</b> (choosing one starts a new valley):</p><div id="lands"></div>

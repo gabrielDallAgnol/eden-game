@@ -12,6 +12,9 @@ let landKept = ''; try { landKept = localStorage.getItem('eden.land') || ''; } c
 const landQ = qs.get('land') || landKept || 'wide';
 let bandsKept = 0; try { bandsKept = +localStorage.getItem('eden.bands') || 0; } catch (e) { /* no storage */ }
 const bandsQ = Math.max(1, Math.min(6, +(qs.get('bands') || bandsKept || 1)));   /* how many bands of people begin on the land */
+/* how ideas come: shown by the player (the hand's ideas; nothing new is known unless shown), or worked out by the people alone as well ('idle') */
+let inventKept = ''; try { inventKept = localStorage.getItem('eden.invent') || ''; } catch (e) { /* no storage */ }
+const inventQ = (qs.get('invent') || inventKept || 'hand') === 'idle' ? 'idle' : 'hand';
 /* a saved valley is taken up again when the opening card's Continue was pressed (or ?continue=1); otherwise a new one is made */
 let saved = null;
 try {
@@ -24,7 +27,7 @@ let loaded = null; if (saved) { try { loaded = Eden.load(saved); } catch (e) { c
 /* a turn of the seasons takes up to this many times as long as a year of a life (midsummer); winter keeps its old length */
 const yearQ = clamp(+(qs.get('yearK') || 3), 1, 8);
 const sizeQ = clamp(+(qs.get('size') || (landQ === 'wide' ? 192 : 96)), 24, 256);   /* the wide country is four times the ground of the others */   /* the map, in tiles a side */
-const W = loaded || Eden.create(seed, { resettle: true, startT: 0.3, dayCycle: DAY, family: true, land: landQ, size: sizeQ, yearK: yearQ, age: 'wood', human: 6, bands: bandsQ, startWith: ['fire'] }), N = W.N, S = W.S, A = EdenArt.build();
+const W = loaded || Eden.create(seed, { resettle: true, startT: 0.3, dayCycle: DAY, family: true, land: landQ, size: sizeQ, yearK: yearQ, age: 'wood', human: 6, bands: bandsQ, startWith: ['fire'], invent: inventQ === 'hand' ? 'hand' : undefined }), N = W.N, S = W.S, A = EdenArt.build();
 const OX = N * TW / 2, OY = 170, WW = N * TW, WH = OY + N * TH + CLIFF + 30;
 const isoX = (x, y) => (x - y) * (TW / 2) + OX, isoY = (x, y) => (x + y) * (TH / 2) + OY;
 const cellAt = (wx, wy) => { const u = (wx - OX) / (TW / 2), v = (wy - OY) / (TH / 2); return { x: (u + v) / 2, y: (v - u) / 2 }; };
@@ -1220,7 +1223,7 @@ function stepAt(r, u, dts) {
    loses little by it). The view stays where it is: the zoom is carried over */
 let dprCap = 2, slowMs = 16, slowN = 0, fastN = 0, lastDprT = 0;
 function resize() { const old = dpr; dpr = Math.max(1, Math.min(dprCap, window.devicePixelRatio || 1)); if (old !== dpr && cv.width) { const k = dpr / old; cam.z *= k; cam.x /= 1; }
-  cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr); clampCam(); }
+  if (typeof deckPlace === 'function') deckPlace(); cv.width = Math.round((cv.clientWidth || innerWidth) * dpr); cv.height = Math.round((cv.clientHeight || innerHeight) * dpr); clampCam(); }
 /* the view carried gently to a place (the one who asks), until it is there or the player takes hold of it */
 const HOLD_MS = 380, HOLD_SLACK = 9;   /* how long a touch must be kept still to take hold, and how far a finger may wander meanwhile */
 let glide = null;
@@ -2046,6 +2049,11 @@ bS2.onclick = () => {
     for (const n of [1, 2, 3, 4]) { const b = document.createElement('button'); b.className = 'btn land' + (n === (S.tribes ? Math.max(1, S.tribes.filter(B => !B.from && B.from !== 0).length) : 1) ? ' sel' : ''); b.textContent = String(n);
       b.onclick = () => { try { localStorage.setItem('eden.bands', String(n)); } catch (e) { /* ignore */ } if (window.EDEN_EMBED) { location.reload(); return; } const q = new URLSearchParams(location.search); q.set('bands', String(n)); q.set('fresh', '1'); location.search = q.toString(); }; row.appendChild(b); }
     el.parentNode.insertBefore(row, el.nextSibling); }
+  /* how they learn: only what the player shows them, or also on their own (the idle game) */
+  if (el) { const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap'; row.innerHTML = '<b style="font-size:14px">They learn:</b>';
+    for (const [k, label] of [['hand', 'only what you show them'], ['idle', 'on their own too']]) { const b = document.createElement('button'); b.className = 'btn land' + (k === (W.opt && W.opt.invent === 'hand' ? 'hand' : (W.opt ? 'idle' : inventQ)) ? ' sel' : ''); b.style.textTransform = 'none'; b.textContent = label;
+      b.onclick = () => { try { localStorage.setItem('eden.invent', k); } catch (e) { /* ignore */ } if (window.EDEN_EMBED) { location.reload(); return; } const q = new URLSearchParams(location.search); q.set('invent', k); q.set('fresh', '1'); location.search = q.toString(); }; row.appendChild(b); }
+    el.parentNode.insertBefore(row, el.nextSibling.nextSibling); }
 }
 // A FACE for each person, drawn feature by feature from how they are made (their looks): the shape of the head, skin, hair and its style, eyes,
 // brow, nose, mouth, a beard, the grey and lines of age, and what they feel just now. A child has each feature from one parent or the other.
@@ -2084,7 +2092,7 @@ whoBox.innerHTML = '<div style="display:flex;gap:8px;align-items:flex-start"><ca
 function showWho(a, text) { if (!a || !a.d.people) return; drawFace(whoBox.querySelector('canvas'), a); whoBox.querySelector('.whoText').textContent = text; whoBox.style.display = 'block'; clearTimeout(whoT); whoT = setTimeout(() => { whoBox.style.display = 'none'; }, 9000); }
 // THE FIRST QUESTION: when someone asks who is there, their face comes up with their words, and the player may answer with a name
 { const box = document.createElement('div'); box.id = 'ask';
-  box.style.cssText = 'display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));width:min(92vw,400px);box-sizing:border-box;background:var(--paper);color:var(--ink);border:3px solid var(--line);border-radius:9px;padding:12px;z-index:6;box-shadow:0 5px 0 rgba(59,43,31,.5);font-size:14px';
+  box.style.cssText = 'display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--deck, 0px) + 14px + env(safe-area-inset-bottom));width:min(92vw,400px);box-sizing:border-box;background:var(--paper);color:var(--ink);border:3px solid var(--line);border-radius:9px;padding:12px;z-index:6;box-shadow:0 5px 0 rgba(59,43,31,.5);font-size:14px';
   box.innerHTML = '<div style="display:flex;gap:12px;align-items:center"><canvas id="askFace" width="80" height="100" style="width:96px;height:120px;image-rendering:pixelated;flex:none;background:rgba(0,0,0,.08);border-radius:6px"></canvas><div><b id="askWho"></b><p id="askSay" style="margin:6px 0 0;line-height:1.35"></p></div></div>'
     + '<div style="display:flex;gap:6px;margin-top:10px"><input id="askIn" maxlength="24" placeholder="A name" autocomplete="off" style="flex:1;min-width:0;font:inherit;padding:7px;border:2px solid var(--line);border-radius:6px;background:#fffdf2;color:var(--ink)"><button class="btn" id="askGo">Answer</button><button class="btn" id="askNo">Say nothing</button></div>';
   document.body.appendChild(box); let shownFor = 0, passed = 0;
@@ -2161,6 +2169,63 @@ function showWho(a, text) { if (!a || !a.d.people) return; drawFace(whoBox.query
       if (el.style.display === 'block') fill();
     }, 1500);
   } }
+// THE PANEL BELOW: what the people feel and what they have, put together by the player (the hand's ideas). On a folding screen held half shut it fills
+// the lower half, below the fold; on a phone held upright it takes the lower third; it can be put away with the button at the top
+const deckEl = document.getElementById('deck');
+let deckHidden = false; try { deckHidden = localStorage.getItem('eden.deck') === 'off'; } catch (e) { /* no storage */ }
+let deckSel = null, deckMsgT = 0;
+function deckPlace() {
+  const H = innerHeight, Wd = innerWidth; let h = 0, fold = false;
+  if (deckEl && !deckHidden) {
+    let segs = null;
+    try { segs = (window.viewport && window.viewport.segments) || (window.getWindowSegments && window.getWindowSegments()) || null; } catch (e) { segs = null; }
+    /* two parts of the screen one above the other: the fold is where the first ends */
+    if (segs && segs.length === 2 && segs[1].top >= segs[0].bottom - 2 && segs[1].top > H * 0.25) { h = Math.round(H - segs[1].top); fold = true; }
+    else if (navigator.devicePosture && navigator.devicePosture.type === 'folded' && H > Wd * 0.55) { h = Math.round(H / 2); fold = true; }
+    else if (H > Wd * 1.15) h = clamp(Math.round(H * 0.36), 190, 380);
+    else h = clamp(Math.round(H * 0.3), 140, 230);
+  }
+  if (deckEl) { deckEl.classList.toggle('on', h > 0); deckEl.classList.toggle('fold', fold); deckEl.classList.toggle('slim', h < 300); deckEl.style.height = h + 'px'; }
+  cv.style.height = (H - h) + 'px'; document.documentElement.style.setProperty('--deck', h + 'px');
+}
+function deckSay(text, how) { const m = document.getElementById('dMsg'); if (!m) return; m.textContent = text; m.className = how || ''; deckMsgT = Date.now(); }
+function deckTry(need, have) {
+  const r = W.G.combine(need, have); deckSel = null;
+  deckSay(r.say || 'Nothing comes of it.', r.ok ? 'ok' : 'no');
+  if (r.ok) { takeEvents(true); const rec = recOf(r.id), x = rec ? rec.x : r.x + 0.5, y = rec ? rec.y : r.y + 0.5; glide = { wx: isoX(x, y), wy: isoY(x, y) - 30, z: clamp(Math.max(cam.z, dpr * 1.8), minZ(), maxZ()) }; try { navigator.vibrate && navigator.vibrate(30); } catch (e) { /* none */ } }
+  deckFill();
+}
+function deckFill() {
+  if (!deckEl || deckHidden) return;
+  const c = W.combos(), nEl = document.getElementById('dNeeds'), hEl = document.getElementById('dHaves');
+  if (deckSel && !(deckSel.kind === 'need' ? c.needs : c.haves).some(q => q.k === deckSel.k)) deckSel = null;
+  /* the cards are kept and only brought up to date, so a tap is never lost to a card being made again under the finger */
+  const sync = (el, kind, list) => {
+    const keys = list.map(q => q.k).join(',');
+    if (el.dataset.keys !== keys) { el.dataset.keys = keys; el.replaceChildren(...list.map(q => { const b = document.createElement('button'); b.className = 'card'; b.dataset.k = q.k;
+      b.textContent = kind === 'need' ? q.word.charAt(0).toUpperCase() + q.word.slice(1) : q.word;
+      if (kind === 'need') { const i = document.createElement('i'); i.appendChild(document.createElement('b')); b.appendChild(i); }
+      b.onclick = () => deckTap(kind, b.dataset.k, b.textContent); return b; }));
+      if (!list.length && kind === 'need') el.replaceChildren(Object.assign(document.createElement('span'), { textContent: 'Nothing weighs on them just now.', style: 'font-size:12px;opacity:.7;padding-top:8px' })); }
+    for (const b of el.querySelectorAll('.card')) { const q = list.find(o => o.k === b.dataset.k); if (!q) continue;
+      b.classList.toggle('ready', !!q.ready); b.classList.toggle('done', !!q.answered); b.classList.toggle('sel', !!(deckSel && deckSel.kind === kind && deckSel.k === q.k));
+      const f = b.querySelector('i b'); if (f) { f.parentNode.style.display = q.answered ? 'none' : ''; f.style.width = Math.round(100 * Math.min(1, q.at ? q.v / q.at : 0)) + '%'; } } };
+  sync(nEl, 'need', c.needs); sync(hEl, 'have', c.haves);
+  const known = W.ideas().filter(q => q.known).length, all = W.ideas().length, roofs = T0.huts || 0;
+  document.getElementById('dStat').textContent = 'Year ' + Math.floor(S.cal) + ' · ' + S.popPeople + ' people · ' + roofs + ' roof' + (roofs === 1 ? '' : 's') + ' · ' + known + ' of ' + all + ' ideas known' + (c.mode === 'hand' ? '' : ' · they also work things out alone');
+  if (!document.getElementById('dMsg').textContent) deckSay(c.mode === 'hand' ? 'They learn only what you show them. Tap a want, then a thing they have.' : 'They work things out alone, slowly. Showing them is quicker: tap a want, then a thing.');
+}
+function deckTap(kind, k, word) {
+  if (deckSel && deckSel.kind !== kind) { deckTry(kind === 'need' ? k : deckSel.k, kind === 'have' ? k : deckSel.k); return; }
+  deckSel = deckSel && deckSel.k === k ? null : { kind, k };
+  if (deckSel) deckSay(kind === 'need' ? word + '. Now tap something they have.' : 'The ' + word + '. Now tap a want to put it to.');
+  deckFill();
+}
+{ const b = document.getElementById('bDeck'); if (b) b.onclick = () => { deckHidden = !deckHidden; try { localStorage.setItem('eden.deck', deckHidden ? 'off' : 'on'); } catch (e) { /* ignore */ } deckPlace(); resize(); deckFill(); }; }
+try { if (window.viewport && window.viewport.addEventListener) window.viewport.addEventListener('segmentschange', () => { deckPlace(); resize(); }); } catch (e) { /* none */ }
+try { if (navigator.devicePosture) navigator.devicePosture.addEventListener('change', () => { deckPlace(); resize(); }); } catch (e) { /* none */ }
+try { matchMedia('(vertical-viewport-segments: 2)').addEventListener('change', () => { deckPlace(); resize(); }); } catch (e) { /* none */ }
+setInterval(deckFill, 600);
 document.getElementById('begin').onclick = () => { document.getElementById('intro').style.display = 'none'; paused = false; };
 { const c = document.getElementById('cont'); let has = false; try { has = !!localStorage.getItem('eden.save'); } catch (e) { /* no storage */ }
   if (c && has && !loaded) { c.style.display = 'block'; c.onclick = () => { try { sessionStorage.setItem('eden.continue', '1'); } catch (e) { /* ignore */ } location.reload(); }; } }
