@@ -1,15 +1,22 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Eden</title>
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#27412a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Eden">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <style>
 :root{--paper:#f4e9cf;--paper2:#e2d3ad;--ink:#3b2b1f;--line:#5b4632;--gold:#f2c14e}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#27412a;font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--ink);touch-action:none;user-select:none;-webkit-user-select:none}
 #cv{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;touch-action:none}
-#side{position:fixed;right:8px;top:calc(8px + env(safe-area-inset-top));display:flex;gap:6px}
+#side{position:fixed;right:calc(max(var(--deckw, 0px), env(safe-area-inset-right, 0px)) + 8px);top:calc(8px + env(safe-area-inset-top));display:flex;gap:6px}
 #when{pointer-events:none;font-variant-numeric:tabular-nums}.btn{font:inherit;font-size:13px;font-weight:600;color:var(--ink);background:var(--paper);border:2px solid var(--line);border-radius:6px;min-width:36px;padding:5px 8px;box-shadow:0 2px 0 rgba(59,43,31,.5)}
-#news{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(var(--deck,0px), env(safe-area-inset-bottom)) + 10px);z-index:3;max-width:min(88vw,440px);width:max-content;background:rgba(36,48,38,.88);color:#fff7dc;border-left:4px solid var(--gold);border-radius:4px;padding:6px 10px;font-size:13px;line-height:1.25;opacity:0;transition:opacity .5s;pointer-events:none;text-align:center}
+#news{position:fixed;left:calc((100vw - var(--deckw, 0px)) / 2);transform:translateX(-50%);bottom:calc(max(var(--deck,0px), env(safe-area-inset-bottom)) + 10px);z-index:3;max-width:min(calc((100vw - var(--deckw, 0px)) * .88),440px);width:max-content;background:rgba(36,48,38,.88);color:#fff7dc;border-left:4px solid var(--gold);border-radius:4px;padding:6px 10px;font-size:13px;line-height:1.25;opacity:0;transition:opacity .5s;pointer-events:none;text-align:center}
 #tools{position:fixed;left:0;right:0;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;gap:5px;justify-content:center;pointer-events:none}
 .tool{pointer-events:auto;width:62px;padding:5px 0 3px;display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit;font-size:11px;color:var(--ink);background:var(--paper);border:2px solid var(--line);border-radius:7px;box-shadow:0 3px 0 rgba(59,43,31,.55)}
 .tool canvas{width:30px;height:30px;image-rendering:pixelated}.tool.sel{background:var(--gold);transform:translateY(-4px)}
@@ -17,11 +24,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:#27412a;font-family:ui
 #card{background:var(--paper);border:3px solid var(--line);border-radius:9px;max-width:400px;width:100%;padding:18px 18px 16px;box-shadow:0 5px 0 rgba(59,43,31,.5)}
 #card h1{margin:0 0 4px;font-size:28px;letter-spacing:.04em}#card p{margin:8px 0;font-size:14px;line-height:1.35}
 #card ul{margin:8px 0;padding-left:18px;font-size:13.5px;line-height:1.4}#card li{margin:3px 0}
-#know{display:none;position:fixed;right:8px;top:calc(48px + env(safe-area-inset-top));width:230px;max-height:70vh;overflow:auto;background:var(--paper);border:2px solid var(--line);border-radius:7px;padding:10px 12px;font-size:12.5px;line-height:1.35;box-shadow:0 3px 0 rgba(59,43,31,.5);z-index:4}#know p{margin:8px 0 0}
+#know{display:none;position:fixed;right:calc(var(--deckw, 0px) + 8px);top:calc(48px + env(safe-area-inset-top));width:230px;max-height:70vh;overflow:auto;background:var(--paper);border:2px solid var(--line);border-radius:7px;padding:10px 12px;font-size:12.5px;line-height:1.35;box-shadow:0 3px 0 rgba(59,43,31,.5);z-index:4}#know p{margin:8px 0 0}
 #lands{display:flex;flex-wrap:wrap;gap:6px}.land{text-transform:capitalize}.land.sel{background:var(--gold)}
 #begin,#cont{font:inherit;font-weight:600;font-size:15px;margin-top:8px;padding:9px 18px;background:var(--gold);border:2px solid var(--line);border-radius:7px;color:var(--ink);width:100%}
 #deck{position:fixed;left:0;right:0;bottom:0;height:0;display:none;flex-direction:column;gap:6px;background:#2b3a2d;border-top:3px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom));color:#fff7dc;z-index:3;overflow:hidden}
 #deck.on{display:flex}#deck.fold{border-top:none;padding-top:12px}
+#deck.side{left:auto;top:0;border-top:none;border-left:3px solid var(--line);padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) 10px}
+#deck.side .dRow{flex-direction:column;gap:3px;min-height:62px;overflow:hidden}#deck.side .dLab{width:auto;padding-top:0}
+#deck.side .cards{flex:0 1 auto;min-height:0;overflow-y:auto;align-content:flex-start;scrollbar-width:none;touch-action:pan-y}#deck.side .dRow+.dRow{margin-top:3px}
+@media (max-height:480px){#deck.side{gap:5px}#deck.side #dMsg{font-size:12px;min-height:0;padding:4px 7px}#deck.side .cards{gap:5px}#deck.side .card{font-size:12.5px;padding:4px 8px 3px;min-height:36px}#deck.side .dRow{min-height:56px}#deck.side #dStat{font-size:11px}}
 #dMsg{box-sizing:content-box;font-size:13px;line-height:1.3;min-height:2.6em;max-height:5.2em;overflow-y:auto;flex:none;background:rgba(0,0,0,.18);border-left:4px solid #8a7a5a;border-radius:4px;padding:5px 8px}
 #dMsg.ok{border-left-color:var(--gold);background:rgba(242,193,78,.16)}#dMsg.no{border-left-color:#b8453a}
 .dRow{display:flex;gap:6px;align-items:flex-start;min-height:44px;flex:0 1 auto;overflow-y:auto;scrollbar-width:none;touch-action:pan-x pan-y}.dLab{flex:none;width:52px;font-size:11px;opacity:.75;padding-top:8px;line-height:1.1}
@@ -29,7 +40,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#27412a;font-family:ui
 .card{flex:none;font:inherit;font-size:13px;font-weight:600;color:var(--ink);background:var(--paper);border:2px solid var(--line);border-radius:7px;padding:6px 9px 5px;box-shadow:0 3px 0 rgba(0,0,0,.35);text-align:left;min-height:40px;touch-action:manipulation}
 .card i{display:block;height:4px;margin-top:4px;background:rgba(59,43,31,.18);border-radius:2px;overflow:hidden}.card i b{display:block;height:100%;background:#b8453a}
 .card.ready{border-color:#d8402f}.card.ready i b{background:#d8402f}.card.done{opacity:.55}.card.sel{background:var(--gold);transform:translateY(-3px)}
-.card:active{transform:translateY(1px)}#dStat{font-size:11.5px;opacity:.8;margin-top:auto;font-variant-numeric:tabular-nums}
+.card:active{transform:translateY(1px)}#bSound.off{opacity:.6;text-decoration:line-through 2px}
+@media (max-width:400px){#side{gap:4px}#side .btn{padding:5px 6px;min-width:30px}}#dStat{font-size:11.5px;opacity:.8;margin-top:auto;font-variant-numeric:tabular-nums}
 @media (orientation:landscape){#deck.slim #dMsg{min-height:1.3em;max-height:1.3em}}
 #news.first{background:var(--paper);color:var(--ink);border:2px solid var(--line);border-left:6px solid var(--gold);font-weight:600}body.knowOpen #news{opacity:0!important}
 body.intro #side,body.intro #news,body.intro #deck{visibility:hidden}#intro{transition:opacity .3s}#begin:disabled{font-weight:400;animation:wait 1.1s ease-in-out infinite alternate}@keyframes wait{from{opacity:.75}to{opacity:.4}}
@@ -46,7 +58,7 @@ body.intro #side,body.intro #news,body.intro #deck{visibility:hidden}#intro{tran
 @media (prefers-reduced-motion:reduce){.card,#dMsg,#news,#when{animation:none!important;transition:none!important}}
 </style></head><body class="intro">
 <canvas id="cv"></canvas>
-<div id="side"><span class="btn" id="when">Year 0</span><button class="btn" id="bSpeed">1x</button><button class="btn" id="bKnow">Town</button><button class="btn" id="bDeck" title="Show or hide the panel">&#9636;</button><button class="btn" id="bHelp">?</button></div>
+<div id="side"><span class="btn" id="when">Year 0</span><button class="btn" id="bSpeed">1x</button><button class="btn" id="bKnow">Town</button><button class="btn" id="bDeck" title="Show or hide the panel">&#9636;</button><button class="btn" id="bSound" title="Sound on or off" aria-pressed="true">&#9834;</button><button class="btn" id="bHelp">?</button></div>
 <div id="know"></div>
 <div id="news"></div><div id="tools"></div>
 <div id="deck"><div id="dMsg"></div><div class="dRow"><span class="dLab">They feel</span><div class="cards" id="dNeeds"></div></div><div class="dRow"><span class="dLab">They have</span><div class="cards" id="dHaves"></div></div><div id="dStat"></div></div>
@@ -55,7 +67,7 @@ body.intro #side,body.intro #news,body.intro #deck{visibility:hidden}#intro{tran
 <ul><li><b>Drag</b> to look around, pinch or scroll to zoom. <b>Tap</b> a person to see who they are.</li>
 <li><b>Your hand is your only power.</b> Press on a thing and <b>hold still</b> until the ring closes to take hold of it; move, then let go to set it down: a person, a beast, a tree, a stone, fire, a handful of water, a house.</li>
 <li>What follows is the world's doing. A stone set on stone strikes a spark. Fire burns what will burn. Water puts it out.</li>
-<li><b>Show them what they lack.</b> The panel below lists what they feel and what they have. Tap a want, then a thing. If the pair fits and the want is strong enough, someone works it out: wood for the cold, a hut. A full red bar means the want is strong enough for at least one answer.</li>
+<li><b>Show them what they lack.</b> The panel (below, or at the right on a wide screen) lists what they feel and what they have. Tap a want, then a thing. If the pair fits and the want is strong enough, someone works it out: wood for the cold, a hut. A full red bar means the want is strong enough for at least one answer.</li>
 <li>People see what you do. Help them and they come to trust whoever is there; hurt them and they fear it. In time one of them may ask your name.</li></ul>
 <p>Days pass slowly and nights fall; a year takes about a quarter of an hour. The button at the top right speeds time up (4x, 16x, 48x: a year in twenty seconds) or pauses it.</p>
 <p style="margin-bottom:4px"><b>The land</b> (choosing one starts a new valley):</p><div id="lands"></div>
@@ -69,4 +81,21 @@ body.intro #side,body.intro #news,body.intro #deck{visibility:hidden}#intro{tran
 EdenSprites.load('assets/sprites/').catch(e => console.warn('sprites not loaded, using built-in art', e)).then(() => {
   const s = document.createElement('script'); s.src = 'src/view.js'; document.body.appendChild(s);
 });
-</script></body></html>
+</script>
+<script>
+/* Offline play for the app on a phone's home screen: sw.js keeps a copy of the game, network first, so new code always
+   loads when online. It is registered only over https on a real host, so local work with serve.py is never cached.
+   Testing: ?sw=1 in the address registers it on localhost too (the next local load without it removes it again);
+   ?sw=0 removes it and its cache anywhere (over https the next load without it puts it back). */
+try {
+  const q = new URLSearchParams(location.search), h = location.hostname, sw = navigator.serviceWorker, scope = new URL('./', location.href).href;
+  const local = h === 'localhost' || h === '127.0.0.1' || h === '[::1]';
+  if (sw && q.get('sw') !== '0' && ((location.protocol === 'https:' && !local) || q.get('sw') === '1')) {
+    addEventListener('load', () => sw.register('sw.js').catch(e => console.warn('offline play not set up', e)));
+  } else if (sw) {
+    sw.getRegistrations().then(rs => rs.forEach(r => { if (r.scope === scope) r.unregister(); })).catch(() => {});
+    if (window.caches) caches.keys().then(ks => ks.forEach(k => { if (k.startsWith('eden-') && k.endsWith(' ' + scope)) caches.delete(k); })).catch(() => {});
+  }
+} catch (e) {}
+</script>
+<script src="src/sound.js"></script></body></html>

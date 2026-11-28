@@ -1325,10 +1325,10 @@ cv.addEventListener('pointermove', e => {
     return;
   }
   if (!act || act.id !== e.pointerId) return; act.x = p.x; act.y = p.y;
-  /* a finger carried down over the panel below still sets things on the ground that can be seen: the lowest row of the view */
-  const py = Math.min(p.y, (cv.clientHeight || innerHeight) - 1);
-  if (held) { const c = toCell(p.x, Math.min(p.y + 10, (cv.clientHeight || innerHeight) - 1)); held.x = c.x; held.y = c.y; }
-  else if (heldThing) { const w2 = toWorld(p.x, py); heldThing.wx = w2.x; heldThing.wy = w2.y; if (heldThing.h.k === 'site') { const c2 = toCell(p.x, py), hu = huts.find(q => q && q.id === heldThing.h.id); if (hu) { hu.x = c2.x; hu.y = c2.y; } } }
+  /* a finger carried over the panel (below, or at the side) still sets things on the ground that can be seen: the last row or column of the view */
+  const px = Math.min(p.x, (cv.clientWidth || innerWidth) - 1), py = Math.min(p.y, (cv.clientHeight || innerHeight) - 1);
+  if (held) { const c = toCell(px, Math.min(p.y + 10, (cv.clientHeight || innerHeight) - 1)); held.x = c.x; held.y = c.y; }
+  else if (heldThing) { const w2 = toWorld(px, py); heldThing.wx = w2.x; heldThing.wy = w2.y; if (heldThing.h.k === 'site') { const c2 = toCell(px, py), hu = huts.find(q => q && q.id === heldThing.h.id); if (hu) { hu.x = c2.x; hu.y = c2.y; } } }
   else if (act.pan) { if (!act.moved && Math.hypot(p.x - act.x0, p.y - act.y0) < HOLD_SLACK) return;   /* a finger is never quite still: this much is not yet moving the view */
     if (!act.moved) { act.moved = true; cam.x -= (p.x - act.x0) * dpr / cam.z; cam.y -= (p.y - act.y0) * dpr / cam.z; } else { cam.x -= (p.x - ox) * dpr / cam.z; cam.y -= (p.y - oy) * dpr / cam.z; } clampCam(); }
 });
@@ -1345,7 +1345,7 @@ const up = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if 
 /* those who saw the hand just now show what they made of it: a heart for a want answered, fear for harm, the hand for a wonder */
 function showSeen() { let w = 0; for (const r of actors.values()) { const a = r.a; if (!a.d.people || r.dead || a.sawT !== S.tickNo || !a.sawHow) continue; const b = a.sawHow === 'gift' ? 'love' : a.sawHow === 'harm' ? 'afraid' : 'hand'; a.sawHow = ''; if (b === 'hand' && w++ >= 5) continue; r.bub = b; r.bubT = now + Math.random() * 500; } }
 function dropThing(e) {
-  const ht = heldThing; heldThing = null; const c = toCell(e.clientX, Math.min(e.clientY, (cv.clientHeight || innerHeight) - 1)), x = clamp(c.x | 0, 0, N - 1), y = clamp(c.y | 0, 0, N - 1), res = W.G.drop(ht.h, x, y);
+  const ht = heldThing; heldThing = null; const c = toCell(Math.min(e.clientX, (cv.clientWidth || innerWidth) - 1), Math.min(e.clientY, (cv.clientHeight || innerHeight) - 1)), x = clamp(c.x | 0, 0, N - 1), y = clamp(c.y | 0, 0, N - 1), res = W.G.drop(ht.h, x, y);
   const SAY = { store: 'Set down by the fire: it is the village\'s now.', spark: 'Stone on stone: a spark, and the dry grass has caught.', fire: 'Fire, set down.', out: 'The fire is out in the water.', doused: 'The water has put the fire out.',
     wet: 'Water on the ground.', tree: 'The tree stands where it was put.', logs: 'The tree has come down as logs.', site: 'Set down on the nearest free lot.', back: 'There is no free lot there: it is back where it stood.' };
   if (SAY[res]) say(SAY[res], false, true);
@@ -2112,12 +2112,12 @@ function drawFace(c, a) {
   px(10 - rows[13] / 2, top + 14, rows[13], 1, S3);
 }
 /* who it is, when a person is lifted or touched: their face beside what is known of them, for a few moments */
-const whoBox = document.createElement('div'); whoBox.style.cssText = 'display:none;position:fixed;left:8px;top:calc(48px + env(safe-area-inset-top));width:min(72vw,300px);box-sizing:border-box;background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:7px;padding:8px;z-index:4;box-shadow:0 3px 0 rgba(59,43,31,.5);font-size:12px;line-height:1.3;pointer-events:none';
+const whoBox = document.createElement('div'); whoBox.style.cssText = 'display:none;position:fixed;left:calc(8px + env(safe-area-inset-left, 0px));top:calc(48px + env(safe-area-inset-top));width:min(72vw, calc(100vw - var(--deckw, 0px) - 16px), 300px);box-sizing:border-box;background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:7px;padding:8px;z-index:4;box-shadow:0 3px 0 rgba(59,43,31,.5);font-size:12px;line-height:1.3;pointer-events:none';
 whoBox.innerHTML = '<div style="display:flex;gap:8px;align-items:flex-start"><canvas width="60" height="75" style="width:60px;height:75px;image-rendering:pixelated;flex:none;background:rgba(0,0,0,.08);border-radius:5px"></canvas><div class="whoText"></div></div>'; document.body.appendChild(whoBox); let whoT = 0;
 function showWho(a, text) { if (!a || !a.d.people) return; drawFace(whoBox.querySelector('canvas'), a); whoBox.querySelector('.whoText').textContent = text; whoBox.style.display = 'block'; clearTimeout(whoT); whoT = setTimeout(() => { whoBox.style.display = 'none'; }, 9000); }
 // THE FIRST QUESTION: when someone asks who is there, their face comes up with their words, and the player may answer with a name
 { const box = document.createElement('div'); box.id = 'ask';
-  box.style.cssText = 'display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--deck, 0px) + 14px + env(safe-area-inset-bottom));width:min(92vw,400px);box-sizing:border-box;background:var(--paper);color:var(--ink);border:3px solid var(--line);border-radius:9px;padding:12px;z-index:6;box-shadow:0 5px 0 rgba(59,43,31,.5);font-size:14px';
+  box.style.cssText = 'display:none;position:fixed;left:calc((100vw - var(--deckw, 0px)) / 2);transform:translateX(-50%);bottom:calc(var(--deck, 0px) + 14px + env(safe-area-inset-bottom));width:min(calc((100vw - var(--deckw, 0px)) * .92), 400px);box-sizing:border-box;background:var(--paper);color:var(--ink);border:3px solid var(--line);border-radius:9px;padding:12px;z-index:6;box-shadow:0 5px 0 rgba(59,43,31,.5);font-size:14px';
   box.innerHTML = '<div style="display:flex;gap:12px;align-items:center"><canvas id="askFace" width="80" height="100" style="width:96px;height:120px;image-rendering:pixelated;flex:none;background:rgba(0,0,0,.08);border-radius:6px"></canvas><div><b id="askWho"></b><p id="askSay" style="margin:6px 0 0;line-height:1.35"></p></div></div>'
     + '<div style="display:flex;gap:6px;margin-top:10px"><input id="askIn" maxlength="24" placeholder="A name" autocomplete="off" style="flex:1;min-width:0;font:inherit;padding:7px;border:2px solid var(--line);border-radius:6px;background:#fffdf2;color:var(--ink)"><button class="btn" id="askGo">Answer</button><button class="btn" id="askNo">Say nothing</button></div>';
   document.body.appendChild(box); let shownFor = 0, passed = 0;
@@ -2197,24 +2197,30 @@ function showWho(a, text) { if (!a || !a.d.people) return; drawFace(whoBox.query
       if (el.style.display === 'block') fill();
     }, 1500);
   } }
-// THE PANEL BELOW: what the people feel and what they have, put together by the player (the hand's ideas). On a folding screen held half shut it fills
-// the lower half, below the fold; on a phone held upright it takes the lower third; it can be put away with the button at the top
+// THE PANEL: what the people feel and what they have, put together by the player (the hand's ideas). On a folding screen held half shut it fills
+// the lower half, below the fold; on a phone held upright it takes the lower third; on a screen held on its side (a phone turned over, a wide window)
+// it stands at the right, full height, so the view keeps its whole height; it can be put away with the button at the top
 const deckEl = document.getElementById('deck');
 let deckHidden = false; try { deckHidden = localStorage.getItem('eden.deck') === 'off'; } catch (e) { /* no storage */ }
 let deckSel = null, deckMsgT = 0;
 function deckPlace() {
-  const H = innerHeight, Wd = innerWidth; let h = 0, fold = false;
+  const H = innerHeight, Wd = innerWidth; let h = 0, w = 0, fold = false;
   if (deckEl && !deckHidden) {
     let segs = null;
     try { segs = (window.viewport && window.viewport.segments) || (window.getWindowSegments && window.getWindowSegments()) || null; } catch (e) { segs = null; }
+    const split = !!(segs && segs.length >= 2), folded = !!(navigator.devicePosture && navigator.devicePosture.type === 'folded');
     /* two parts of the screen one above the other: the fold is where the first ends */
-    if (segs && segs.length === 2 && segs[1].top >= segs[0].bottom - 2 && segs[1].top > H * 0.25) { h = Math.round(H - segs[1].top); fold = true; }
-    else if (!(segs && segs.length >= 2) && navigator.devicePosture && navigator.devicePosture.type === 'folded' && H > Wd * 0.55) { h = Math.round(H / 2); fold = true; }
+    if (split && segs.length === 2 && segs[1].top >= segs[0].bottom - 2 && segs[1].top > H * 0.25) { h = Math.round(H - segs[1].top); fold = true; }
+    else if (!split && folded && H > Wd * 0.55) { h = Math.round(H / 2); fold = true; }
     else if (H > Wd * 1.15) h = clamp(Math.round(H * 0.36), 190, 380);
+    /* held on its side with no fold reported: the panel stands at the right, and the view beside it keeps the whole height */
+    else if (Wd > H * 1.15 && !split && !folded) w = clamp(Math.round(Wd * 0.32), 250, 360);
     else h = clamp(Math.round(H * 0.3), 176, 230);
   }
-  if (deckEl) { deckEl.classList.toggle('on', h > 0); deckEl.classList.toggle('fold', fold); deckEl.classList.toggle('slim', h < 300); deckEl.style.height = h + 'px'; }
-  cv.style.height = (H - h) + 'px'; document.documentElement.style.setProperty('--deck', h + 'px');
+  const side = w > 0;
+  if (deckEl) { deckEl.classList.toggle('on', h > 0 || side); deckEl.classList.toggle('fold', fold); deckEl.classList.toggle('side', side); deckEl.classList.toggle('slim', !side && h < 300); deckEl.style.height = (side ? H : h) + 'px'; deckEl.style.width = side ? w + 'px' : ''; }
+  cv.style.width = side ? (Wd - w) + 'px' : ''; cv.style.height = (H - h) + 'px';
+  document.documentElement.style.setProperty('--deck', h + 'px'); document.documentElement.style.setProperty('--deckw', w + 'px');
 }
 function deckSay(text, how) { const m = document.getElementById('dMsg'); if (!m) return; m.textContent = text; m.className = ''; void m.offsetWidth; m.className = how || ''; deckMsgT = Date.now(); }
 function deckTry(need, have) {
