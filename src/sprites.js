@@ -256,31 +256,52 @@ S.apply = function (A, h) {
   if (S.meta.well) { A.well = one('well'); A.wellSnow = snowOn(A.well); }
   if (S.meta.lakehouse) { A.houseLake = one('lakehouse'); A.houseLakeSnow = snowOn(A.houseLake); }
 
-  /* Wood Age isometric buildings (Phase 2): replaces the old flat front-view drawings in art.js with crisp 2:1 isometric art */
-  const BLD_SCALE = { granary: 1.12, storehouse: 1.15, kiln: 1.05, workshop: 1.14, pen: 1.12, healerhouse: 1.18, tallyhouse: 1.12, dairy: 1.14, hall: 1.24, shrine: 1.08 };
-  for (const k in BLD_SCALE) if (S.meta[k]) { A[k] = sized(one(k), BLD_SCALE[k]); A[k + 'Snow'] = snowOn(A[k]); }
+  /* Wood Age isometric buildings (Phase 2): loaded at 1:1 native pixels (zero fractional mixels) */
+  const newLook = root.EDEN_LOOK === 'new';
+  const reTealRoof = (src, R) => recolour(src, (r, g, b) => {
+    if (b > r + 6 && g >= r) {
+      const f = Math.min(1.35, (r + g + b) / 375);
+      return [cl(R.main[0] * f), cl(R.main[1] * f), cl(R.main[2] * f)];
+    }
+    return null;
+  });
+  const NEW_ROOF = {
+    hall: { main: [108, 112, 118] },
+    tallyhouse: { main: [152, 88, 66] },
+    build_house_2: { main: [108, 112, 118] }
+  };
+  const WOOD_BLDS = ['granary', 'storehouse', 'kiln', 'workshop', 'pen', 'healerhouse', 'tallyhouse', 'dairy', 'hall', 'shrine'];
+  for (const k of WOOD_BLDS) if (S.meta[k]) {
+    const raw = one(k);
+    A[k] = newLook && NEW_ROOF[k] ? reTealRoof(raw, NEW_ROOF[k]) : raw;
+    A[k + 'Snow'] = snowOn(A[k]);
+  }
 
-  /* Dwelling variants for huts (timber-thatch, wattle-and-daub, bark-shingle) and tents (three natural hide tones) in both classic & new look */
+  /* Dwelling variants for huts (timber-thatch, wattle-and-daub, cedar-shingle) and tents (three natural hide tones) */
   const tint = (src, m) => recolour(src, (r, g, b) => dark(r, g, b) ? null : [cl(r * m[0]), cl(g * m[1]), cl(b * m[2])]);
   if (S.meta.tent) {
     A.tentVar = [[1, 1, 1], [1.07, 0.99, 0.87], [0.90, 0.93, 0.96]].map(m => m[0] === 1 && m[1] === 1 ? { img: A.tent, snow: A.tentSnow } : { img: tint(A.tent, m), snow: tint(A.tentSnow, m) });
   }
   if (S.meta.hut) {
     const hv = [{ img: A.hut, snow: A.hutSnow }];
-    for (const vk of ['hut_daub', 'hut_bark']) if (S.meta[vk]) { const im = sized(one(vk), 1.06); hv.push({ img: im, snow: snowOn(im) }); }
+    for (const vk of ['hut_daub', 'hut_bark']) if (S.meta[vk]) { const im = one(vk); hv.push({ img: im, snow: snowOn(im) }); }
     A.hutVar = hv;
   }
 
-  /* New causal Wood Age village structures (midden, smoke_rack, pier, watch_fire, log_yard) */
-  const STRUCT_SCALE = { midden: 1.0, smoke_rack: 1.0, pier: 1.1, watch_fire: 1.0, log_yard: 1.0 };
+  /* New causal Wood Age village structures (1:1 native pixels) */
   A.struct = {}; A.structSnow = {};
-  for (const k in STRUCT_SCALE) if (S.meta[k]) { A.struct[k] = sized(one(k), STRUCT_SCALE[k]); A.structSnow[k] = snowOn(A.struct[k]); }
+  for (const k of ['midden', 'smoke_rack', 'pier', 'watch_fire', 'log_yard']) if (S.meta[k]) {
+    A.struct[k] = one(k); A.structSnow[k] = snowOn(A.struct[k]);
+  }
 
   /* Multi-stage isometric construction phases (Phase 0 footings -> Phase 1 timber frame -> Phase 2 walls & half-roof) */
   A.build = {}; A.buildSnow = {};
   for (const arch of ['house', 'hut', 'tent', 'granary', 'round', 'pen']) {
     if (!S.meta['build_' + arch + '_0']) continue;
-    A.build[arch] = [0, 1, 2].map(ph => one('build_' + arch + '_' + ph));
+    A.build[arch] = [0, 1, 2].map(ph => {
+      const k = 'build_' + arch + '_' + ph, im = one(k);
+      return newLook && NEW_ROOF[k] ? reTealRoof(im, NEW_ROOF[k]) : im;
+    });
     A.buildSnow[arch] = A.build[arch].map(snowOn);
   }
 
