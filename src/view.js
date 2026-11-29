@@ -10,6 +10,8 @@ const SMALL = 4;   /* small children (the tot sprite) until this age; grown at t
 const qs = new URLSearchParams(location.search), seed = +(qs.get('seed') || 1 + Math.floor(Math.random() * 9999));
 /* the look test (2026-11-28): every change of the new look is behind this, so the classic look stays as it was */
 const NEWLOOK = window.EDEN_LOOK === 'new';
+/* the panel's words in the player's language, and a picture on every card (src/lang.js) */
+const L = window.EdenLang || { pt: false, t: (x, ...a) => x.replace(/%(\d)/g, (m, i) => a[i - 1]), need: (k, w) => w, needWord: (k, w) => w, have: (k, w) => w, haveWord: (k, w) => w, idea: (k, w) => w };
 /* the look test: a crisp smaller copy of a picture, made once and kept (A.shrink), and of a whole look of a creature
    (frames, poses, their width and height) */
 const shrunkPics = new WeakMap();
@@ -1480,7 +1482,7 @@ function takeEvents(instant) {
 function onTick() {
   syncCrossings();
   /* the year and the season, from how high the sun stands */
-  { const el = document.getElementById('when'); if (el) { const ph = (((S.cal - 0.08) % 1) + 1) % 1, sn = ph < 0.125 || ph >= 0.875 ? 'winter' : ph < 0.375 ? 'spring' : ph < 0.625 ? 'summer' : 'autumn', txt = 'Year ' + Math.floor(S.cal) + ' \u00b7 ' + sn;
+  { const el = document.getElementById('when'); if (el) { const ph = (((S.cal - 0.08) % 1) + 1) % 1, sn = ph < 0.125 || ph >= 0.875 ? 'winter' : ph < 0.375 ? 'spring' : ph < 0.625 ? 'summer' : 'autumn', txt = L.t('Year %1', Math.floor(S.cal)) + ' \u00b7 ' + L.t(sn);
     if (el.textContent !== txt) { const turn = !!el.dataset.season && el.dataset.season !== sn && speed > 0 && speed <= 16; el.textContent = txt; el.dataset.season = sn; if (turn) { el.classList.remove('turn'); void el.offsetWidth; el.classList.add('turn'); } } } }
   /* newcomers to an emptied valley may camp somewhere else: the fixed places of the camp follow the fire */
   if (camp.x !== T0.x + 0.5 || camp.y !== T0.y + 0.5) { camp.x = T0.x + 0.5; camp.y = T0.y + 0.5; fire.x = camp.x + 0.55; fire.y = camp.y + 0.15; store.x = camp.x - 0.45; store.y = camp.y + 0.35; }
@@ -2540,6 +2542,11 @@ bS2.onclick = () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length
     for (const n of [1, 2, 3, 4]) { const b = document.createElement('button'); b.className = 'btn land' + (n === (S.tribes ? Math.max(1, S.tribes.filter(B => !B.from && B.from !== 0).length) : 1) ? ' sel' : ''); b.textContent = String(n);
       b.onclick = () => { try { localStorage.setItem('eden.bands', String(n)); } catch (e) { /* ignore */ } if (window.EDEN_EMBED) { location.reload(); return; } const q = new URLSearchParams(location.search); q.set('bands', String(n)); q.set('fresh', '1'); location.search = q.toString(); }; row.appendChild(b); }
     el.parentNode.insertBefore(row, el.nextSibling); }
+  /* the language of the panel: English or Portuguese, kept on this device */
+  if (el) { const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap'; row.innerHTML = '<b style="font-size:14px">' + (L.pt ? 'Idioma:' : 'Language:') + '</b>';
+    for (const [k, label] of [['en', 'English'], ['pt', 'Português']]) { const b = document.createElement('button'); b.className = 'btn land' + (k === (L.pt ? 'pt' : 'en') ? ' sel' : ''); b.style.textTransform = 'none'; b.textContent = label;
+      b.onclick = () => { try { localStorage.setItem('eden.lang', k); if (localStorage.getItem('eden.save')) sessionStorage.setItem('eden.continue', '1'); } catch (e) { /* ignore */ } const q = new URLSearchParams(location.search); q.set('lang', k); location.search = q.toString(); }; row.appendChild(b); }
+    el.parentNode.appendChild(row); }
   /* how the valley is drawn: the classic look, or the new one (shadows, calm colours, true scale); kept on this device */
   if (el) { const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap'; row.innerHTML = '<b style="font-size:14px">Look:</b>';
     for (const [k, label] of [['classic', 'classic'], ['new', 'new']]) { const b = document.createElement('button'); b.className = 'btn land' + (k === (NEWLOOK ? 'new' : 'classic') ? ' sel' : ''); b.style.textTransform = 'none'; b.textContent = label;
@@ -2672,6 +2679,8 @@ function showWho(a, text) { if (!a || !a.d.people) return; drawFace(whoBox.query
 // the lower half, below the fold; on a phone held upright it takes the lower third; on a screen held on its side (a phone turned over, a wide window)
 // it stands at the right, full height, so the view keeps its whole height; it can be put away with the button at the top
 const deckEl = document.getElementById('deck');
+{ const tb = document.getElementById('bKnow'); if (tb && L.pt) tb.textContent = L.t('Town'); }
+{ const labs = document.querySelectorAll('.dLab'); if (labs[0]) labs[0].textContent = L.t('They feel'); if (labs[1]) labs[1].textContent = L.t('They have'); }
 let deckHidden = false; try { deckHidden = localStorage.getItem('eden.deck') === 'off'; } catch (e) { /* no storage */ }
 let deckSel = null, deckMsgT = 0, deckFirstT = 0, deckTick = -1, deckMore = false; const deckSeenRed = new Set(), deckV0 = {}, deckV1 = {}; const deckMiss = {};   /* wrong tries on each want, for a hint after three */
 function deckPlace() {
@@ -2703,7 +2712,9 @@ function deckTry(need, have) {
   kick('#dNeeds .card[data-k="' + need + '"]', how); if (how !== 'weak') kick('#dHaves .card[data-k="' + have + '"]', how);
   if (!r.ok && !r.weak) deckMiss[need] = (deckMiss[need] || 0) + 1; else if (r.ok) deckMiss[need] = 0;
   /* three wrong tries on a want that can be answered now: the people's eyes say what they are thinking of */
-  let say = r.say || 'Nothing comes of it.'; if (!r.ok && !r.weak && deckMiss[need] >= 3) { const q = W.combos().needs.find(o => o.k === need && o.ready); if (q) { const h = W.combos().haves.find(o => o.k === q.hint); if (h) say += ' They keep looking at the ' + h.word.replace(/^an? /, '') + '.'; } }
+  let say = r.say || 'Nothing comes of it.';
+  if (L.pt) say = r.ok ? L.t('Learned: %1!', L.idea(r.k)) : r.weak ? L.t('Not felt yet: %1. Help them more, and the most trusting will learn ahead.', L.needWord(need, '')) : r.known ? L.t('They know that already.') : r.early ? L.t('Not yet: something must come first.') : r.beyond ? L.t('That belongs to an age after wood.') : L.t('Nothing comes of it.');
+  if (!r.ok && !r.weak && deckMiss[need] >= 3) { const q = W.combos().needs.find(o => o.k === need && o.ready); if (q) { const h = W.combos().haves.find(o => o.k === q.hint); if (h) say += L.t(' They keep looking at the %1.', L.have(h.k, h.word.replace(/^an? /, ''))); } }
   deckSay(say, r.ok ? 'ok' : 'no');
   if (r.ok) { logSeen = S.log.length; takeEvents(true); showSeen(); const rec = recOf(r.id), x = rec ? rec.x : r.x + 0.5, y = rec ? rec.y : r.y + 0.5; glide = { wx: isoX(x, y), wy: isoY(x, y) - 30, z: clamp(Math.max(cam.z, dpr * 1.8), minZ(), maxZ()) };
     /* where the idea took hold: a ring of gold on the ground as the view arrives, a few sparks, arms raised */
@@ -2719,10 +2730,10 @@ function deckFill() {
   const sync = (el, kind, list) => {
     const keys = list.map(q => q.k).join(',');
     if (el.dataset.keys !== keys) { const had = el.dataset.keys === undefined ? null : new Set(el.dataset.keys.split(',')); el.dataset.keys = keys; el.replaceChildren(...list.map(q => { const b = document.createElement('button'); b.className = 'card' + (had && !had.has(q.k) ? ' new' : ''); b.dataset.k = q.k;
-      b.textContent = kind === 'need' ? q.word.charAt(0).toUpperCase() + q.word.slice(1) : q.word;
+      b.textContent = kind === 'need' ? L.need(q.k, q.word) : L.have(q.k, q.word);
       if (kind === 'need') { const i = document.createElement('i'); i.appendChild(document.createElement('b')); b.appendChild(i); }
       b.onclick = () => deckTap(kind, b.dataset.k, b.textContent); return b; }));
-      if (!list.length && kind === 'need') el.replaceChildren(Object.assign(document.createElement('span'), { textContent: 'Nothing weighs on them just now.', style: 'font-size:12px;opacity:.7;padding-top:8px' })); }
+      if (!list.length && kind === 'need') el.replaceChildren(Object.assign(document.createElement('span'), { textContent: L.t('Nothing weighs on them just now.'), style: 'font-size:12px;opacity:.7;padding-top:8px' })); }
     for (const b of el.querySelectorAll('.card')) { const q = list.find(o => o.k === b.dataset.k); if (!q) continue;
       b.classList.toggle('ready', !!q.ready); b.classList.toggle('coming', !!q.coming); b.classList.toggle('locked', !!q.coming && !q.trusted); b.classList.toggle('waiting', !!q.waiting && !q.ready && !q.coming); b.classList.toggle('done', !!q.answered); b.classList.toggle('sel', !!(deckSel && deckSel.kind === kind && deckSel.k === q.k));
       const f = b.querySelector('i b'); if (f) { f.parentNode.style.display = q.answered ? 'none' : ''; f.style.width = Math.round(100 * Math.min(1, q.at ? q.v / q.at : 0)) + '%'; } } };
@@ -2735,21 +2746,21 @@ function deckFill() {
   needs = needs.map(q => { const v0 = deckV0[q.k] === undefined ? q.v : deckV0[q.k], v = q.v + Math.max(0, q.v - v0) * clamp(tickFrac, 0, 1); return Object.assign({}, q, { v: q.ready ? q.v : Math.min(v, q.at * 0.99) }); });
   needs = needs.concat(ahead);
   sync(nEl, 'need', needs); haveFill(hEl, c);
-  for (const b of nEl.querySelectorAll('.card')) { const q = needs.find(o => o.k === b.dataset.k); if (q && b.firstChild && b.firstChild.nodeType === 3) b.firstChild.nodeValue = q.word.charAt(0).toUpperCase() + q.word.slice(1); }
+  for (const b of nEl.querySelectorAll('.card')) { const q = needs.find(o => o.k === b.dataset.k); if (q && b.firstChild && b.firstChild.nodeType === 3) b.firstChild.nodeValue = L.need(q.k, q.word); }
   const known = W.ideas().filter(q => q.known).length, all = W.ideas().length, roofs = T0.huts || 0;
-  document.getElementById('dStat').textContent = 'Year ' + Math.floor(S.cal) + ' · ' + S.popPeople + ' people · ' + roofs + ' roof' + (roofs === 1 ? '' : 's') + ' · ' + known + ' of ' + all + ' ideas known' + (c.mode === 'hand' ? '' : ' · they also work things out alone');
+  document.getElementById('dStat').textContent = L.t('Year %1', Math.floor(S.cal)) + ' · ' + L.t('%1 people', S.popPeople) + ' · ' + L.t(roofs === 1 ? '%1 roof' : '%1 roofs', roofs) + ' · ' + L.t('%1 of %2 ideas known', known, all) + (c.mode === 'hand' ? '' : ' · ' + L.t('They also work things out alone'));
   const ripe = c.needs.find(q => q.ready), cap = w => w.charAt(0).toUpperCase() + w.slice(1), thing = k => { const h = c.haves.find(o => o.k === k); return h ? h.word : k; };
   /* until they have been shown anything, the first answer is shown the way: the hook of the first minute */
   /* a want turning red for the first time: said once, with what they are seen doing; at 16x or 48x time slows to 4x so it is not missed */
   const fresh = c.mode === 'hand' && (T0.shown && T0.shown.length) ? c.needs.find(q => q.ready && !deckSeenRed.has(q.k)) : null;
   for (const q of c.needs) if (q.ready && !(T0.shown && T0.shown.length)) deckSeenRed.add(q.k);
-  if (ripe && !(T0.shown && T0.shown.length) && !deckSel && (!deckFirstT || Date.now() - deckMsgT > 12000)) { deckFirstT = 1; deckSay((W.opt && W.opt.kit === 'none' ? 'They know nothing yet. ' : '') + 'Start here: tap \u201c' + cap(ripe.word) + '\u201d, then \u201c' + thing(ripe.hint) + '\u201d.'); }
-  else if (fresh && !deckSel && Date.now() - deckMsgT > 4500) { deckSeenRed.add(fresh.k); deckSay('New: ' + fresh.word + '. ' + (fresh.look || 'Something they have may help.')); if (speed > 4) { speed = 4; speedLabel(); } }
-  else if (c.mode === 'hand' && !ripe && !deckSel && Date.now() - deckMsgT > 15000) { const nx = needs.find(q => !q.waiting && q.at); if (nx) deckSay('Nothing pressing yet. Next: ' + nx.word + ' (' + Math.min(99, Math.floor(100 * nx.v / nx.at)) + '%).' + (speed === 1 ? ' Time can run faster: the 1x button.' : '')); }
-  else if ((T0.shown && T0.shown.length) && /^They know nothing yet|^Start here/.test(document.getElementById('dMsg').textContent)) deckSay(ripe ? 'Ready now: ' + ripe.word + '. Tap it, then a thing they have.' : 'They learn only what you show them. A red card can be answered now.');   /* the first guide is gone once they have been shown something */
-  else if (!document.getElementById('dMsg').textContent) deckSay(c.mode === 'hand' ? 'They learn only what you show them. Tap a want, then a thing they have. A red card can be answered now.' : 'They work things out alone, slowly. Showing them is quicker: tap a want, then a thing.');
+  if (ripe && !(T0.shown && T0.shown.length) && !deckSel && (!deckFirstT || Date.now() - deckMsgT > 12000)) { deckFirstT = 1; deckSay((W.opt && W.opt.kit === 'none' ? L.t('They know nothing yet. ') : '') + L.t('Start here: tap \u201c%1\u201d, then \u201c%2\u201d.', L.need(ripe.k, ripe.word), L.have(ripe.hint, thing(ripe.hint)))); }
+  else if (fresh && !deckSel && Date.now() - deckMsgT > 4500) { deckSeenRed.add(fresh.k); deckSay(L.t('New: %1. ', L.needWord(fresh.k, fresh.word)) + (fresh.look && !L.pt ? fresh.look : L.t('Something they have may help.'))); if (speed > 4) { speed = 4; speedLabel(); } }
+  else if (c.mode === 'hand' && !ripe && !deckSel && Date.now() - deckMsgT > 15000) { const nx = needs.find(q => !q.waiting && q.at); if (nx) deckSay(L.t('Nothing pressing yet. Next: %1 (%2%).', L.needWord(nx.k, nx.word), Math.min(99, Math.floor(100 * nx.v / nx.at))) + (speed === 1 ? L.t(' Time can run faster: the 1x button.') : '')); }
+  else if ((T0.shown && T0.shown.length) && /^They know nothing yet|^Start here|^Ainda não sabem nada|^Comece aqui/.test(document.getElementById('dMsg').textContent)) deckSay(ripe ? L.t('Ready now: %1. Tap it, then a thing they have.', L.needWord(ripe.k, ripe.word)) : L.t('They learn only what you show them. A red card can be answered now.'));   /* the first guide is gone once they have been shown something */
+  else if (!document.getElementById('dMsg').textContent) deckSay(c.mode === 'hand' ? L.t('They learn only what you show them. Tap a want, then a thing they have. A red card can be answered now.') : L.t('They work things out alone, slowly. Showing them is quicker: tap a want, then a thing.'));
   /* after a while with nothing chosen, the line names the want that can be answered now */
-  else if (!deckSel && Date.now() - deckMsgT > 15000 && ripe) deckSay('Ready now: ' + ripe.word + '. Tap it, then a thing they have.' + ((deckMiss[ripe.k] || 0) >= 3 ? ' They keep looking at the ' + thing(ripe.hint).replace(/^an? /, '') + '.' : ''));
+  else if (!deckSel && Date.now() - deckMsgT > 15000 && ripe) deckSay(L.t('Ready now: %1. Tap it, then a thing they have.', L.needWord(ripe.k, ripe.word)) + ((deckMiss[ripe.k] || 0) >= 3 ? L.t(' They keep looking at the %1.', L.have(ripe.hint, thing(ripe.hint).replace(/^an? /, ''))) : ''));
 }
 /* THE THINGS ROW, kept readable as things multiply: grouped as from the land, from beasts and made, those with a use still open first; a thing with
    no open row left is folded behind a small 'more' card (tap to show them greyed, tap again to fold). Which want a thing answers is never said */
@@ -2764,17 +2775,17 @@ function haveFill(el, c) {
   const list = haveList(c), key = o => o.lab ? '#' + o.lab : o.more !== undefined ? '+' + o.more + (deckMore ? 'o' : '') : o.k + (o.spent ? '~' : ''), keys = list.map(key).join(',');
   if (el.dataset.keys !== keys) { const had = el.dataset.keys === undefined ? null : new Set(el.dataset.keys.split(',').map(k => k.replace(/~$/, ''))); el.dataset.keys = keys;
     el.replaceChildren(...list.map(o => {
-      if (o.lab) return Object.assign(document.createElement('span'), { className: 'gLab', textContent: HAVE_LAB[o.lab] || o.lab });
+      if (o.lab) return Object.assign(document.createElement('span'), { className: 'gLab', textContent: L.t(HAVE_LAB[o.lab] || o.lab) });
       const b = document.createElement('button');
-      if (o.more !== undefined) { b.className = 'card more'; b.textContent = deckMore ? 'less' : '+' + o.more + ' more'; b.title = 'Things with nothing left to show'; b.onclick = () => { deckMore = !deckMore; deckFill(); }; return b; }
-      b.className = 'card' + (o.spent ? ' spent' : '') + (had && !had.has(o.k) ? ' new' : ''); b.dataset.k = o.k; b.textContent = o.word;
+      if (o.more !== undefined) { b.className = 'card more'; b.textContent = deckMore ? L.t('less') : '+' + o.more + ' ' + L.t('more'); b.title = 'Things with nothing left to show'; b.onclick = () => { deckMore = !deckMore; deckFill(); }; return b; }
+      b.className = 'card' + (o.spent ? ' spent' : '') + (had && !had.has(o.k) ? ' new' : ''); b.dataset.k = o.k; b.textContent = L.have(o.k, o.word);
       b.onclick = () => deckTap('have', b.dataset.k, b.textContent); return b; })); }
   for (const b of el.querySelectorAll('.card[data-k]')) b.classList.toggle('sel', !!(deckSel && deckSel.kind === 'have' && deckSel.k === b.dataset.k));
 }
 function deckTap(kind, k, word) {
   if (deckSel && deckSel.kind !== kind) { deckTry(kind === 'need' ? k : deckSel.k, kind === 'have' ? k : deckSel.k); return; }
   deckSel = deckSel && deckSel.k === k ? null : { kind, k };
-  if (deckSel) deckSay(kind === 'need' ? word + '. Now tap something they have.' : 'The ' + word.replace(/^an? /, '') + '. Now tap a want to put it to.');
+  if (deckSel) deckSay(kind === 'need' ? L.t('%1. Now tap something they have.', word) : L.t('The %1. Now tap a want to put it to.', word.replace(/^an? /, '')));
   deckFill();
 }
 { const b = document.getElementById('bDeck'); if (b) b.onclick = () => { deckHidden = !deckHidden; try { localStorage.setItem('eden.deck', deckHidden ? 'off' : 'on'); } catch (e) { /* ignore */ } deckPlace(); resize(); deckFill(); }; }

@@ -14,7 +14,7 @@
 const VERSION = 'eden-v1';
 const SCOPE = self.registration.scope;                 /* the folder the game is served from */
 const CACHE = VERSION + ' ' + SCOPE;                   /* one cache per copy of the game, even when several share a host */
-const CORE = ['./', 'index.html', 'manifest.webmanifest', 'src/sim.js', 'src/art.js', 'src/sprites.js', 'src/view.js',
+const CORE = ['./', 'index.html', 'manifest.webmanifest', 'src/lang.js', 'src/sim.js', 'src/art.js', 'src/sprites.js', 'src/view.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
 
 const keepable = res => res && res.status === 200 && res.type === 'basic';

@@ -27,6 +27,7 @@ out = f"""<title>Eden</title>
 <style>{style}</style>
 {body}
 <script>window.EDEN_EMBED = {json.dumps({"meta": meta, "img": img})};</script>
+<script>{safe(read("src/lang.js"))}</script>
 <script>{safe(read("src/sim.js"))}</script>
 <script>{safe(read("src/art.js"))}</script>
 <script>{safe(read("src/sprites.js"))}</script>

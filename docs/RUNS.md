@@ -2028,3 +2028,10 @@ Guided, quick player, after:
 | highland | 1 | 12 | 24 | 183 | 183 | 35 | 0 | 0 | 0 | 41 | 41 | 7/22/8 | 3.2 | 28.2 | 18.2 | 16.2 | 4 |  | 2021 | 130 | 20.1 | 3.5 | 0 (4) | 66/0/0/1/25 | 65 | 7.8 | 17 | 4 | 0 | 39/40 | 16214 |
 | highland | 2 | 26 | 66 | 242 | 248 | 45 | 1 | 8 | 0 | 42 | 42 | 10/60/5 | 3.7 | 23.8 | 19.5 | 11.3 | 31 |  | 4719 | 152 | 20.3 | 4.3 | 0 (10) | 74/0/0/2/19 | 60 | 8.5 | 33 | 4 | 0 | 38/39 | 29640 |
 | mean |  | 21.5 | 53.4 | 399 | 401 | 93.8 | 0.8 | 0.8 | 0 | 41.7 | 41.7 |  | 3 | 24.2 | 23.1 | 10.6 | 19.4 |  | 5260.4 | 122.2 | 29.4 | 3.8 |  |  | 62.7 | 5.3 | 33.8 | 6.4 | 0 |  | 36392.3 |
+
+## The panel in Portuguese, and a picture on every card (2026-11-29)
+
+What changed (owner's request, as a non-native English speaker): every want and thing card carries a picture (the phone's own emoji for now: a log for wood, a rock for stone, a drop for water, a snowflake for cold...), and the panel can be in Portuguese: the cards, the guide lines, the replies to a pair, the year and season, the group labels and the status line (`src/lang.js`). Portuguese is chosen on the opening card (Language: English / Português), or by the phone's own language; it is kept on the device and a saved valley carries on. The long story lines (the chronicle, what is said when an idea is learned) stay in English for now; in Portuguese a learned idea answers with a short line of its own ("Aprenderam: um abrigo de galhos!").
+- **Checked.** At phone size in both languages: no console errors; the first guide, the cards, a pair tapped and its reply, the year chip and Town button read in the chosen language. 17 of 17 unit checks pass.
+- **Not done.** The chronicle and the Town panel's long text in Portuguese; pixel-art icons in the game's style to replace the emoji (a good job for the artist).
+- **No table.** The simulation is unchanged.

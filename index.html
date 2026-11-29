@@ -82,6 +82,7 @@ window.EDEN_LOOK = (() => { try { const q = new URLSearchParams(location.search)
   let v = q; if (!v) { try { v = localStorage.getItem('eden.look'); } catch (e) { /* no storage */ } } return v === 'new' ? 'new' : 'classic'; } catch (e) { return 'classic'; } })();
 document.documentElement.dataset.look = window.EDEN_LOOK;
 </script>
+<script src="src/lang.js"></script>
 <script src="src/sim.js"></script>
 <script src="src/art.js"></script>
 <script src="src/sprites.js"></script>
