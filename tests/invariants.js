@@ -1431,4 +1431,47 @@ UNITS.push(['a want that is felt can be answered at once; a want not felt yet is
   var r3 = W.G.combine('spoil', 'stone'); if (!r3.ok || !r3.ahead || !T.skills.store) out.push('taught ahead on trust failed: ' + r3.say);
   return out.join('; ');
 }]);
+UNITS.push(['the matrix, steps 1 and 2: every new card is a thing with a group and is used by a row; every row names a real want, thing and idea or knack; each card from the land or beasts is at hand somewhere at year 1, made things once known; hides and bone come from kills; asking never moves the random stream; the idle start and the idle loop learn nothing new', function () {
+  var out = [], W0 = Eden.create(1, { age: 'wood' }), NEW = ['bark', 'clay', 'reeds', 'bone', 'hide', 'flint', 'fibre', 'nuts', 'cord', 'tar'], K = W0.KNACKS, i;
+  NEW.forEach(function (k) { if (!W0.HAVES[k]) out.push('no thing card ' + k); else if (!W0.HAVE_GROUP[k]) out.push(k + ' has no group'); if (!W0.RECIPES.some(function (r) { return r.have === k; })) out.push('no row uses ' + k); });
+  if (W0.HAVES.earth.word !== 'earth') out.push('earth is still called ' + W0.HAVES.earth.word);
+  W0.RECIPES.forEach(function (r) { if (!W0.NEED_WORD[r.need]) out.push('row with unknown want ' + r.need); if (!W0.HAVES[r.have]) out.push('row with unknown thing ' + r.have); if (!W0.IDEAS[r.k] && !K[r.k]) out.push('row for unknown idea ' + r.k); if (r.why && typeof r.why !== 'string' && typeof r.why !== 'function') out.push('the row ' + r.need + ' + ' + r.have + ' has an odd why'); });
+  ['cord', 'tar', 'daub', 'clothes', 'capes', 'needle', 'nets', 'harpoons', 'quern', 'oven', 'sickle', 'harenets', 'thrower', 'bow', 'pits', 'ferment'].forEach(function (k) { if (!K[k] || !K[k].late) out.push('no knack ' + k); else if (!W0.WORKS[K[k].via]) out.push(k + ' works through nothing'); if (W0.IDEAS[k]) out.push(k + ' is an idea the idle loop could work out'); if (!W0.ideas().some(function (q) { return q.k === k; })) out.push(k + ' is not listed among the ideas'); });
+  /* at hand: each card from the land or from beasts somewhere at year 1 (idle worlds hunt from the start) */
+  var seen = {}, lands = ['valley', 'forest', 'plains', 'lakeland', 'highland'];
+  lands.forEach(function (land) { var W = Eden.create(1, { resettle: true, startT: 0.3, dayCycle: 4, family: true, yearK: 3, land: land, size: 96, age: 'wood', human: 6, startWith: ['fire'] });
+    for (i = 0; i < 24; i++) W.tick(); NEW.forEach(function (k) { if (W.HAVES[k].has(W.S.tribe)) seen[k] = (seen[k] || []).concat([land]); });
+    if (land === 'valley') { var T = W.S.tribe; if (!((T.bone || 0) > 0) && ((W.S.deaths['deer:hunted'] || 0) + (W.S.deaths['rabbit:snared'] || 0) + (W.S.deaths['rabbit:hunted'] || 0)) > 0) out.push('beasts were killed in valley 1 and no bone was kept');
+      if (T.skills.cord || W.HAVES.cord.has(T)) out.push('cord is at hand with nobody knowing it'); T.skills.cord = true; T.skills.tar = true; T.fibreT = W.S.t;
+      if (!W.HAVES.cord.has(T)) out.push('cord known and fibre lately at hand, but no cord card'); if (W.HAVES.bark.has(T) && !W.HAVES.tar.has(T)) out.push('tar known with bark and fire, but no tar card'); T.skills.cord = false; T.skills.tar = false; } });
+  NEW.filter(function (k) { return k !== 'cord' && k !== 'tar'; }).forEach(function (k) { if (!seen[k]) out.push(k + ' is at hand in no land at year 1'); });
+  /* asking what is at hand, and what can be put together, never moves the random stream */
+  var o = { resettle: true, startT: 0.3, dayCycle: 4, family: true, yearK: 3, land: 'valley', size: 96, age: 'wood', human: 6, startWith: ['fire'] }, A = Eden.create(5, o), B = Eden.create(5, o);
+  for (i = 0; i < 48; i++) { Object.keys(A.HAVES).forEach(function (k) { A.HAVES[k].has(A.S.tribe); }); A.combos(); A.tick(); B.tick(); }
+  var fp = function (W) { return JSON.stringify(W.S.agents.filter(function (a) { return a.alive; }).map(function (a) { return [a.id, a.x, a.y]; })) + W.S.log.length; };
+  if (fp(A) !== fp(B)) out.push('asking for the cards changed what happened');
+  /* the idle start is as it was, and the idle loop works out none of the new knacks */
+  var Wi = Eden.create(1, o), Ti = Wi.S.tribe, start = Object.keys(Ti.skills).filter(function (k) { return Ti.skills[k]; }).sort().join(',');
+  if (start !== 'fire,fish,gather,hunt,store,tent') out.push('the idle start knows ' + start);
+  for (i = 0; i < 24 * 15; i++) Wi.tick(); var late = Object.keys(K).filter(function (k) { return K[k].late && Wi.S.tribe.skills[k]; }); if (late.length) out.push('the idle loop worked out ' + late.join(','));
+  if (!Wi.combos().haves.every(function (h) { return h.group && typeof h.open === 'number'; })) out.push('the things in the panel lack a group or a count of open uses');
+  return out.join('; ');
+}]);
+UNITS.push(['the matrix rows: cold + fibre twists cord first and then capes; tar wants fire; nets come before irrigation; pottery wants clay, not earth; the reason given can name the missing means; empty hunts are felt when a party comes home with nothing', function () {
+  var out = [], W = Eden.create(1, GUIDED('valley')), T = W.S.tribe, i;
+  for (i = 0; i < 4; i++) W.tick();
+  var hs = {}; ['fibre', 'bark', 'water', 'clay', 'cord'].forEach(function (k) { hs[k] = W.HAVES[k].has; W.HAVES[k].has = function () { return true; }; });
+  T.need.cold = 2; var c1 = W.G.combine('cold', 'fibre'); if (!c1.ok || c1.k !== 'cord') out.push('cold and fibre did not twist cord first: ' + c1.say);
+  T.need.cold = 2; var c2 = W.G.combine('cold', 'fibre'); if (!c2.ok || c2.k !== 'capes') out.push('cold and fibre, with cord known, did not make capes: ' + c2.say);
+  T.need.miss = 2; var t1 = W.G.combine('miss', 'bark'); if (t1.ok || !t1.early || !/fire/.test(t1.say)) out.push('tar came without fire, or the reason did not name it: ' + t1.say);
+  T.skills.fire = true; var t2 = W.G.combine('miss', 'bark'); if (!t2.ok || t2.k !== 'tar') out.push('empty hunts and bark with fire did not make tar: ' + t2.say);
+  T.need.hunger = 2; var n1 = W.G.combine('hunger', 'water'); if (!n1.ok || n1.k !== 'nets') out.push('hunger and water with cord did not teach nets first: ' + n1.say);
+  T.need.spoil = 9; T.skills.store = true; var p1 = W.G.combine('spoil', 'earth'); if (p1.k === 'pottery') out.push('spoil and earth still teach pottery');
+  var p2 = W.G.combine('spoil', 'clay'); if (!p2.ok || p2.k !== 'pottery') out.push('spoil and clay with fire did not teach pottery: ' + p2.say);
+  Object.keys(hs).forEach(function (k) { W.HAVES[k].has = hs[k]; });
+  /* a party that comes home empty: the want of it is felt */
+  var Wi = Eden.create(2, { resettle: true, startT: 0.3, dayCycle: 4, family: true, yearK: 3, land: 'highland', size: 96, age: 'wood', human: 6, startWith: ['fire'] }), most = 0;
+  for (i = 0; i < 24 * 6; i++) { Wi.tick(); most = Math.max(most, Wi.S.tribe.need.miss || 0); } if (!(most > 0)) out.push('no empty hunt was felt in 6 years of highland 2');
+  return out.join('; ');
+}]);
 })();

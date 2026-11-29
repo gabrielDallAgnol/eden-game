@@ -2611,7 +2611,7 @@ function showWho(a, text) { if (!a || !a.d.people) return; drawFace(whoBox.query
       if (a.age >= a.d.mature) grown++;
       if (a.job) jobs[a.job] = (jobs[a.job] || 0) + 1;
     }
-    const ideas = W.ideas(), known = ideas.filter(q => q.known).map(q => q.k).concat(['herd'].filter(k => T0.skills[k]));
+    const ideas = W.ideas(), known = ideas.filter(q => q.known).map(q => W.KNACKS && W.KNACKS[q.k] && !W.IDEAS[q.k] ? W.KNACKS[q.k].word : q.k).concat(['herd'].filter(k => T0.skills[k]));
     const WANT = Object.assign({ cold: 'cold',
       hunger: 'hunger',
       spoil: 'food rotting',
@@ -2665,7 +2665,7 @@ function showWho(a, text) { if (!a || !a.d.people) return; drawFace(whoBox.query
 // it stands at the right, full height, so the view keeps its whole height; it can be put away with the button at the top
 const deckEl = document.getElementById('deck');
 let deckHidden = false; try { deckHidden = localStorage.getItem('eden.deck') === 'off'; } catch (e) { /* no storage */ }
-let deckSel = null, deckMsgT = 0, deckFirstT = 0, deckTick = -1; const deckSeenRed = new Set(), deckV0 = {}, deckV1 = {}; const deckMiss = {};   /* wrong tries on each want, for a hint after three */
+let deckSel = null, deckMsgT = 0, deckFirstT = 0, deckTick = -1, deckMore = false; const deckSeenRed = new Set(), deckV0 = {}, deckV1 = {}; const deckMiss = {};   /* wrong tries on each want, for a hint after three */
 function deckPlace() {
   const H = innerHeight, Wd = innerWidth; let h = 0, w = 0, fold = false;
   if (deckEl && !deckHidden) {
@@ -2726,7 +2726,7 @@ function deckFill() {
   if (S.tickNo !== deckTick) { deckTick = S.tickNo; for (const q of c.needs) { deckV0[q.k] = deckV1[q.k] === undefined ? q.v : deckV1[q.k]; deckV1[q.k] = q.v; } }
   needs = needs.map(q => { const v0 = deckV0[q.k] === undefined ? q.v : deckV0[q.k], v = q.v + Math.max(0, q.v - v0) * clamp(tickFrac, 0, 1); return Object.assign({}, q, { v: q.ready ? q.v : Math.min(v, q.at * 0.99) }); });
   needs = needs.concat(ahead);
-  sync(nEl, 'need', needs); sync(hEl, 'have', c.haves);
+  sync(nEl, 'need', needs); haveFill(hEl, c);
   for (const b of nEl.querySelectorAll('.card')) { const q = needs.find(o => o.k === b.dataset.k); if (q && b.firstChild && b.firstChild.nodeType === 3) b.firstChild.nodeValue = q.word.charAt(0).toUpperCase() + q.word.slice(1); }
   const known = W.ideas().filter(q => q.known).length, all = W.ideas().length, roofs = T0.huts || 0;
   document.getElementById('dStat').textContent = 'Year ' + Math.floor(S.cal) + ' · ' + S.popPeople + ' people · ' + roofs + ' roof' + (roofs === 1 ? '' : 's') + ' · ' + known + ' of ' + all + ' ideas known' + (c.mode === 'hand' ? '' : ' · they also work things out alone');
@@ -2742,6 +2742,26 @@ function deckFill() {
   else if (!document.getElementById('dMsg').textContent) deckSay(c.mode === 'hand' ? 'They learn only what you show them. Tap a want, then a thing they have. A red card can be answered now.' : 'They work things out alone, slowly. Showing them is quicker: tap a want, then a thing.');
   /* after a while with nothing chosen, the line names the want that can be answered now */
   else if (!deckSel && Date.now() - deckMsgT > 15000 && ripe) deckSay('Ready now: ' + ripe.word + '. Tap it, then a thing they have.' + ((deckMiss[ripe.k] || 0) >= 3 ? ' They keep looking at the ' + thing(ripe.hint).replace(/^an? /, '') + '.' : ''));
+}
+/* THE THINGS ROW, kept readable as things multiply: grouped as from the land, from beasts and made, those with a use still open first; a thing with
+   no open row left is folded behind a small 'more' card (tap to show them greyed, tap again to fold). Which want a thing answers is never said */
+const HAVE_LAB = { land: 'Land', beasts: 'Beasts', made: 'Made' };
+function haveList(c) {
+  const live = c.haves.filter(h => h.open > 0), spent = c.haves.filter(h => !(h.open > 0)), out = [];
+  for (const g of ['land', 'beasts', 'made']) { const hs = live.filter(h => (h.group || 'land') === g); if (hs.length) out.push({ lab: g }, ...hs); }
+  if (spent.length) { out.push({ more: spent.length }); if (deckMore || (deckSel && deckSel.kind === 'have' && spent.some(h => h.k === deckSel.k))) out.push(...spent.map(h => Object.assign({}, h, { spent: true }))); }
+  return out;
+}
+function haveFill(el, c) {
+  const list = haveList(c), key = o => o.lab ? '#' + o.lab : o.more !== undefined ? '+' + o.more + (deckMore ? 'o' : '') : o.k + (o.spent ? '~' : ''), keys = list.map(key).join(',');
+  if (el.dataset.keys !== keys) { const had = el.dataset.keys === undefined ? null : new Set(el.dataset.keys.split(',').map(k => k.replace(/~$/, ''))); el.dataset.keys = keys;
+    el.replaceChildren(...list.map(o => {
+      if (o.lab) return Object.assign(document.createElement('span'), { className: 'gLab', textContent: HAVE_LAB[o.lab] || o.lab });
+      const b = document.createElement('button');
+      if (o.more !== undefined) { b.className = 'card more'; b.textContent = deckMore ? 'less' : '+' + o.more + ' more'; b.title = 'Things with nothing left to show'; b.onclick = () => { deckMore = !deckMore; deckFill(); }; return b; }
+      b.className = 'card' + (o.spent ? ' spent' : '') + (had && !had.has(o.k) ? ' new' : ''); b.dataset.k = o.k; b.textContent = o.word;
+      b.onclick = () => deckTap('have', b.dataset.k, b.textContent); return b; })); }
+  for (const b of el.querySelectorAll('.card[data-k]')) b.classList.toggle('sel', !!(deckSel && deckSel.kind === 'have' && deckSel.k === b.dataset.k));
 }
 function deckTap(kind, k, word) {
   if (deckSel && deckSel.kind !== kind) { deckTry(kind === 'need' ? k : deckSel.k, kind === 'have' ? k : deckSel.k); return; }

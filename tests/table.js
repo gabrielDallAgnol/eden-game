@@ -8,6 +8,8 @@ var OPT = { resettle: true, startT: 0.3, dayCycle: 4, family: true, size: +(q.ge
 /* the hand's ideas: ?invent=hand makes a world where nothing is worked out unless shown; ?player=quick plays it as an attentive player would,
    trying every felt want with every thing at hand once a month (every 2 ticks: 12 tries a year at most per pair) */
 if (q.get('invent')) OPT.invent = q.get('invent');
+/* ?kit=none: the guided game's bare start, a band that knows nothing (the game passes this with invent 'hand') */
+if (q.get('kit') === 'none') { OPT.kit = 'none'; OPT.startWith = []; }
 var PLAYER = q.get('player') || '';
 // Columns: [heading, function(world, record) -> value]. Steps add their own columns here.
 var hungerDeaths = function (S) { return (S.deaths['human:hunger'] || 0) + (S.deaths['human:cold and hunger'] || 0); };
@@ -61,6 +63,8 @@ EXTRA.push({ year: function (W, r) {
   homes.forEach(function (h) { if ((h.larder || 0) >= h.members * 0.25) return;
     if (homes.some(function (k) { return k !== h && Math.max(Math.abs(k.x - h.x), Math.abs(k.y - h.y)) <= W.PITCH && (k.larder || 0) > k.members * 1.5; })) r.contrast = (r.contrast || 0) + 1; });
 } });
+/* ideas known by years 5 and 10 (the matrix: how fast the early game opens up) */
+EXTRA.push({ year: function (W, r, y) { if (y === 5 || y === 10) r['ideas' + y] = W.ideas().filter(function (i) { return i.known; }).length; }, col: ['ideas y5/y10', function (W, r) { return (r.ideas5 || 0) + '/' + (r.ideas10 || 0); }] });
 for (var e = 0; e < EXTRA.length; e++) if (EXTRA[e].col) COLS.push(EXTRA[e].col);
 var jobs = []; LANDS.forEach(function (l) { SEEDS.forEach(function (s) { jobs.push({ land: l, seed: s }); }); });
 var rows = [], at = 0, W = null, r = null, t0 = performance.now();

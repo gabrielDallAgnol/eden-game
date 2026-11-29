@@ -457,7 +457,8 @@ function create(seed, opt) {
   // here is reset wherever a settlement starts over.
   function newSettlement(x, y, bare) {
     const T = { x, y, store: 5, kidDied: 2, kidBorn: 5, huts: 0, wood: 0, stone: 0, roof: 0.7, level: 0, carts: 0, threat: 0,
-      need: { cold: 0, hunger: 0, spoil: 0, water: 0, danger: 0, flood: 0, toil: 0, crowd: 0, loss: 0, reckon: 0, cross: 0, order: 0, sick: 0, meat: 0, dark: 0, far: 0, ill: 0 },
+      need: { cold: 0, hunger: 0, spoil: 0, water: 0, danger: 0, flood: 0, toil: 0, crowd: 0, loss: 0, reckon: 0, cross: 0, order: 0, sick: 0, meat: 0, dark: 0, far: 0, ill: 0, miss: 0 },
+      hides: 0, bone: 0, hideCard: false, fibreT: -9,
       fordUse: {}, bridged: {}, bridge: null, rotYear: 0, tools: 0, pots: 0, cartsMade: 0, ore: 0, hay: 0, ditch: new Uint8Array(N * N), debts: {}, trades2: 0, tradesFailed: 0, swaps: {},
       plenty: 1, pave: 1, stoneWork: 0, floodSeen: false, got: { fish: 0, gather: 0, hunt: 0, farm: 0 }, eff: { fish: 0, gather: 0, hunt: 0, farm: 0 },
       rate: {}, wall: null, fence: null, streets: null, road: new Uint8Array(N * N), sites: [], skills: {}, dead: 0, born: 0,
@@ -756,7 +757,7 @@ function create(seed, opt) {
   const grudge = (a, b, v) => { if (!a || !b || a === b || !a.alive || !b.alive) return; if (!a.ties) a.ties = {}; a.ties[b.id] = Math.max(-2, (a.ties[b.id] || 0) - v); };
   /* G4. How varied a larder is: 0 when it holds one kind of food, 1 when all four alike; a varied one goes a little further */
   const variety = q => { const m = mixOf(q, 'larder'), t = q.larder || 0; if (t <= 0.01) return 0; let s2 = 0; for (const g of FOODS) s2 += (m[g] / t) * (m[g] / t); return Math.min(1, Math.max(0, (1 - s2) / 0.75)); };
-  const nourish = q => 1 + 0.1 * variety(q);
+  const nourish = q => 1 + 0.1 * variety(q) + (S.tribe.skills.quern && (mixOf(q, 'larder').grain > 0.1 || mixOf(q, 'larder').fruit > 0.3) ? 0.1 : 0) + (S.tribe.skills.oven && q.lit >= 0 && S.tickNo - q.lit <= 1 ? 0.05 : 0);   /* a grinding stone makes meal of grain and nuts go further; an earth oven cooks what is in a lit hearth's larder through */
   /* how much of all the food held in the place is meat */
   const meatShare = () => { const T = S.tribe; let m = mixOf(T, 'store').meat, t = T.store || 0; for (const q of T.sites) if (q.larder > 0) { m += mixOf(q, 'larder').meat; t += q.larder; } return t > 0 ? m / t : 0; };   /* a varied larder goes a little further; one kind alone is food as before */
   /* how much a household wants more of a kind (it has less than its share of a varied table), and what it can spare of one */
@@ -1019,6 +1020,8 @@ function create(seed, opt) {
     { const k = by && S.byId.get(by); S.fx.push({ kind: 'death', sp: a.sp, x: a.x, y: a.y, why, id: a.id, by: by || 0, kx: k ? k.x : -1, ky: k ? k.y : -1 }); }   /* where the killer stood when it struck */
     const k = a.sp + ':' + why;
     S.deaths[k] = (S.deaths[k] || 0) + 1;
+    /* a beast killed by people leaves its skin and its bones to the band of whoever killed it: a big one a hide by its size (a deer 1, a cow 1.5), a small one a tenth */
+    if (!a.d.people && (why === 'hunted' || why === 'snared' || why === 'slaughtered' || why === 'killed by people')) { const kb = by && S.byId.get(by), B = (kb && kb.d.people && S.tribes.find(X => X.band === (kb.band || 0))) || S.tribe, m = bodyOf(a), g = m >= 3 ? m / 4.5 : 0.1; B.hides = (B.hides || 0) + g; B.bone = (B.bone || 0) + g; }
     if (a.d.people && (why === 'hunger' || why === 'cold and hunger')) {
       /* where the starved lived, against where households live: is hunger worst at the edge? */
       const T = S.tribe, h = homeSite(a), homes = T.sites.filter(q => live(q) && q.members > 0);
@@ -1487,12 +1490,12 @@ function create(seed, opt) {
     const eff = TPY * (1 / TPY) * S.dayK * budget / (1 + tree[j] * tree[j] * 1.2);
     if (kind === 'fish') {
       let wj = j; if (!water[wj]) { const x = j % N, y = (j / N) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < N && ny < N && water[I(nx, ny)]) { wj = I(nx, ny); break; } } }
-      const take = Math.min(fish[wj] * 0.5, 0.31 * eff * a.skill.fish * (a.job === 'fisher' ? 1.3 : 1)) * (tempAt(wj) < -3 ? 0.65 : 1);
+      const take = Math.min(fish[wj] * 0.5, 0.31 * eff * a.skill.fish * (a.job === 'fisher' ? 1.3 : 1) * fishK(T)) * (tempAt(wj) < -3 ? 0.65 : 1);
       practise(a, 'fish'); fish[wj] -= take; T.got.fish += take * 1.5; T.eff.fish++; a.act = { k: 'fish', x: wj % N, y: (wj / N) | 0, got: take }; return take * 1.5;
     }
     practise(a, 'gather');
     const tf = Math.min(fruit[j], 0.24 * eff * a.skill.gather * (a.job === 'gatherer' ? 1.3 : 1)); fruit[j] -= tf;
-    const tg = Math.min(grass[j] * 0.3, 0.08 * eff) * (1 - snowBlock(j, d.mass)); grass[j] -= tg;
+    const tg = Math.min(grass[j] * 0.3, 0.08 * eff * (T.skills.sickle ? 1.25 : 1)) * (1 - snowBlock(j, d.mass)); grass[j] -= tg;
     T.got.gather += tf * 1.6 + tg * 0.5; T.eff.gather++; a.act = { k: 'gather', x: j % N, y: (j / N) | 0, fruit: tf > 0.01 ? 1 : 0, got: tf * 1.6 + tg * 0.5 };
     return tf * 1.6 + tg * 0.5;
   }
@@ -1688,7 +1691,7 @@ function create(seed, opt) {
         j = I(x, y),
         dd = walkEff(door.x, door.y, x, y, pace);
       let v = 0, kd = '';
-      if (water[j]) { if (T.skills.fish) { v = fish[j] * 1.1 * (tempAt(j) < -3 ? 0.65 : 1) * a.skill.fish * (a.job === 'fisher' ? 1.5 : 1); kd = 'fish'; } }
+      if (water[j]) { if (T.skills.fish) { v = fish[j] * 1.1 * (tempAt(j) < -3 ? 0.65 : 1) * a.skill.fish * (a.job === 'fisher' ? 1.5 : 1) * fishK(T); kd = 'fish'; } }
       else { v = (fruit[j] * 1.6 + (T.skills.gather ? grass[j] * 0.12 * (1 - snowBlock(j, d.mass)) : 0)) * a.skill.gather * (a.job === 'gatherer' || a.job === 'farmer' ? 1.3 : 1); kd = 'plant'; }
       if (!dd && v > 0 && mass[I(door.x, door.y)] !== mass[j]) { const wh = wayDist(door.x, door.y, x, y, true); if (wh.ford) { const vh = v / (1 + wh.d / (WALK * pace)); if (vh > wishV) { wishV = vh; wishF = wh.ford; } } }
       v *= dd; if (v > 0) cands.push([v, x, y, kd]); if (v > bestV) { bestV = v; bx = x; by = y; kind = kd; bestE = dd; }
@@ -1699,7 +1702,7 @@ function create(seed, opt) {
     // the hunt: when the stores run low, the able go out together in the morning after the nearest big game.
     // One walks straight at it; the others swing wide and get beyond it, so that what runs from the first runs onto them.
     if (able && T.skills.hunt) {
-      let P = T.party; if (P) { const q = S.byId.get(P.prey); if (!q || !q.alive || q.hidden || S.t > P.until || (!P.lean && P.day !== Math.floor(S.tickNo / (DAY || 1)))) P = T.party = null; }   /* a lean-season party keeps after its game a second day */
+      let P = T.party; if (P) { const q = S.byId.get(P.prey); if (!q || !q.alive || q.hidden || S.t > P.until || (!P.lean && P.day !== Math.floor(S.tickNo / (DAY || 1)))) { if (q && q.alive) T.need.miss = (T.need.miss || 0) + 0.5; P = T.party = null; } }   /* a lean-season party keeps after its game a second day */
       /* G6: and in the lean months, when the fields need no hands and there is hardly any meat in the place, the able go out for it */
       const meatWant = T.skills.farm && T.fields > 0 && (!T.sown || T.resting) && allFood() >= pop * 1.0 && meatShare() < 0.05;   /* from harvest to sowing the fields want no hands, and with bread enough put by they go for meat */
       if (!P && (allFood() < pop * 1.2 || a.job === 'hunter' || meatWant) && adults >= 2 && (!a.job || a.job === 'hunter' || (meatWant && !BUILDINGS[JOB_PLACE[a.job]])) && S.t > (T.noHunt || 0) && (!DAY || S.tickNo % DAY === 0)) {
@@ -1718,7 +1721,7 @@ function create(seed, opt) {
           if (!T.skills.herd) { T.skills.herd = true; tell(a.name + ' came back from the hunt leading a wild calf on a rope. It will be raised among the people.'); } } }
         const reach = cheb(q, a); if (reach <= 2) {                      // within a spear's throw; surer from close in
           let near = 0; for (const id of P.ids) { const m = S.byId.get(id); if (m && m.alive && cheb(m, q) <= 3) near++; }
-          const gm = bodyOf(q), p = (reach <= 1 ? 1 : 0.5) * a.skill.hunt * (0.3 + 0.2 * (near - 1)) * Math.min(1, 4.5 / gm) * (1 - 0.5 * cover(I(q.x, q.y))) * TPY * dt * S.dayK;
+          const gm = bodyOf(q), p = (reach <= 1 ? 1 : 0.5) * a.skill.hunt * (0.3 + 0.2 * (near - 1)) * Math.min(1, 4.5 / gm) * (1 - 0.5 * cover(I(q.x, q.y))) * TPY * dt * S.dayK * huntK(T);
           if (rnd() < p) { die(q, 'hunted', a.id); { const sh = gm * 0.9 / P.ids.length; for (const id of P.ids) { const m = S.byId.get(id); if (m) bring(m, sh, 'meat'); } } T.got.hunt += gm * 0.9;
             {
               const orphan = S.agents.find(b => b.alive && b.mom === q.id && !b.d.people && b.age < b.d.mature * 0.6 && cheb(b,
@@ -1748,7 +1751,7 @@ function create(seed, opt) {
       if (a.act.k === 'idle' || a.act.k === 'home') a.act = { k: 'hunt', id: game.id };
       stepTo(a, game.x, game.y, 2);
       if (cheb(game, a) <= 1) {
-        const gm = bodyOf(game), helpers = Math.min(3, adults - 1), p = (gm < 1 ? 0.22 : (0.07 + 0.05 * helpers) * Math.min(1, 4.5 / gm)) * (1 - 0.5 * cover(I(game.x, game.y))) * TPY * dt * S.dayK;
+        const gm = bodyOf(game), helpers = Math.min(3, adults - 1), p = (gm < 1 ? 0.22 : (0.07 + 0.05 * helpers) * Math.min(1, 4.5 / gm)) * (1 - 0.5 * cover(I(game.x, game.y))) * TPY * dt * S.dayK * (T.skills.bow ? 1.3 : 1);
         if (rnd() < p) {
           die(game, 'hunted', a.id);
           bring(a, gm * 0.9, 'meat');
@@ -2355,10 +2358,44 @@ function create(seed, opt) {
   // what it takes is lying at hand. Each line: the want, how much of it, the means, and what is said when it comes.
   const made = (T, kind) => T.sites.some(q => (q.kind === kind && raised(q)) || q.was === kind);
   const tameGrown = () => S.agents.some(b => b.alive && b.tame && b.age >= b.d.mature * 0.75);
+  /* MATRIX STEP 1 AND 2: what lies at hand, read from the land by fixed counts (no chance in any of it, so asking never moves the random stream) */
+  const oxGrown = () => S.agents.some(b => b.alive && b.tame && b.sp === 'cow' && b.age >= b.d.mature * 0.75);
+  const hashAt = (i, salt) => (Math.imul(i + 131 * sd + 7919 * salt, 2654435761) >>> 8) & 1023;   /* the herb hash with its own salt: fixed when the land is made */
+  const flintAt = i => rock[i] >= 0.5 && !water[i] && hashAt(i, 11) % 3 === 0;   /* one tile in three of bare outcrop (rock 0.5 or more, not scattered field stone) holds flint */
+  const wildGrainAt = i => !water[i] && tree[i] < 0.3 && height[i] < 7 && fert[i] > 0.4 && hashAt(i, 23) % 3 === 0;   /* one open fertile tile in three, below the tree line, has wild grain (the design's level 5 and fertility 0.5 left highland with no farming at all) */
+  const clayBedAt = i => hashAt(((i % N) >> 3) + 997 * (((i / N) | 0) >> 3), 37) % 2 === 0;   /* clay beds are patchy: one 8-by-8 stretch of shore in two */
+  const wetEdge = i => { const x = i % N, y = (i / N) | 0; return (x > 0 && !!water[i - 1]) || (x < N - 1 && !!water[i + 1]) || (y > 0 && !!water[i - N]) || (y < N - 1 && !!water[i + N]); };
+  /* the land round a fire is looked at once per band per step, however often the panel asks */
+  const SCAN = new WeakMap();
+  const scanned = (T, k, f) => { let o = SCAN.get(T); if (!o || o.t !== S.tickNo || o.x !== T.x || o.y !== T.y) { o = { t: S.tickNo, x: T.x, y: T.y }; SCAN.set(T, o); } return o[k] !== undefined ? o[k] : (o[k] = f()); };
+  const barkLand = T => scanned(T, 'bark', () => nearOf(T, 10, i => tree[i] > 0.5) >= 6);
+  const clayLand = T => scanned(T, 'clay', () => nearOf(T, 10, i => !water[i] && bank[i] > 0.6 && rock[i] < 0.1 && height[i] < 4 && clayBedAt(i)) >= 4);
+  const reedLand = T => scanned(T, 'reeds', () => nearOf(T, 14, i => !water[i] && height[i] < 4 && (soil[i] > 0.9 || grass[i] > 0.2) && wetEdge(i)) >= 4);
+  const flintLand = T => scanned(T, 'flint', () => nearOf(T, 24, flintAt) >= 1);
+  const grainLand = T => scanned(T, 'grain', () => nearOf(T, 12, wildGrainAt) >= 4);
+  const nutLand = T => scanned(T, 'nuts', () => nearOf(T, 14, i => fruit[i] > 0.1) >= 2);
+  const fordNear = T => scanned(T, 'ford', () => fords.some(f => f.tiles.some(t => Math.max(Math.abs(t % N - T.x), Math.abs(((t / N) | 0) - T.y)) <= 16)));
+  function fibreLand(T) { return scanned(T, 'fibre', () => nearOf(T, 12, i => !water[i] && grass[i] > 0.4) >= 6 || nearOf(T, 14, i => tree[i] > 0.2 && bank[i] > 0.3) >= 3); }   /* nettle and sedge in the grass, lime and willow bast by water */
+  function fibreLately(T) { return S.t - (T.fibreT == null ? -9 : T.fibreT) < 1; }
+  const waterIn = (T, r) => nearOf(T, r, i => water[i]) > 0;
+  const grainPut = T => mixOf(T, 'store').grain > 0.2 || T.sites.some(q => (q.larder || 0) > 0 && mixOf(q, 'larder').grain > 0.2);
+  const fishPut = T => mixOf(T, 'store').fish > 0.2;
+  /* friendly bands within reach (goodwill over 0.1): what they have can be had by exchange. Read without making a record of the pair */
+  const bandFriends = T => S.tribes.filter(B => { if (B === T || !B.pop0) return false; const R = S.rel && S.rel[Math.min(T.band || 0, B.band || 0) + ':' + Math.max(T.band || 0, B.band || 0)]; return !!R && R.v > 0.1 && Math.hypot(T.x - B.x, T.y - B.y) <= BAND_REACH; });
+  /* the small effects of what was shown: each only while its knack is known, so a world never shown them runs exactly as before */
+  function fishK(T) { return Math.max(T.skills.nets && fibreLately(T) ? 1.4 : 1, T.skills.harpoons ? 1.2 : 1); }   /* nets while fibre is at hand within the year, or barbed points; the better of the two */
+  function huntK(T) { return Math.max(T.skills.bow ? 1.5 : 1, T.skills.thrower ? 1.25 : 1); }   /* a party's chance with a bow or a spear-thrower */
+  function wearK(T) { return Math.min(T.skills.clothes && T.hideCard ? 0.8 : 1, T.skills.capes && fibreLately(T) ? 0.9 : 1); }   /* the cold out of doors in sewn hides or in capes */
   /* how far this world goes. 'wood': timber, thatch, clay and field stone; nothing of metal, dressed stone or burnt lime is
      worked out (so no smithy, mason's yard, lime kiln or church). Anything else: every idea below is open */
   const BEYOND = opt.age === 'wood' ? { tools: 1, masonry: 1, concrete: 1 } : {};
-  const KNACKS = { tent: { word: 'a shelter of branches', via: 'tent' }, fish: { word: 'fishing', via: 'fishing' }, hunt: { word: 'the spear', via: 'hunting' }, gather: { word: 'the digging stick', via: 'roots' }, store: { word: 'a cache', via: 'cache' }, nightfire: { word: 'a fire kept through the night', via: 'hearth' }, flake: { word: 'sharp stones', via: 'cutting' }, spring: { word: 'drinking from running water', via: 'springs' }, smoke: { word: 'smoking food', via: 'smoking' }, grave: { word: 'graves', via: 'graves' } };
+  const KNACKS = { tent: { word: 'a shelter of branches', via: 'tent' }, fish: { word: 'fishing', via: 'fishing' }, hunt: { word: 'the spear', via: 'hunting' }, gather: { word: 'the digging stick', via: 'roots' }, store: { word: 'a cache', via: 'cache' }, nightfire: { word: 'a fire kept through the night', via: 'hearth' }, flake: { word: 'sharp stones', via: 'cutting' }, spring: { word: 'drinking from running water', via: 'springs' }, smoke: { word: 'smoking food', via: 'smoking' }, grave: { word: 'graves', via: 'graves' },
+    /* MATRIX STEP 1 AND 2 (docs/MATRIX.md section 8): new knacks, each one small effect, and each taught only by a row below, never worked out by the idle loop */
+    cord: { word: 'cord', via: 'cordage', late: true }, tar: { word: 'birch tar', via: 'tarring', late: true },
+    daub: { word: 'daub walls', via: 'daubing', late: true }, clothes: { word: 'fitted clothes', via: 'sewing', late: true }, capes: { word: 'capes', via: 'capes', late: true }, needle: { word: 'the needle', via: 'needles', late: true },
+    nets: { word: 'nets', via: 'netting', late: true }, harpoons: { word: 'harpoons', via: 'harpoons', late: true }, quern: { word: 'the grinding stone', via: 'grinding', late: true }, oven: { word: 'the earth oven', via: 'ovens', late: true },
+    sickle: { word: 'the sickle', via: 'reaping', late: true }, harenets: { word: 'hare nets', via: 'harenets', late: true }, thrower: { word: 'the spear-thrower', via: 'throwing', late: true }, bow: { word: 'the bow', via: 'archery', late: true },
+    pits: { word: 'storage pits', via: 'pits', late: true }, ferment: { word: 'fermented fish', via: 'souring', late: true } };
   const IDEAS = {
     fire:       { need: 'cold',   at: 0.2, can: () => true, say: 'Cold enough to try anything: stone struck on stone over dry moss. The people have fire.' },
     hut:        { need: 'cold',   at: 0.4, can: T => made(T, 'tent'), say: 'Too many cold nights under hides, with timber all around. The people have learned to build huts.' },
@@ -2393,7 +2430,12 @@ function create(seed, opt) {
   };
   /* F7: what each idea works through. Knowing it changes nothing by itself: it is the building, the made thing or the work on
      the ground named here that does. The tests hold every idea to a row of BUILDINGS or to one of the works (WORKS) */
-  const WORKS = { midden: 'waste carried from every house to a pit away from the roofs', hearth: 'a fire laid and fed at a hearth', fields: 'sown field tiles', ditches: 'ditch tiles dug from the well', bridge: 'a bridge laid across a ford', fishing: 'fish caught in the shallows and brought home', hunting: 'game brought down with a pointed pole', roots: 'roots and greens dug from the ground', cache: 'food kept under stones or on poles, so it rots more slowly', cutting: 'poles and meat cut with an edge of struck stone', springs: 'water drunk where it runs, not from still pools', smoking: 'fish and meat hung in the smoke of the fire', graves: 'the dead laid in the earth' };
+  const WORKS = { midden: 'waste carried from every house to a pit away from the roofs', hearth: 'a fire laid and fed at a hearth', fields: 'sown field tiles', ditches: 'ditch tiles dug from the well', bridge: 'a bridge laid across a ford', fishing: 'fish caught in the shallows and brought home', hunting: 'game brought down with a pointed pole', roots: 'roots and greens dug from the ground', cache: 'food kept under stones or on poles, so it rots more slowly', cutting: 'poles and meat cut with an edge of struck stone', springs: 'water drunk where it runs, not from still pools', smoking: 'fish and meat hung in the smoke of the fire', graves: 'the dead laid in the earth',
+    cordage: 'fibre twisted into cord', tarring: 'birch bark burnt down to tar for hafting', daubing: 'hut and house walls daubed with clay (roof 0.85 as cold)', sewing: 'hides sewn close with a needle (out of doors 0.8 as cold)',
+    capes: 'capes of grass and bast (out of doors 0.9 as cold)', needles: 'needles of bone, for sewing', netting: 'nets set in the water (fish 1.4 times)', harpoons: 'barbed points for fish (fish 1.2 times)',
+    grinding: 'grain and nuts ground on a stone (a larder feeds 0.1 more)', ovens: 'food cooked through in an earth oven (0.05 more from a lit hearth)', reaping: 'seed grass cut with a sickle (1.25 times; harvest 1.15)',
+    harenets: 'nets across the hare runs (snares 1.6 times)', throwing: 'spears thrown with a spear-thrower (a party 1.25 times)', archery: 'darts shot from a bow (a party 1.5 times, a chance kill 1.3)',
+    pits: 'grain and nuts sealed in pits in dry ground (rot 0.6 as fast in the store)', souring: 'fish soured in skins (rot 0.4 as fast in the store)' };
   const IDEA_VIA = { midden: 'midden', fire: 'hearth', hut: 'hut', house: 'house', masonry: 'masonsyard', farm: 'fields', plough: 'workshop', pottery: 'kiln', granary: 'granary', well: 'well',
     irrigation: 'ditches', palisade: 'fence', wheel: 'workshop', tools: 'smithy', medicine: 'healerhouse', writing: 'tallyhouse', bridge: 'bridge', concrete: 'limekiln', council: 'hall', rites: 'shrine', cheese: 'dairy' };
   /* THE HAND'S IDEAS (owner's design, 2026-11-28). The player may put a want the people feel together with a thing they have at hand. Where the
@@ -2402,21 +2444,35 @@ function create(seed, opt) {
      nobody works anything out alone, so a place nobody shows anything to stays as it is. Each row may name its own want, its own strength (at) and its own means (can)
      where that differs from the idea's own (a bigger house from crowding as well as from cold). why: what is said when the means are not there yet */
   const NEED_WORD = { cold: 'the cold', hunger: 'hunger', spoil: 'food rotting', water: 'water carried far', danger: 'wolves', flood: 'floods', toil: 'heavy loads',
-    crowd: 'too many under one roof', loss: 'the dead', reckon: 'too much to keep track of', cross: 'rivers to wade', sick: 'fever', order: 'quarrels', meat: 'no meat', dark: 'the dark', far: 'food far to find', ill: 'sickness' };
+    crowd: 'too many under one roof', loss: 'the dead', reckon: 'too much to keep track of', cross: 'rivers to wade', sick: 'fever', order: 'quarrels', meat: 'no meat', dark: 'the dark', far: 'food far to find', ill: 'sickness', miss: 'empty hunts' };
   const nearOf = (T, r, f) => { let n = 0; area(T.x, T.y, r, i => { if (f(i)) n++; }); return n; };
   const HAVES = {
     wood:  { word: 'wood', has: T => (T.wood || 0) >= 1 || nearOf(T, 14, i => tree[i] > 0.5) >= 3 },
-    stone: { word: 'stone', has: T => (T.stone || 0) >= 1 || nearOf(T, 16, i => rock[i] >= 0.15 && !water[i]) >= 2 },
-    earth: { word: 'earth and clay', has: () => true },
+    stone: { word: 'stone', has: T => (T.stone || 0) >= 1 || nearOf(T, 16, i => rock[i] >= 0.15 && !water[i]) >= 2 || fordNear(T) },   /* river cobbles at a ford count */
+    earth: { word: 'earth', has: () => true },
     water: { word: 'water', has: T => !!T.well || nearOf(T, 20, i => water[i]) > 0 },
     fire:  { word: 'fire', has: T => !!T.skills.fire },
-    /* seed: grain, fruit or greens put by, or wild plants in fruit near the fire to take it from */
-    seed:  { word: 'seed', has: T => { const m = mixOf(T, 'store'); return m.grain > 0.2 || m.fruit > 0.5 || m.veg > 0.2 || T.sites.some(q => (q.larder || 0) > 0 && mixOf(q, 'larder').grain > 0.2) || nearOf(T, 14, i => fruit[i] > 0.1) >= 2; } },
+    /* seed: grain put by, wild grain standing near (one open tile in three, by a fixed hash), or a friendly band that farms. Fruit is nuts now */
+    seed:  { word: 'seed', has: T => grainPut(T) || grainLand(T) || bandFriends(T).some(B => !!B.skills.farm) },
     beast: { word: 'tame beast', card: 'a tame beast', has: () => tameGrown() },
     milk:  { word: 'milk', has: T => (T.milked || 0) > 0 },
     herbs: { word: 'herbs', has: () => folk().some(a => (a.know && Object.values(a.know).some(v => v > 0.3)) || (a.skill && a.skill.gather > 1.2)) },
-    elder: { word: 'trusted elder', card: 'a trusted elder', has: () => folk().some(a => a.age >= WED && Object.values(a.ties || {}).filter(v => v >= 0.5).length >= 4) }
+    elder: { word: 'trusted elder', card: 'a trusted elder', has: () => folk().some(a => a.age >= WED && Object.values(a.ties || {}).filter(v => v >= 0.5).length >= 4) },
+    /* MATRIX STEP 1 AND 2 */
+    bark:  { word: 'bark', has: barkLand },   /* a real wood close by: 6 tiles of grown trees within 10 */
+    clay:  { word: 'clay', has: clayLand },   /* stone-free low ground by open water, in a stretch of shore that holds clay */
+    reeds: { word: 'reeds', has: reedLand },   /* wet or grassy low ground at the water's edge */
+    fibre: { word: 'fibre', has: T => fibreLand(T) || fibreLately(T) },   /* stems cut in the warm months keep through the winter */
+    nuts:  { word: 'nuts', has: T => mixOf(T, 'store').fruit > 0.5 || T.sites.some(q => (q.larder || 0) > 0 && mixOf(q, 'larder').fruit > 0.5) || nutLand(T) },   /* nuts, acorns and roots */
+    flint: { word: 'flint', has: T => flintLand(T) || bandFriends(T).some(B => flintLand(B)) },   /* flint in the rock within 24, or from a friendly band that has it */
+    hide:  { word: 'hides', has: T => !!T.hideCard },   /* skins from the kills, while they last */
+    bone:  { word: 'bone', has: T => (T.bone || 0) >= 1 },
+    cord:  { word: 'cord', has: T => !!T.skills.cord && (fibreLately(T) || fibreLand(T)) },   /* made: known, and fibre to make it from this year */
+    tar:   { word: 'tar', has: T => !!T.skills.tar && !!T.skills.fire && barkLand(T) }   /* made: known, a fire, and bark to burn */
   };
+  /* which row of the panel each thing sits in: from the land, from beasts, or made and kept by people */
+  const HAVE_GROUP = { wood: 'land', bark: 'land', stone: 'land', flint: 'land', earth: 'land', clay: 'land', water: 'land', reeds: 'land', fibre: 'land', nuts: 'land', seed: 'land', herbs: 'land',
+    hide: 'beasts', bone: 'beasts', beast: 'beasts', milk: 'beasts', fire: 'made', cord: 'made', tar: 'made', elder: 'made' };
   const NO_ROOF = 'Nobody here has a roof of their own yet: that comes first.';
   const RECIPES = [
     { need: 'crowd', have: 'wood', k: 'tent', at: 0.3, can: () => true, say: 'Nowhere to lie but the open ground, and branches all around. They begin to bend them over and tie them into a roof: the people make shelters of branches.' },
@@ -2442,23 +2498,64 @@ function create(seed, opt) {
     { need: 'crowd', have: 'wood', k: 'hut', at: 0.8, can: T => made(T, 'tent') || (!!T.skills.tent && opt.kit !== 'none'), say: 'Too many under each roof, with timber all around. The people have learned to build huts.', why: opt.kit === 'none' ? 'The first shelter is still going up. When it stands, they will want better.' : 'They lean poles together, but they have never even pitched a tent to start from.' },
     { need: 'crowd', have: 'wood', k: 'house', at: 0.8, can: T => IDEAS.house.can(T) && (opt.kit !== 'none' || (!!T.skills.fire && !!T.skills.flake)), why: 'Too many under each roof, but nobody has ever raised a hut to build a bigger one from.' },
     { need: 'hunger', have: 'seed', k: 'farm', why: 'They look from the seed to the bare ground. A field wants someone who stays by it, under a roof of their own.' },
-    { need: 'hunger', have: 'beast', k: 'plough', why: 'The beast could pull, but there is no sown field for it to pull through.' },
+    { need: 'hunger', have: 'beast', k: 'plough', can: T => !!T.skills.farm && oxGrown(), why: T => !T.skills.farm ? 'The beast could pull, but there is no sown field for it to pull through.' : 'A share wants a grown ox to drag it, and there is none.' },
+    /* nets before irrigation: the same pair, and nets come first in the age */
+    { need: 'hunger', have: 'water', k: 'nets', at: 0.3, can: T => !!T.skills.cord, say: 'Cord knotted into a net and set across the water. It comes up full.', why: 'They watch the fish slip past their hands. Something knotted, to hold them, is wanting.' },
     { need: 'hunger', have: 'water', k: 'irrigation', at: 0.3, why: 'Water led to the crops wants fields to lead it to, and a well to draw it from.' },
-    { need: 'spoil', have: 'earth', k: 'pottery', why: 'Clay would keep food dry if it were hardened, and they have no fire to harden it.' },
-    { need: 'spoil', have: 'wood', k: 'granary', why: 'A store raised off the ground is for harvests kept in pots: it needs fields, pottery and a roof first.' },
-    { need: 'spoil', have: 'milk', k: 'cheese', why: 'Not yet enough milk goes sour for anyone to think of keeping it.' },
+    { need: 'spoil', have: 'clay', k: 'pottery', why: 'Clay would keep food dry if it were hardened, and they have no fire to harden it.' },
+    { need: 'spoil', have: 'wood', k: 'granary', can: T => (made(T, 'hut') || made(T, 'house')) && grainPut(T), why: 'A store raised off the ground wants a roof of their own beside it and grain to put in it.' },
+    { need: 'spoil', have: 'seed', k: 'granary', can: T => (made(T, 'hut') || made(T, 'house')) && grainPut(T), why: 'A store raised off the ground wants a roof of their own beside it and grain to put in it.' },
+    { need: 'spoil', have: 'milk', k: 'cheese', can: T => (T.milked || 0) > 20 && ((T.pots || 0) > 0 || !!T.hideCard), say: 'Cheese. So much milk gone sour in the store. Pressed in a pot or a skin, the curd keeps through the winter.', why: 'Not yet enough milk goes sour for anyone to think of keeping it, or nothing to strain it through.' },
     { need: 'water', have: 'earth', k: 'well', why: NO_ROOF },
     { need: 'danger', have: 'wood', k: 'palisade', why: 'Stakes set close enough to stop a wolf want hands that have built a hut.' },
     { need: 'toil', have: 'beast', k: 'wheel' },
     { need: 'toil', have: 'stone', k: 'tools' },
-    { need: 'loss', have: 'herbs', k: 'medicine', why: 'Nobody knows the plants well enough yet to tell which ones help.' },
+    { need: 'loss', have: 'herbs', k: 'rites', say: 'Flowers and sweet herbs laid in the grave under the dead. The people have begun to keep their dead.', why: 'Without fire to keep by them, the dead are only buried.' },
     { need: 'sick', have: 'herbs', k: 'medicine', at: 1.5, why: 'Nobody knows the plants well enough yet to tell which ones help.' },
     { need: 'loss', have: 'stone', k: 'rites', why: 'Without fire to keep by the stones, the dead are only left.' },
     { need: 'loss', have: 'fire', k: 'rites' },
     { need: 'sick', have: 'earth', k: 'midden', why: NO_ROOF },
     { need: 'cross', have: 'wood', k: 'bridge', why: 'They look from the logs to the river. Nobody here has raised so much as a hut; laying timber over water is beyond them yet.' },
-    { need: 'reckon', have: 'wood', k: 'writing', why: 'Marks cut in a stick are for what is owed, and there is not yet so much in the store to keep count of.' },
-    { need: 'order', have: 'elder', k: 'council' },
+    { need: 'reckon', have: 'wood', k: 'writing', at: 1.0, why: 'Marks cut in a stick are for what is owed, and there is not yet so much in the store to keep count of.' },
+    { need: 'order', have: 'elder', k: 'council', at: 1.2 },
+    /* MATRIX STEP 1 (docs/MATRIX.md 8.1): more ways to what they already know */
+    { need: 'cold', have: 'bark', k: 'hut', say: 'Bark peeled in sheets and laid over bent poles. The people have built huts.', why: 'They strip bark for a roof, but they have never even pitched a tent to start from.' },
+    { need: 'cold', have: 'reeds', k: 'hut', say: 'Reeds cut by the armful and bound over a frame of poles. The people have built huts.', why: 'They cut reeds for a roof, but they have never even pitched a tent to start from.' },
+    { need: 'cold', have: 'earth', k: 'hut', can: T => made(T, 'tent') && (HAVES.wood.has(T) || nearOf(T, 14, i => tree[i] > 0.2) >= 1 || HAVES.bone.has(T)), say: 'A floor dug down out of the wind, poles over it and turf on the poles. The people have built huts, half under the ground.', why: T => made(T, 'tent') ? 'A pit out of the wind wants poles or bones to roof it, and there are none to hand.' : 'They scrape at the ground, but they have never even pitched a tent to start from.' },
+    { need: 'crowd', have: 'stone', k: 'house', at: 0.8, can: T => IDEAS.house.can(T) && (opt.kit !== 'none' || (!!T.skills.fire && !!T.skills.flake)), why: 'Too many under each roof, but nobody has ever raised a hut to build a bigger one from.' },
+    { need: 'crowd', have: 'clay', k: 'house', at: 0.8, can: T => IDEAS.house.can(T) && HAVES.wood.has(T) && (opt.kit !== 'none' || (!!T.skills.fire && !!T.skills.flake)), say: 'Walls of woven rods daubed thick with clay, on a frame of posts: a bigger house.', why: T => made(T, 'hut') ? 'Clay makes a wall only over a frame of rods, and there is no timber here for one.' : 'Too many under each roof, but nobody has ever raised a hut to build a bigger one from.' },
+    { need: 'water', have: 'stone', k: 'well', say: 'A shaft dug down to the water and lined with stones so it does not fall in. The people have a well.', why: NO_ROOF },
+    { need: 'loss', have: 'elder', k: 'rites', say: 'The eldest says the names of the dead by the fire, and the others say them after. The people have begun to keep their dead.', why: 'Without fire to keep by them, the dead are only buried.' },
+    { need: 'loss', have: 'earth', k: 'rites', say: 'The dead laid side by side in one place, with what was theirs. The people have a burial ground.', why: 'Without fire to keep by them, the dead are only buried.' },
+    { need: 'sick', have: 'water', k: 'well', at: 1.5, why: NO_ROOF },
+    { need: 'cross', have: 'cord', k: 'bridge', say: 'Logs lashed together with cord and laid across the ford.', why: 'They look from the cord to the river. Nobody here has raised so much as a hut; laying timber over water is beyond them yet.' },
+    { need: 'reckon', have: 'bone', k: 'writing', at: 1.0, say: 'Notches cut along a bone, one for each thing owed.', why: 'Marks cut in a bone are for what is owed, and there is not yet so much in the store to keep count of.' },
+    /* cord and tar: the matrix gives them to the founders; the guided game begins knowing nothing, so they are found early, from fibre and from bark */
+    { need: 'cold', have: 'fibre', k: 'cord', at: 0.3, can: () => true, say: 'Nettle stems soaked and split, the strands rolled along the thigh until they hold: the people twist cord.' },
+    { need: 'toil', have: 'fibre', k: 'cord', at: 0.3, can: () => true, say: 'Bast stripped from the willows and twisted into cord. A bundle tied is a bundle carried: the people twist cord.' },
+    { need: 'toil', have: 'bark', k: 'tar', at: 0.3, can: T => !!T.skills.fire, say: 'Birch bark rolled tight and burnt under a stone. Black pitch runs from it and sets hard, and a blade set in it stays in its handle: the people have tar.', why: 'Bark gives up its pitch only to a fire, and they have none.' },
+    { need: 'miss', have: 'bark', k: 'tar', at: 0.3, can: T => !!T.skills.fire, say: 'Birch bark burnt under a stone until black pitch runs. A point set in it no longer flies off the shaft: the people have tar.', why: 'Bark gives up its pitch only to a fire, and they have none.' },
+    /* MATRIX STEP 2: warmth, food and hunting */
+    { need: 'cold', have: 'clay', k: 'daub', at: 0.6, can: T => made(T, 'hut') && (HAVES.wood.has(T) || HAVES.reeds.has(T)), say: 'Wet clay pressed into walls of woven rods, drying hard. The draughts are gone.', why: T => made(T, 'hut') ? 'Clay wants a wall of woven rods or reeds to hold it, and there is nothing to weave.' : 'Clay would stop the wind in a wall, but there is no hut here to daub.' },
+    { need: 'cold', have: 'hide', k: 'clothes', at: 0.55, can: T => !!T.skills.needle, say: 'Hides cut to the body and sewn close in layers. They can stay out in the cold for longer.', why: 'Hides tied on let the wind in. Something fine enough to sew them close is wanting.' },
+    { need: 'cold', have: 'fibre', k: 'capes', at: 0.45, can: T => !!T.skills.cord, say: 'Grass and bast twined into capes and leggings. The rain runs off them.', why: 'Loose stems blow away. They would have to be twisted into cord first.' },
+    { need: 'cold', have: 'cord', k: 'capes', at: 0.45, can: T => HAVES.fibre.has(T), say: 'Grass and bast twined into capes and leggings. The rain runs off them.', why: 'Cord alone covers nobody; it wants grass or bast to twine into it.' },
+    { need: 'cold', have: 'bone', k: 'needle', at: 0.5, can: T => HAVES.flint.has(T) || HAVES.stone.has(T), say: 'A splinter of bone scraped to a point and bored through at one end: a needle.', why: 'A splinter of bone, and nothing hard enough to point it or bore it.' },
+    { need: 'hunger', have: 'cord', k: 'nets', at: 0.3, can: T => waterIn(T, 20), say: 'Cord knotted into a net and set across the water. It comes up full.', why: 'Knotted cord would hold fish, if there were water near enough to fish.' },
+    { need: 'hunger', have: 'fibre', k: 'nets', at: 0.3, can: T => !!T.skills.cord && waterIn(T, 20), say: 'Nettle fibre twisted and knotted into a net. It comes up full.', why: T => !T.skills.cord ? 'Loose stems will not hold a fish. They would have to be twisted into cord first.' : 'A net wants water near enough to set it in.' },
+    { need: 'hunger', have: 'bone', k: 'harpoons', at: 0.3, can: T => waterIn(T, 20), say: 'Antler cut into barbed points and set on shafts. The fish that slip past the hand are speared.', why: 'A barbed point is for fish, and there is no water near enough to fish.' },
+    { need: 'hunger', have: 'stone', k: 'quern', at: 0.4, can: T => HAVES.seed.has(T) || HAVES.nuts.has(T), say: 'Seed and roots rubbed between a flat stone and a round one: meal that goes further.', why: 'A flat stone and a round one, and nothing put by to grind between them.' },
+    { need: 'hunger', have: 'nuts', k: 'quern', at: 0.4, can: T => HAVES.stone.has(T), say: 'Acorns and roots crushed between a flat stone and a round one: meal that goes further.', why: 'Acorns want crushing, and there is no stone to hand to crush them on.' },
+    { need: 'hunger', have: 'flint', k: 'sickle', at: 0.4, can: T => HAVES.seed.has(T), say: 'Flint blades set in a curved haft. Seed grass falls to it in armfuls.', why: 'A sharp edge, and no stand of seed grass near enough to cut.' },
+    { need: 'hunger', have: 'tar', k: 'sickle', at: 0.4, can: T => HAVES.flint.has(T) && HAVES.seed.has(T), say: 'Flint blades set in a curved haft with pitch. Seed grass falls to it in armfuls.', why: 'Glue to set blades in a haft wants flint to set, and seed grass to cut.' },
+    { need: 'hunger', have: 'fire', k: 'oven', at: 0.25, can: T => !!T.skills.fire && (HAVES.stone.has(T) || HAVES.clay.has(T)), say: 'Stones heated in the fire and buried with the food in a pit. It comes out cooked through, and nothing burnt.', why: 'They have fire, but nothing to hold its heat round the food.' },
+    { need: 'miss', have: 'cord', k: 'harenets', at: 0.3, can: () => true, say: 'Long nets of cord strung across the runs. Hares are driven into them, many at a time.' },
+    { need: 'miss', have: 'bone', k: 'thrower', at: 0.45, can: () => true, say: 'An antler hook to throw the spear with. It flies twice as far.' },
+    { need: 'miss', have: 'wood', k: 'bow', at: 0.7, can: T => !!T.skills.cord && (!!T.skills.tar || HAVES.flint.has(T)), say: 'A springy stave strung with cord, and darts tipped with flint. The dart flies before the beast hears it.', why: T => !T.skills.cord ? 'A springy stave would throw a dart, if there were cord to string it.' : 'A dart wants a point that stays on: flint, or pitch to set it.' },
+    { need: 'spoil', have: 'earth', k: 'pits', at: 4, can: () => true, say: 'A pit dug in dry ground, lined with grass and sealed with earth. Grain and nuts keep.' },
+    { need: 'spoil', have: 'bark', k: 'pits', at: 4, can: () => true, say: 'A pit lined with bark and sealed with earth. Grain and nuts keep.' },
+    { need: 'spoil', have: 'nuts', k: 'pits', at: 4, can: () => true, say: 'Acorns and hazelnuts put down in a pit and sealed with earth. They keep through the winter.' },
+    { need: 'spoil', have: 'hide', k: 'ferment', at: 4, can: fishPut, say: 'Fish packed into a pit wrapped in skins, and left to sour. It keeps for months.', why: 'Skins to wrap food in, and no catch of fish to keep.' },
     { need: 'flood', have: 'stone', k: 'concrete' }
   ];
   /* an idea becomes known: by a mind of the place (idle), or because the player showed it (by hand). The want it answers eases */
@@ -2494,7 +2591,8 @@ function create(seed, opt) {
       needs.push({ k, word: k === 'crowd' && !T.sites.some(q => !q.gone && isHome(q)) ? 'no roof' : k === 'dark' && T.skills.fire ? 'the fire dies at night' : NEED_WORD[k], v: Math.round(v * 100) / 100, at, ready: !!fit && mind, hint: fit && mind ? fit.have : '', look: fit && mind ? fit.look || '' : '', waiting: (!can.length || !mind) && !!open.length, answered: !open.length });
     }
     needs.sort((p, q) => (p.coming ? 1 : 0) - (q.coming ? 1 : 0) || (q.at ? q.v / q.at : 0) - (p.at ? p.v / p.at : 0) || q.v - p.v);
-    const haves = Object.keys(HAVES).filter(k => has[k]).map(k => ({ k, word: HAVES[k].card || HAVES[k].word }));
+    /* each thing with its group and how many rows still open use it (any want, felt or not): the panel puts things with a use first and folds the spent away, without saying which want a thing answers */
+    const haves = Object.keys(HAVES).filter(k => has[k]).map(k => ({ k, word: HAVES[k].card || HAVES[k].word, group: HAVE_GROUP[k] || 'land', open: RECIPES.filter(r => r.have === k && !T.skills[r.k] && !BEYOND[r.k]).map(r => r.k).filter((x, i, a) => a.indexOf(x) === i).length }));
     return { needs, haves, mode: opt.invent === 'hand' ? 'hand' : 'idle' };
   }
   /* the player puts a want and a thing together. Returns what came of it: ok and the idea, or a word on why not */
@@ -2524,7 +2622,7 @@ function create(seed, opt) {
       return { ok: true, k: r.k, who: who.name, id: who.id, x: who.x, y: who.y, say: said };
     }
     const r = open.find(q => !BEYOND[q.k]);
-    if (r) return { ok: false, early: true, say: r.why || 'They are not far enough along for that yet.' };
+    if (r) return { ok: false, early: true, say: (typeof r.why === 'function' ? r.why(T) : r.why) || 'They are not far enough along for that yet.' };
     return { ok: false, beyond: true, say: 'That belongs to an age after wood.' };
   }
   // the ground settling, year by year, whether or not anyone lives there
@@ -2714,7 +2812,7 @@ function create(seed, opt) {
       const ripe = T.cropWarm > 5.6, frost = ct < 0;
       if ((ripe || frost) && !T.resting) {   /* fields resting after the harvest are not harvested again by the first frost */
         let dry = 0, nf = 0, got = 0; const by = new Map(T.sites.map(q => [q.id, q])), P = folk(), harvested = new Map(), gotK = { grain: 0, veg: 0 };
-        const boost = (T.carts ? 1.3 : 1) * (T.skills.plough && standing('workshop') && S.agents.some(b => b.alive && b.tame) ? 1.4 : 1);   /* the share is made at the workshop (F7) */
+        const boost = (T.carts ? 1.3 : 1) * (T.skills.plough && standing('workshop') && S.agents.some(b => b.alive && b.tame) ? 1.4 : 1) * (T.skills.sickle ? 1.15 : 1);   /* the share is made at the workshop (F7) */
         for (const i of fieldTiles()) if (field[i]) {
           nf++; if (soil[i] < 0.32) dry++;
           /* a sown tile gives three times what it did: one pair of hands on its fields grows more than it eats */
@@ -2834,6 +2932,11 @@ function create(seed, opt) {
          the best storehouse or granary standing lets it (F3); no pot or granary helps from a distance */
       const keeps = {}; for (const g of FOODS) keeps[g] = 1;
       for (const q of T.sites) { const K = BUILDINGS[q.kind]; if (K && K.keeps && raised(q)) for (const g of FOODS) keeps[g] = Math.min(keeps[g], K.keeps[g] !== undefined ? K.keeps[g] : K.keeps.fruit); }
+      /* storage pits keep grain and nuts in dry ground; fish soured in a pit wrapped in skins keeps while there are skins to wrap it in (each only once shown) */
+      if (T.skills.pits && soil[campI] <= 0.95) { keeps.grain = Math.min(keeps.grain, 0.6); keeps.fruit = Math.min(keeps.fruit, 0.6); }
+      if (T.skills.ferment && T.hideCard) keeps.fish = Math.min(keeps.fish, 0.4);
+      /* skins rot unworked (40% a year), bone keeps (5%); the hides card shows at 1 and stays until below 0.5, so it does not blink */
+      T.hides = (T.hides || 0) * (1 - 0.4 * dt); T.bone = (T.bone || 0) * (1 - 0.05 * dt); T.hideCard = T.hides >= 1 || (!!T.hideCard && T.hides >= 0.5);
       const rot = (o, f, k, by) => { if (!(o[f] > 0)) return 0; const m = mixOf(o, f); let l = 0; for (const g of FOODS) { const x = m[g] * GOODS[g].spoil * k * (by ? by[g] : 1) * (T.skills.smoke && (g === 'meat' || g === 'fish') ? 0.6 : 1) * dt; m[g] -= x; l += x; } o[f] = Math.max(0, o[f] - l); return l; };
       let lost = rot(T, 'store', T.skills.store ? 1 : 1.5, keeps);
       for (const q of T.sites) lost += rot(q, 'larder', ((q.was || q.kind) === 'tent' ? 1 : 0.75) * (hasPots(q) ? 0.7 : 1));   /* fired pots in the house keep it longer (F4) */
@@ -2878,7 +2981,7 @@ function create(seed, opt) {
     {
       const lv = T.sites.filter(live);
       T.huts = lv.length;
-      T.roof = lv.length ? lv.reduce((q, w) => q + ((BUILDINGS[w.was || w.kind] || {}).roof || 0.7), 0) / lv.length - (standing('masonsyard') ? 0.05 : 0) : 0.7;   /* walls of dressed stone, while the yard stands */
+      T.roof = lv.length ? lv.reduce((q, w) => q + ((BUILDINGS[w.was || w.kind] || {}).roof || 0.7) * (T.skills.daub && ((w.was || w.kind) === 'hut' || (w.was || w.kind) === 'house') ? 0.85 : 1), 0) / lv.length - (standing('masonsyard') ? 0.05 : 0) : 0.7;   /* walls of dressed stone, while the yard stands */
       if (S.tickNo % TPY === 3) {
         reckonYear(); settlePits();
         townLife();
@@ -2920,9 +3023,12 @@ function create(seed, opt) {
         if (rnd() < dies) { T.need.sick += 1; die(a, 'fever'); }
       }
     }
+    /* each morning that fibre stands within reach is remembered: what is made of it (nets, capes, hare nets) counts as at hand for a year after */
+    if (S.popPeople && (!DAY || S.tickNo % DAY === 0) && fibreLand(T)) T.fibreT = S.t;
+    const snareP = SNARE_P * (T.skills.harenets && fibreLately(T) ? 1.6 : 1);
     if (S.popPeople && T.skills.hunt && (!DAY || S.tickNo % DAY === 0)) for (const h of T.sites) { if (!live(h) || !isHome(h) || h.upon || !(h.members > 0)) continue;
       if (!folk().some(b => b.house === h.id && b.age >= 8 && b.age <= 60 && b.e > 0.3)) continue;
-      for (const r of around(h, SNARE_R, b => !b.tame && b.d.mass < 1 && !b.d.people && !b.d.eats.meat)) if (rnd() < SNARE_P) { const m = bodyOf(r) * 0.9; die(r, 'snared'); addFood(h, 'larder', 'meat', m); S.stat.snared = (S.stat.snared || 0) + 1; }   /* the snare line is a morning's chore, not a hunter's trade: it is not counted toward what hunting pays */ }
+      for (const r of around(h, SNARE_R, b => !b.tame && b.d.mass < 1 && !b.d.people && !b.d.eats.meat)) if (rnd() < snareP) { const m = bodyOf(r) * 0.9; die(r, 'snared'); addFood(h, 'larder', 'meat', m); S.stat.snared = (S.stat.snared || 0) + 1; }   /* the snare line is a morning's chore, not a hunter's trade: it is not counted toward what hunting pays */ }
     /* FAR-OFF BEASTS. On a wide land most wild beasts are a long way from anyone. Those more than FAR tiles from every fire and from where
        the player is looking live in coarser steps: one step in every LOD, each LOD times as long. Nothing else about them changes.
        On a map of the old size (128 a side or less) every beast is stepped every time, as before */
@@ -2947,7 +3053,7 @@ function create(seed, opt) {
         const hm = a.house && T.sites.find(q => q.id === a.house),
           home = Math.max(Math.abs(a.x - T.x), Math.abs(a.y - T.y)) <= 2 || (!!hm && Math.max(Math.abs(a.x - hm.x), Math.abs(a.y - hm.y)) <= 1);
         const atCamp = Math.max(Math.abs(a.x - T.x), Math.abs(a.y - T.y)) <= 2, hearth = hm && !atCamp ? hm : T;
-        shelter = home ? (T.huts * 4 >= S.pop[a.sp] ? T.roof : 0.7) * (T.skills.fire && hearth.lit === S.tickNo ? 0.5 : 1) : 1;
+        shelter = home ? (T.huts * 4 >= S.pop[a.sp] ? T.roof : 0.7) * (T.skills.fire && hearth.lit === S.tickNo ? 0.5 : 1) : wearK(T);
       }
       const soaked = S.precip > 0 && Tc >= 0 && shelter > 0.5 ? 1.5 : 1;         // cold rain is worse than dry cold
       if (d.people && a.e < 0.35) { const hm = homeSite(a); if (hm) hm.hunger += dt / Math.max(1, hm.members); }
@@ -3373,13 +3479,13 @@ function create(seed, opt) {
     IDEA_VIA,
     KNACKS,
     WORKS,
-    ideas: () => Object.keys(IDEAS).concat(opt.kit === 'none' ? Object.keys(KNACKS).filter(k => !IDEAS[k]) : []).map(k => { const d = IDEAS[k] || RECIPES.find(r => r.k === k && (r.can ? r.can(S.tribe) : true)) || RECIPES.find(r => r.k === k); return { k,
+    ideas: () => Object.keys(IDEAS).concat(Object.keys(KNACKS).filter(k => !IDEAS[k] && (opt.kit === 'none' || KNACKS[k].late))).map(k => { const d = IDEAS[k] || RECIPES.find(r => r.k === k && (r.can ? r.can(S.tribe) : true)) || RECIPES.find(r => r.k === k); return { k,
       need: d.need,
       at: d.at,
       known: !!S.tribe.skills[k],
       can: !S.tribe.skills[k] && !BEYOND[k] && !!d.can(S.tribe) }; }).filter(q => !BEYOND[q.k]),
     ledger,
-    RECIPES, HAVES, NEED_WORD, opt,
+    RECIPES, HAVES, HAVE_GROUP, NEED_WORD, opt,
     combos: () => inBand(S.tribes[S.watch || 0] || S.tribe, combos),
     HERBS,
     /* where the player is looking (tile and radius): beasts there are stepped every time, however far from a fire */
