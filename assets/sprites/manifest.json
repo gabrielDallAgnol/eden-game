@@ -531,7 +531,7 @@
   "file": "granary.png",
   "frames": 1,
   "w": 73,
-  "h": 73
+  "h": 83
  },
  "storehouse": {
   "file": "storehouse.png",
@@ -555,7 +555,7 @@
   "file": "pen.png",
   "frames": 1,
   "w": 93,
-  "h": 62
+  "h": 63
  },
  "healerhouse": {
   "file": "healerhouse.png",
@@ -579,7 +579,7 @@
   "file": "hall.png",
   "frames": 1,
   "w": 105,
-  "h": 96
+  "h": 101
  },
  "shrine": {
   "file": "shrine.png",
@@ -723,7 +723,7 @@
   "file": "build_granary_2.png",
   "frames": 1,
   "w": 67,
-  "h": 73
+  "h": 80
  },
  "build_round_2": {
   "file": "build_round_2.png",
@@ -891,7 +891,7 @@
   "file": "house_longhouse.png",
   "frames": 1,
   "w": 89,
-  "h": 82
+  "h": 86
  },
  "house_pithouse": {
   "file": "house_pithouse.png",
@@ -903,7 +903,7 @@
   "file": "house_aframe.png",
   "frames": 1,
   "w": 79,
-  "h": 76
+  "h": 77
  },
  "knack_cord": {
   "file": "knack_cord.png",
@@ -914,19 +914,19 @@
  "knack_tar": {
   "file": "knack_tar.png",
   "frames": 1,
-  "w": 38,
+  "w": 39,
   "h": 30
  },
  "knack_nets": {
   "file": "knack_nets.png",
   "frames": 1,
   "w": 28,
-  "h": 44
+  "h": 45
  },
  "knack_harpoons": {
   "file": "knack_harpoons.png",
   "frames": 1,
-  "w": 37,
+  "w": 38,
   "h": 39
  },
  "knack_bow": {
@@ -950,7 +950,7 @@
  "knack_pits": {
   "file": "knack_pits.png",
   "frames": 1,
-  "w": 44,
+  "w": 47,
   "h": 25
  },
  "knack_cache": {
@@ -1022,7 +1022,7 @@
  "prop_burrow": {
   "file": "prop_burrow.png",
   "frames": 1,
-  "w": 36,
+  "w": 37,
   "h": 20
  },
  "prop_den": {
@@ -1077,7 +1077,7 @@
   "file": "prop_bench_carved.png",
   "frames": 1,
   "w": 29,
-  "h": 27
+  "h": 29
  },
  "knack_needle": {
   "file": "knack_needle.png",
@@ -1491,13 +1491,13 @@
   "file": "lakehouse_b.png",
   "frames": 1,
   "w": 88,
-  "h": 89
+  "h": 94
  },
  "smithy": {
   "file": "smithy.png",
   "frames": 1,
   "w": 84,
-  "h": 86
+  "h": 98
  },
  "masonsyard": {
   "file": "masonsyard.png",

@@ -259,7 +259,15 @@ S.apply = function (A, h) {
   if (S.meta.tent) { A.tent = one('tent'); A.tentSnow = snowOn(A.tent); }
   if (S.meta.hut) { A.hut = one('hut'); A.hutSnow = snowOn(A.hut); A.hutLake = A.hutLakeSnow = null; }
   if (S.meta.well) { A.well = one('well'); A.wellSnow = snowOn(A.well); }
-  if (S.meta.lakehouse) { A.houseLake = one('lakehouse'); A.houseLakeSnow = snowOn(A.houseLake); }
+  const newLook = root.EDEN_LOOK === 'new';
+  const reTealRoof = (src, R) => recolour(src, (r, g, b) => {
+    if (b > r + 6 && g >= r) {
+      const f = Math.min(1.35, (r + g + b) / 375);
+      return [cl(R.main[0] * f), cl(R.main[1] * f), cl(R.main[2] * f)];
+    }
+    return null;
+  });
+  if (S.meta.lakehouse) { const lh = one('lakehouse'); A.houseLake = newLook ? reTealRoof(lh, { main: [108, 112, 118] }) : lh; A.houseLakeSnow = snowOn(A.houseLake); }
 
   /* Additional Wood Age dwelling architectures (longhouse, pit house, A-frame lodge) appended to A.houseVar & exposed as A.houseArch */
   const litWin = src => recolour(src, (r, g, b, x, y) => (Math.abs(r - 70) < 10 && Math.abs(g - 44) < 10 && Math.abs(b - 56) < 10) ? (y % 2 ? [255, 214, 120] : [255, 238, 170]) : null);
@@ -274,14 +282,6 @@ S.apply = function (A, h) {
   }
 
   /* Wood Age & Beyond-Wood isometric buildings: loaded at 1:1 native pixels (zero fractional mixels) */
-  const newLook = root.EDEN_LOOK === 'new';
-  const reTealRoof = (src, R) => recolour(src, (r, g, b) => {
-    if (b > r + 6 && g >= r) {
-      const f = Math.min(1.35, (r + g + b) / 375);
-      return [cl(R.main[0] * f), cl(R.main[1] * f), cl(R.main[2] * f)];
-    }
-    return null;
-  });
   const NEW_ROOF = {
     hall: { main: [108, 112, 118] },
     tallyhouse: { main: [152, 88, 66] },

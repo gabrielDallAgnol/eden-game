@@ -127,13 +127,15 @@ def selout_for(col):
 class IsoCanvas:
     """2:1 isometric pixel-art canvas with crisp selective outlines and smooth hand-painted shading."""
 
-    def __init__(self, w, h, ox=None, oy=None):
-        self.w = w
-        self.h = h
-        self.ox = w * 0.5 if ox is None else ox
-        self.oy = h * 0.65 if oy is None else oy
-        self.col = [[None] * w for _ in range(h)]
-        self.dep = [[-1e9] * w for _ in range(h)]
+    def __init__(self, w, h, ox=None, oy=None, pad=16):
+        ox0 = w * 0.5 if ox is None else ox
+        oy0 = h * 0.65 if oy is None else oy
+        self.w = w + 2 * pad
+        self.h = h + 2 * pad
+        self.ox = ox0 + pad
+        self.oy = oy0 + pad
+        self.col = [[None] * self.w for _ in range(self.h)]
+        self.dep = [[-1e9] * self.w for _ in range(self.h)]
 
     def proj(self, u, v, z):
         return self.ox + u - v, self.oy + 0.5 * (u + v) - z
