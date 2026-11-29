@@ -332,7 +332,10 @@ function colorAt(pxx, py) {
   if (fx < N && fy < N && !W.water[(fy | 0) * N + (fx | 0)]) {
     /* and its slopes: ground that rises away from the light (which comes from the upper left) is lit, ground that falls away is in shade */
     const xi = fx | 0, yi = fy | 0, H = W.height, hx = H[yi * N + Math.min(N - 1, xi + 1)] - H[yi * N + Math.max(0, xi - 1)], hy = H[Math.min(N - 1, yi + 1) * N + xi] - H[Math.max(0, yi - 1) * N + xi], lit = clamp(hx * 0.28 + hy * 0.12, -1, 1);
-    const h = bHt[(((fy * 8) | 0) - cby) * CB + (((fx * 8) | 0) - cbx)], f = NEWLOOK ? clamp(0.93 + 0.016 * h, 0.9, 1.1) * (1 + 0.1 * lit) : clamp(0.84 + 0.035 * h, 0.8, 1.22) * (1 + 0.2 * lit);
+    const h = bHt[(((fy * 8) | 0) - cby) * CB + (((fx * 8) | 0) - cbx)], stp = Math.abs(hx) + Math.abs(hy);
+    let f = NEWLOOK ? clamp(0.93 + 0.016 * h, 0.9, 1.1) * (1 + 0.1 * lit) : clamp(0.84 + 0.035 * h, 0.8, 1.22) * (1 + 0.2 * lit);
+    /* subtle terraced rock contour rim where hills & mountains step steeply across integer height levels */
+    if (stp > 1.35 && h > 2.2) { const fr = h - Math.floor(h); if (fr < 0.085) f *= (lit < 0 ? 0.84 : 0.91); else if (fr > 0.92 && lit > 0) f *= 1.07; }
     const r = Math.min(255, (c & 255) * f), g = Math.min(255, ((c >>> 8) & 255) * f), b = Math.min(255, ((c >>> 16) & 255) * f);
     c = (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
   }
@@ -773,6 +776,16 @@ function wantProps() {
   for (let y = B.y0; y <= B.y1; y++) for (let x = B.x0; x <= B.x1; x++) {
     const i = y * N + x;
     if (W.water[i]) {
+      /* Phase 6: animated cascading waterfalls where a narrow flowing river/stream descends sharply over a step (never across open lakes) */
+      if (treesToo && A.waterfallX && A.waterfallY && W.tempAt(i) > -2 && W.height && x > 0 && y > 0 && x < N - 1 && y < N - 1) {
+        const hi = W.height[i], dxDrop = W.water[i + 1] ? hi - W.height[i + 1] : 0, dyDrop = W.water[i + N] ? hi - W.height[i + N] : 0;
+        const riverY = dyDrop >= 0.60 && (!W.water[i - 1] || !W.water[i + 1]) && (!W.water[i + N - 1] || !W.water[i + N + 1]);
+        const riverX = dxDrop >= 0.60 && (!W.water[i - N] || !W.water[i + N]) && (!W.water[i + 1 - N] || !W.water[i + 1 + N]);
+        if (riverY || riverX) {
+          const alongY = riverY && (!riverX || dyDrop >= dxDrop), frames = alongY ? A.waterfallX : A.waterfallY;
+          want.set('wf' + i, { kind: 'waterfall', i, x: x + (alongY ? 0.5 : 0.92), y: y + (alongY ? 0.92 : 0.5), base: 'wf' + alongY, img: frames[0], frames, dy: 14 });
+        }
+      }
       /* Phase 3: floating water lilies on calm warm shallow river/pond edges */
       if (small && A.lily && W.tempAt(i) > 8 && W.snow[i] < 0.04 && hash(i, 41) < 0.11) {
         const edge = (x > 0 && !W.water[i - 1]) || (x < N - 1 && !W.water[i + 1]) || (y > 0 && !W.water[i - N]) || (y < N - 1 && !W.water[i + N]);
@@ -783,6 +796,20 @@ function wantProps() {
     const tr = W.tree[i], h0 = hash(i, 1), jx = (hash(i, 2) - 0.5) * 0.5, jy = (hash(i, 3) - 0.5) * 0.5, T = W.tempAt(i), snowy = W.snow[i] > 0.08;
     const inCamp = campOn && Math.hypot(x + 0.5 - camp.x, y + 0.5 - camp.y) < cR, px = x + 0.5 + jx, py = y + 0.5 + jy;
     const lag = hash(i, 9) * 0.1;                                          // each spot sprouts and fills out at its own pace
+    /* Phase 6: mountain crags & alpine peaks on high rocky slopes above the valley floor */
+    if (treesToo && A.crags && A.crags.length && !inCamp && !W.field[i] && !T0.road[i] && !built.has(i) && tr < 0.22 && W.height[i] >= 5.6 && W.rock[i] >= 0.22 && hash(i, 54) < (W.height[i] >= 7.2 ? 0.34 : 0.18)) {
+      const ci2 = W.height[i] >= 7.0 && A.crags.length >= 3 ? 2 : ((hash(i, 55) * Math.min(2, A.crags.length)) | 0);
+      const Cg = A.crags[ci2], st = snowy ? 'snow' : 'plain';
+      want.set('cg' + i, { kind: 'crag', i, x: px, y: py, base: 'cg' + ci2 + st, img: Cg[st], dy: 6 }); continue;
+    }
+    /* Phase 6: stratified isometric cliff-step rock ledges along steep terrain drop-offs */
+    if (treesToo && A.ledgeX && A.ledgeY && !inCamp && !W.field[i] && !T0.road[i] && !built.has(i) && tr < 0.3) {
+      const hi = W.height[i], dY = (y < N - 1 && !W.water[i + N]) ? hi - W.height[i + N] : 0, dX = (x < N - 1 && !W.water[i + 1]) ? hi - W.height[i + 1] : 0;
+      if (dY >= 1.15 || dX >= 1.15) {
+        const useX = dY >= dX, img = useX ? (snowy ? A.ledgeXSnow : A.ledgeX) : (snowy ? A.ledgeYSnow : A.ledgeY);
+        want.set('ld' + i, { kind: 'ledge', i, x: x + (useX ? 0.5 : 0.92), y: y + (useX ? 0.92 : 0.5), base: 'ld' + useX + snowy, img, dy: 10 });
+      }
+    }
     if (treesToo && tr >= 0.06 + lag && !inCamp && !W.field[i] && !T0.road[i] && h0 < (tr < 0.42 ? 0.5 : 0.42 + tr * 0.4)) {
       const lk = treeLook(i, T, W.warmSum[i] > 0, snowy, falling), stage = Math.round(clamp((tr - 0.06 - lag) / (0.45 + lag * 2), 0, 1) * (STAGES - 1));
       want.set('t' + i, { kind: 'tree', i, x: px, y: py, base: lk.base + lk.state, stage, img: stageImg(lk.img, stage), dy: 0 }); continue;
@@ -798,8 +825,8 @@ function wantProps() {
     /* nor on a fence, in a yard, or (a bush being wide) hard against a fence, a field, a road or a building */
     if ((FN && FN[i]) || lotMask[i]) continue;
     const crowded = [i - 1, i + 1, i - N, i + N].some(j => j >= 0 && j < N * N && ((FN && FN[j]) || W.field[j] || T0.road[j] || built.has(j)));
-    /* flowers, while the ground is neither frozen nor under snow: a tile of them is two or three clumps */
-    if (!snowy && T > 2) { const fk = flowerAt(i, x, y, tr, h0); if (fk) { const F = FLOWERS[fk]; for (let n = 0, nf = NEWLOOK && !(W.herb && W.herb[i]) ? 1 : 2; n < nf; n++) want.set('fl' + i + '.' + n, { kind: 'flower', i, x: x + 0.2 + hash(i, 31 + n) * 0.6, y: y + 0.2 + hash(n + 37, i) * 0.6, base: 'fl' + fk, img: F[0], lean: F[1], dy: 2 }); continue; } }
+    /* flowers & distinct medicinal herbs, while the ground is neither frozen nor under snow */
+    if (!snowy && T > 2) { const fk = flowerAt(i, x, y, tr, h0); if (fk) { const F = (A.herbs && A.herbs[fk]) || FLOWERS[fk]; for (let n = 0, nf = NEWLOOK && !(W.herb && W.herb[i]) ? 1 : 2; n < nf; n++) want.set('fl' + i + '.' + n, { kind: 'flower', i, x: x + 0.2 + hash(i, 31 + n) * 0.6, y: y + 0.2 + hash(n + 37, i) * 0.6, base: 'fl' + fk, img: F[0], lean: F[1], dy: 2 }); continue; } }
     if (!crowded && ((tr >= 0.04 && h0 > 0.78) || (h0 > 0.972 && W.grass[i] > 0.3))) {
       const B = A.bush[(hash(i, 4) * A.bush.length) | 0], ls = snowy ? 'snow' : leafState(i, T, falling), berry = !snowy && ls !== 'frost' && (W.fruit[i] > 0.08 || (W.warmSum[i] > 1.2 && W.warmSum[i] < 7.6 && hash(i, 5) < 0.4));
       /* berries sit on whatever colour the leaves have turned */
@@ -828,6 +855,11 @@ function wantProps() {
       const F = A.fern[(hash(i, 49) * A.fern.length) | 0], st = leafState(i, T, falling);
       want.set('fn' + i, { kind: 'fern', i, x: px, y: py, base: 'fn' + st, img: F[st] || F.plain, dy: 3 });
     }
+    /* Phase 5: woodland mushroom clusters on damp shaded mature woodland floors (flush in autumn) */
+    else if (A.mushrooms && !crowded && !snowy && T > 2 && tr > 0.28 && W.soil[i] > 0.46 && hash(i, 52) < (falling ? 0.08 : 0.03)) {
+      const mk = (hash(i, 53) * A.mushrooms.length) | 0;
+      want.set('ms' + i, { kind: 'mush', i, x: px, y: py, base: 'ms' + mk, img: A.mushrooms[mk], dy: 2 });
+    }
     /* tall grass where the grass has grown long and nothing has grazed it down */
     else if (A.tuft && !crowded && W.grass[i] > 0.6 && hash(i, 8) < (W.grass[i] - 0.6) * 0.8) {
       const G = A.tuft[(hash(i, 10) * A.tuft.length) | 0], st = snowy ? 'snow' : leafState(i, T, falling);
@@ -851,8 +883,9 @@ function wantProps() {
   if (campOn && FN) {
     const F = FN;
     for (let c = 0; c < N * N; c++) {
-      if (!F[c]) continue; const fx = c % N, fy = (c / N) | 0, alongX = (fx > 0 && F[c - 1]) || (fx < N - 1 && F[c + 1]), gate = T0.road[c];
-      want.set('f' + c, { kind: 'fence', i: c, x: fx + 0.5, y: fy + 0.5, base: 'f' + alongX + gate, img: gate ? (alongX ? A.gateX : A.gateY) : (alongX ? A.fenceX : A.fenceY), dy: 14 });
+      if (!F[c]) continue; const fx = c % N, fy = (c / N) | 0, alongX = (fx > 0 && F[c - 1]) || (fx < N - 1 && F[c + 1]), gate = T0.road[c], sn = W.snow[c] > 0.08;
+      const img = gate ? (alongX ? (sn && A.gateXSnow ? A.gateXSnow : A.gateX) : (sn && A.gateYSnow ? A.gateYSnow : A.gateY)) : (alongX ? (sn && A.fenceXSnow ? A.fenceXSnow : A.fenceX) : (sn && A.fenceYSnow ? A.fenceYSnow : A.fenceY));
+      want.set('f' + c, { kind: 'fence', i: c, x: fx + 0.5, y: fy + 0.5, base: 'f' + alongX + gate + sn, img, dy: 14 });
     }
   }
   /* What households make of their own place and the things of their life, each where something calls for it, set out round the
@@ -916,8 +949,8 @@ function wantProps() {
     if (T0.pave >= 2 && P.lantern) for (let m = -8; m <= 8; m++) for (let k = -8; k <= 8; k++) { const x = T0.x + k * W.PITCH, y = T0.y + m * W.PITCH; if (x < 0 || y < 0 || x >= N || y >= N || !T0.road[y * N + x] || (k + m) % 2) continue; want.set('ln' + x + ',' + y, { kind: 'prop', x: x + 0.85, y: y + 0.85, base: 'ln', img: P.lantern, dy: 3 }); }
     /* scarecrows in the middle of field lots */
     if (P.scarecrow) for (let m = -8; m <= 8; m++) for (let k = -8; k <= 8; k++) { const x = T0.x + k * W.PITCH + 2, y = T0.y + m * W.PITCH + 2; if (x < 0 || y < 0 || x >= N || y >= N || !W.field[y * N + x] || (k * 7 + m * 3) % 3) continue; want.set('sc' + x + ',' + y, { kind: 'prop', x: x + 0.5, y: y + 0.5, base: 'sc', img: P.scarecrow, dy: 3 }); }
-    /* stumps left by felling, with mushrooms, where nothing else has been put since */
-    if (P.stump_mushrooms) for (const j of (S.stumps || []).slice(-40)) { if (W.tree[j] > 0.05 || W.field[j] || T0.road[j] || lotMask[j] || (W.owner && W.owner[j]) || W.water[j] || !clearAt(j % N, (j / N) | 0)) continue; want.set('st' + j, { kind: 'prop', x: (j % N) + 0.5, y: ((j / N) | 0) + 0.5, base: 'st', img: P.stump_mushrooms, dy: 3 }); }
+    /* stumps left by felling: freshly cut pale-ringed stumps mixed with older mossy mushroom stumps */
+    if (P.stump_mushrooms || P.stump_fresh) { const stList = (S.stumps || []).slice(-40); for (let si = 0; si < stList.length; si++) { const j = stList[si]; if (W.tree[j] > 0.05 || W.field[j] || T0.road[j] || lotMask[j] || (W.owner && W.owner[j]) || W.water[j] || !clearAt(j % N, (j / N) | 0)) continue; const fresh = P.stump_fresh && (si >= stList.length - 12 || j % 3 !== 0); want.set('st' + j, { kind: 'prop', x: (j % N) + 0.5, y: ((j / N) | 0) + 0.5, base: fresh ? 'stf' : 'st', img: fresh ? P.stump_fresh : (P.stump_mushrooms || P.stump_fresh), dy: 3 }); } }
     /* Phase 2 causal Wood Age village structures: midden, smokehouse drying rack, fishing pier, wolf-ward watch beacon, timber log yard */
     if (A.struct) {
       const stImg = (k, tx, ty) => { const j = Math.floor(ty) * N + Math.floor(tx), sn = j >= 0 && j < N * N && W.snow[j] > 0.08; return (sn && A.structSnow && A.structSnow[k]) ? A.structSnow[k] : A.struct[k]; };
@@ -986,7 +1019,8 @@ function wantProps() {
       if (sk.store && !sk.granary) putKn('cache', 'store', store.x + 1.3, store.y + 1.6);
       if (sk.cord) putKn('cord', 'cord', store.x - 2.3, store.y + 0.3);
       if (sk.quern) putKn('quern', 'quern', store.x + 1.5, store.y - 1.4);
-      if (sk.clothes || sk.needle) putKn('tanning', 'clothes', camp.x + 2.4, camp.y + 1.2);
+      if (sk.clothes) putKn('tanning', 'clothes', camp.x + 2.4, camp.y + 1.2);
+      if (sk.needle) putKn('needle', 'needle', camp.x + 1.7, camp.y + 2.1);
       if (sk.capes) putKn('capes', 'capes', camp.x - 2.4, camp.y - 1.5);
       if (sk.daub) putKn('daub', 'daub', camp.x + 2.7, camp.y - 1.4);
       if (sk.gather) putKn('gather', 'gather', store.x + 0.4, store.y + 2.2);
@@ -1019,7 +1053,7 @@ function wantProps() {
   if (campOn) {
     const byKey = new Map(W.fords().map(f => [f.key, f]));
     /* n tiles decked, the rest of the span standing on bare piles; a bridge is begun from its own bank outward */
-    const lay = (f, n, fromB) => { for (let k = 0; k < f.tiles.length; k++) { const t = f.tiles[fromB ? f.tiles.length - 1 - k : k], deck = k < n; want.set('b' + t, { kind: 'bridge', x: t % N + 0.5, y: ((t / N) | 0) + 0.5, base: 'b' + f.horiz + deck, img: deck ? (f.horiz ? A.bridgeX : A.bridgeY) : (f.horiz ? A.bridgePilesX : A.bridgePilesY), dy: 32 }); } };
+    const lay = (f, n, fromB) => { for (let k = 0; k < f.tiles.length; k++) { const t = f.tiles[fromB ? f.tiles.length - 1 - k : k], deck = k < n, sn = W.snow[t] > 0.08; const img = deck ? (f.horiz ? (sn && A.bridgeXSnow ? A.bridgeXSnow : A.bridgeX) : (sn && A.bridgeYSnow ? A.bridgeYSnow : A.bridgeY)) : (f.horiz ? A.bridgePilesX : A.bridgePilesY); want.set('b' + t, { kind: 'bridge', x: t % N + 0.5, y: ((t / N) | 0) + 0.5, base: 'b' + f.horiz + deck + sn, img, dy: 32 }); } };
     for (const key in T0.bridged) { const f = byKey.get(key); if (f) lay(f, f.tiles.length); }
     const b = T0.bridge; if (b && !b.done && b.wood > 0) { const f = byKey.get(b.key); if (f) lay(f, Math.floor(f.tiles.length * b.wood / b.need), b.ax !== f.ax || b.ay !== f.ay); }
   }
@@ -1030,7 +1064,7 @@ function wantProps() {
   if (campOn && T0.carts && A.cart && ![...actors.values()].some(q => q.step && q.step.cart)) setNear('cart', { kind: 'cart', x: store.x - 0.7, y: store.y + 0.8, base: 'cart', img: A.cart, dy: 3 });
   if (campOn && T0.skills.fire) want.set('ring', { kind: 'ring', x: fire.x, y: fire.y, base: 'ring', img: A.ring, dy: 4 });
   /* nothing wild is drawn where something made has been set down */
-  { const WILD = { bush: 1, rock: 1, reeds: 1, grass: 1, flower: 1, fern: 1, log: 1, lily: 1 }, busy = new Set(); for (const o of want.values()) if (!WILD[o.kind] && o.kind !== 'tree' && o.kind !== 'crop') busy.add(Math.floor(o.y) * N + Math.floor(o.x));
+  { const WILD = { bush: 1, rock: 1, reeds: 1, grass: 1, flower: 1, fern: 1, log: 1, lily: 1, mush: 1, crag: 1, ledge: 1 }, busy = new Set(); for (const o of want.values()) if (!WILD[o.kind] && o.kind !== 'tree' && o.kind !== 'crop') busy.add(Math.floor(o.y) * N + Math.floor(o.x));
     for (const [k, o] of want) if (WILD[o.kind] && busy.has(o.i)) want.delete(k); }
   return want;
 }
@@ -1084,8 +1118,8 @@ function storeyed(im, floors) {
 }
 const mirrors = new WeakMap();
 function mirrorOf(im) { let m = mirrors.get(im); if (!m) { m = mkC(im.width, im.height); const x = m.getContext('2d'); x.translate(im.width, 0); x.scale(-1, 1); x.drawImage(im, 0, 0); mirrors.set(im, m); } return m; }
-/* houses, huts and tents vary by id in both classic and new look (roofs, daub/bark walls, hide tones) */
-const dwellVar = (kind, lake, id) => { if (lake || id === undefined) return null; const V = kind === 'house' ? A.houseVar : kind === 'hut' ? A.hutVar : kind === 'tent' ? A.tentVar : null; return V ? V[((id * 7 + 3) >>> 0) % V.length] : null; };
+/* houses, huts, lakehouses and tents vary by id in both classic and new look */
+const dwellVar = (kind, lake, id) => { if (id === undefined) return null; const V = lake && kind === 'house' ? A.houseLakeVar : lake ? null : kind === 'house' ? A.houseVar : kind === 'hut' ? A.hutVar : kind === 'tent' ? A.tentVar : null; return V ? V[((id * 7 + 3) >>> 0) % V.length] : null; };
 const dwellImg = (kind, lake, snowy, id) => { const v = dwellVar(kind, lake, id); if (v) return snowy ? v.snow : v.img; return A[kind + (lake && (kind === 'hut' || kind === 'house') ? 'Lake' : '') + (snowy ? 'Snow' : '')] || A.hut; };
 // well-trodden ways: from the fire to every door, to the well, and down to the nearest water
 let waterSpot = null;
@@ -1911,12 +1945,90 @@ function usePower(dtMs) {
 }
 
 // ================================================================== chronicle: a few words when something big happens
+/* Tight-cropped, cached 1:1 pixel-art thumbnail URLs for ideas & knacks (used in Town panel, Chronicle rows, and discovery banners) */
+const iconCache = new WeakMap();
+function iconUrl(im) {
+  if (!im || !im.width || !im.height) return '';
+  let u = iconCache.get(im); if (u !== undefined) return u;
+  u = '';
+  try {
+    const w = im.width, h = im.height, tc = mkC(w, h), tx = tc.getContext('2d', { willReadFrequently: true });
+    tx.drawImage(im, 0, 0);
+    const d = tx.getImageData(0, 0, w, h).data;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 16) {
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    if (x1 >= x0) {
+      const bw = x1 - x0 + 1, bh = y1 - y0 + 1, sz = Math.max(bw, bh) + 2;
+      const oc = mkC(sz, sz), ox = oc.getContext('2d');
+      ox.imageSmoothingEnabled = false;
+      ox.drawImage(tc, x0, y0, bw, bh, Math.floor((sz - bw) / 2), Math.floor((sz - bh) / 2), bw, bh);
+      u = oc.toDataURL();
+    }
+  } catch (e) { u = ''; }
+  iconCache.set(im, u); return u;
+}
+function ideaSprite(k) {
+  if (!k) return null;
+  if (A.knack && A.knack[k]) return A.knack[k];
+  const m = {
+    fire: A.fire && A.fire[0], nightfire: (A.struct && A.struct.watch_fire) || (A.fire && A.fire[0]),
+    tent: A.tent, hut: A.hut, house: A.house, masonry: A.masonsyard || A.house,
+    farm: A.grainCrop && A.grainCrop[3], plough: A.workshop, pottery: A.kiln, granary: A.granary,
+    well: A.well, spring: A.well, irrigation: (A.grainCrop && A.grainCrop[2]) || A.well,
+    palisade: A.fenceX, wheel: A.cart, tools: A.smithy || A.workshop,
+    medicine: A.healerhouse, writing: A.tallyhouse, council: A.hall, cheese: A.dairy,
+    rites: A.shrine, bridge: A.bridgeX, midden: (A.struct && A.struct.midden) || A.grave,
+    concrete: A.limekiln || A.masonsyard, herd: A.pen,
+    fish: (A.struct && A.struct.pier) || (A.knack && A.knack.nets),
+    hunt: A.knack && A.knack.thrower, grave: A.grave,
+    herb: A.fern && A.fern[0] && A.fern[0].plain
+  };
+  return m[k] || null;
+}
+function ideaIcon(k) { return iconUrl(ideaSprite(k)); }
+const CHRON_MATCH = [
+  ['cord', /twist cord/], ['tar', /people have tar/], ['daub', /woven rods, drying hard/],
+  ['clothes', /Hides cut to the body/], ['capes', /twined into capes/], ['needle', /bored through at one end: a needle/],
+  ['harenets', /strung across the runs/], ['nets', /knotted into a net/], ['harpoons', /barbed points and set on shafts/],
+  ['quern', /between a flat stone and a round one/], ['oven', /buried with the food in a pit/],
+  ['sickle', /Flint blades set in a curved haft/], ['thrower', /antler hook to throw the spear/],
+  ['bow', /springy stave strung with cord/], ['pits', /sealed with earth\. (?:Grain|They keep)/],
+  ['ferment', /wrapped in skins, and left to sour/], ['smoke', /smoke their food/], ['store', /people have a cache/],
+  ['flake', /make sharp stones/], ['gather', /dig for food/], ['grave', /bury their dead/],
+  ['tent', /shelters of branches/], ['fish', /the people fish\./], ['spring', /drink from running water/],
+  ['nightfire', /keep a fire through the night/], ['fire', /[Tt]he people have fire\.|taken fire for themselves/],
+  ['hunt', /the people hunt\./], ['hut', /learned to build huts|have built huts/],
+  ['house', /build in timber|bigger house/], ['masonry', /^Masonry\./], ['farm', /begun to sow|learned to sow/],
+  ['plough', /^Plough\./], ['pottery', /^Pottery\./], ['granary', /^Granary\./],
+  ['well', /dig a well|have a well/], ['irrigation', /^Irrigation\./], ['palisade', /^Palisade\./],
+  ['wheel', /built a cart/], ['tools', /^Tools\./], ['medicine', /^Medicine\./],
+  ['writing', /^Writing\.|Notches cut along a bone/], ['council', /will meet, and one they all trust/],
+  ['cheese', /^Cheese\./], ['rites', /keep their dead|keep the dead|burial ground/],
+  ['bridge', /^Bridge\.|lashed together with cord and laid across/], ['midden', /carry their waste away/],
+  ['concrete', /^Concrete\./], ['herb', /found a use for something that grows near/]
+];
+function chronKey(t) {
+  if (!t) return '';
+  for (let i = 0; i < CHRON_MATCH.length; i++) if (CHRON_MATCH[i][1].test(t)) return CHRON_MATCH[i][0];
+  return '';
+}
+function setBanner(el, text, k) {
+  const src = k ? ideaIcon(k) : '';
+  el.classList.toggle('hasIcon', !!src);
+  if (src) {
+    const img = document.createElement('img'); img.className = 'uiIcon'; img.src = src; img.alt = '';
+    const sp = document.createElement('span'); sp.textContent = text;
+    el.replaceChildren(img, sp);
+  } else el.textContent = text;
+}
 const say = (() => {
   const el = document.getElementById('news'), q = []; let h = 0, at = -1e9, cur = null;
   const next = () => { clearTimeout(h); cur = q.shift(); if (!cur) { el.style.opacity = 0; h = 0; return; }
-    el.textContent = cur.t; el.classList.toggle('first', !!cur.first); el.style.opacity = 1; at = Date.now(); h = setTimeout(next, cur.first ? 9000 : 6500); };
+    setBanner(el, cur.t, cur.k || (cur.first ? chronKey(cur.t) : '')); el.classList.toggle('first', !!cur.first); el.style.opacity = 1; at = Date.now(); h = setTimeout(next, cur.first ? 9000 : 6500); };
   /* one line at a time, each long enough to read; three wait at most, the oldest gives way; what the hand does is said at once */
-  return (t, first, urgent) => { if (!t) return; if (urgent) q.length = 0; else if (q.length > 2) q.shift(); q.push({ t, first });
+  return (t, first, urgent, k) => { if (!t) return; if (urgent) q.length = 0; else if (q.length > 2) q.shift(); q.push({ t, first, k });
     if (!h || urgent) return next(); clearTimeout(h); h = setTimeout(next, Math.max(0, at + (cur && cur.first ? 5000 : 2800) - Date.now())); };
 })();
 let logSeen = 0, hadPeople = true, hadFlood = false;
@@ -1941,7 +2053,7 @@ function lightAt(tod) { // 0 = full day, 1 = full night; tod runs over one day o
    shadow deepens green grass to a darker green and turns white snow blue grey. */
 const SUN_RUN = 1.2, SUN_DROP = 0.2, SUN_THICK = 0.25, SUN_TINT = 'rgb(104,122,168)', SUN_STRENGTH = 0.64;
 const CAST_S = NEWLOOK ? 1 : 0, CAST_B = NEWLOOK ? 2 : 0;   /* a thing that stands on its foot; a building, on its ground plan */
-const CASTS = { tree: 1, bush: 1, rock: 1, fence: 1, basket: 1, woodpile: 1, bench: 1, prop: 1, pile: 1, logs: 1, cart: 1, seat: 1, den: 1 };
+const CASTS = { tree: 1, bush: 1, rock: 1, crag: 1, ledge: 1, fence: 1, basket: 1, woodpile: 1, bench: 1, prop: 1, pile: 1, logs: 1, cart: 1, seat: 1, den: 1 };
 let castS = new WeakMap(), castB = new WeakMap(), castDue = 0, shC = null;   /* shadows made, by picture; the layer of a frame's shadows */
 /* the shadows are kept side by side on a few large sheets, so that a frame's hundreds of them are drawn from one or two pictures */
 const SHEET = 1024; let sheet = null, sheetX = 0, sheetY = 0, sheetRow = 0, sheets = 0;
@@ -2101,12 +2213,14 @@ function frame(t) {
     const wx = isoX(p.x, p.y), wy = isoY(p.x, p.y) + (p.dy || 0); if (!vis(wx, wy)) continue;
     let al = clamp((now - p.born) / 1100, 0, 1); if (p.die) { al = Math.min(al, 1 - (now - p.die) / 1600); if (al <= 0) { props.delete(key); continue; } }
     al *= knownAt(p.x, p.y); if (al < 0.02) continue;
-    const d = put(p.kind === 'flower' && p.lean && gustAt(p.x, p.y) > 0.5 ? p.lean : p.img, wx, wy, { alpha: al < 1 ? al : undefined,
+    const pImg = p.kind === 'waterfall' && p.frames ? p.frames[(((t / 145) | 0) + p.i) % p.frames.length] : (p.kind === 'flower' && p.lean && gustAt(p.x, p.y) > 0.5 ? p.lean : p.img);
+    const d = put(pImg, wx, wy, { alpha: al < 1 ? al : undefined,
       sway: p.kind === 'tree' ? p.i : -1,
       tree: p.kind === 'tree',
       prev: p.prev && now - p.swap < 2400 ? p.prev : null,
       swapK: clamp((now - p.swap) / 2400, 0, 1) });
     if (NEWLOOK) d.cast = CASTS[p.kind] || 0;
+    if (p.kind === 'waterfall' && dts > 0 && Math.random() < dts * 2.4) spawn('splash', wx + R(-6, 6), wy - 4, { vx: R(-0.006, 0.006), vy: -0.014, max: 650, s: 1 });
     if (p.kind === 'tree' && W.burn[p.i] > 0) put(A.flame[(((t / 140) | 0) + p.i) % 2], wx, wy - 6);
     if (p.pop && now - p.pop < 380) d.pop = (now - p.pop) / 380;
     if (p.home && p.kind === 'den') d.eyes = { x: wx, y: wy - 18, home: p.home.id };
@@ -2139,11 +2253,13 @@ function frame(t) {
     if (h.upon) continue;   /* drawn with the house it stands on */
     if (h.was && h.p < 1) put(face(storeyed(dwellImg(h.was, h.lake, snowy, h.id), h.floors || 1)), wx, wy, { scaf: h.p, alpha: al < 1 ? al : undefined, hut: h, cast: CAST_B, flip, snowy });   // lived in while it is rebuilt around them
     else { const d = put(face(storeyed(dwellImg(h.kind, h.lake, snowy, h.id), (h.floors || 1) + (h.floorUp ? 1 : 0))), wx, wy, { build: h.p < 1 ? h.p : undefined, scaf: h.floorUp ? 0.6 : undefined, alpha: al < 1 ? al : undefined, hut: h, cast: h.p < 0.34 ? undefined : CAST_B, flip, snowy, pop: h.doneT && now - h.doneT < 450 ? (now - h.doneT) / 450 : undefined });
-      /* a hearth burning inside: smoke from the chimney, or up through a hut's roof, or from a firing kiln / council hall */
+      /* a hearth burning inside: smoke from the chimney, or up through a hut's roof, or from a firing kiln / smithy / limekiln / council hall */
       if ((h.kind === 'house' || h.kind === 'hut') && !h.lake && h.p >= 1 && S.tickNo - (h.lit ?? -9) <= 1 && dts > 0 && Math.random() < dts * 1.6 && vis(wx, wy)) { const k2 = h.kind === 'house' ? 0.8 : 0.5; spawn('smoke', d.x + (flip ? 1 - k2 : k2) * d.img.width + R(-1, 1), d.top + 4, { vy: -0.014, vx: 0.005, max: 3400, s: 2, grow: 5 }); }
-      if ((h.kind === 'kiln' || h.kind === 'hall') && h.p >= 1 && dts > 0 && Math.random() < dts * (h.kind === 'kiln' ? 2.2 : 0.9) && vis(wx, wy)) { spawn('smoke', d.x + d.img.width * 0.5 + R(-2, 2), d.top + 3, { vy: -0.015, vx: 0.005, max: 3200, s: 2, grow: 5 }); }
-      /* windows lit at night where people are home */
-      h.win = null; if (h.kind === 'house' && !h.lake && h.p >= 1 && (h.floors || 1) === 1 && !h.floorUp && A.houseLit) { const hv = dwellVar('house', false, h.id), L = hv ? (snowy ? hv.snowLit : hv.lit) : snowy ? A.houseSnowLit : A.houseLit; h.win = { x: d.x + (flip ? 0.19 : 0.81) * d.img.width, y: d.top + 0.64 * d.img.height }; d.lit = h.sleepers && dark > 0.1 ? (flip ? mirrorOf(L) : L) : null; } }
+      if ((h.kind === 'kiln' || h.kind === 'hall' || h.kind === 'smithy' || h.kind === 'limekiln') && h.p >= 1 && dts > 0 && Math.random() < dts * (h.kind === 'hall' ? 0.9 : 2.2) && vis(wx, wy)) { spawn('smoke', d.x + d.img.width * 0.5 + R(-2, 2), d.top + 3, { vy: -0.015, vx: 0.005, max: 3200, s: 2, grow: 5 }); }
+      /* windows lit at night where people are home (including lakehouses and village chapel) */
+      h.win = null;
+      if (h.kind === 'house' && h.p >= 1 && (h.floors || 1) === 1 && !h.floorUp && A.houseLit) { const hv = dwellVar('house', h.lake, h.id), L = hv ? (snowy ? hv.snowLit : hv.lit) : (h.lake ? null : snowy ? A.houseSnowLit : A.houseLit); if (L) { h.win = { x: d.x + (flip ? 0.19 : 0.81) * d.img.width, y: d.top + 0.64 * d.img.height }; d.lit = h.sleepers && dark > 0.1 ? (flip ? mirrorOf(L) : L) : null; } }
+      else if (h.kind === 'church' && h.p >= 1 && A.churchLit && dark > 0.1) { const L = snowy ? A.churchSnowLit : A.churchLit; d.lit = flip ? mirrorOf(L) : L; } }
   }
   for (let k = huts.length - 1; k >= 0 && !huts[k]; k--) huts.pop();
   for (const g of graves) { const wx = isoX(g.x, g.y), wy = isoY(g.x, g.y); if (vis(wx, wy)) put(A.grave, wx, wy + 4, { alpha: clamp((now - g.born) / 3000, 0, 1), cast: CAST_S }); }
@@ -2302,6 +2418,20 @@ function frame(t) {
     if (extra.alpha !== undefined) al = Math.min(al, extra.alpha);
     al *= knownAt(r.x, r.y); if (al < 0.02) continue;
     if (s && s.cart && A.cart) extra.cart = face;
+    /* Phase 6: wearable capes/fitted winter coats and held tools driven by T0.skills, weather, and task */
+    if (dd.people && a.age >= dd.mature && A.gear && pose !== 'lie' && pose !== 'dead' && pose !== 'crawl' && pose !== 'held' && pose !== 'sit') {
+      const sk = T0.skills || {}, ci = clamp((y | 0), 0, N - 1) * N + clamp((x | 0), 0, N - 1), locT = W.tempAt ? W.tempAt(ci) : S.air;
+      if (sk.clothes && A.gear.coat && (locT < 11 || S.air < 11)) extra.wear = { k: 'coat', face };
+      else if (sk.capes && A.gear.cape && (locT < 16 || S.precip > 0)) extra.wear = { k: 'cape', face };
+      if (!extra.item && !babies.has(id)) {
+        let gk = '';
+        if (a.job === 'hunter' || pose === 'creep' || (s && (s.fx === 'hunt' || s.hunt))) gk = sk.bow ? 'bow' : (sk.thrower || sk.hunt) ? 'spear' : '';
+        else if (pose === 'fish' || a.job === 'fisher') gk = sk.harpoons ? 'harpoon' : '';
+        else if (a.job === 'farmer' || W.field[ci]) gk = sk.sickle ? 'sickle' : '';
+        else if (a.job === 'gatherer' || (s && s.fx === 'dig')) gk = sk.gather ? 'stick' : '';
+        if (gk && A.gear[gk]) extra.gear = { k: gk, face };
+      }
+    }
     const d = put(im, wx, wy - lift, Object.assign(extra, { y: wy,
       shadow: { x: wx,
         y: wy,
@@ -2345,6 +2475,7 @@ function frame(t) {
   if (NEWLOOK) castShadows(z, tod);
   draws.sort((p, q) => p.y - q.y);
   const wind = S.precip > 0 ? 2 : 1;
+  const GEAR_OFF = { cape: [2, 13], coat: [2, 13], bow: [12, 12], spear: [12, 7], harpoon: [12, 7], sickle: [15, 16], stick: [14, 17] };
   for (const d of draws) {
     if (d.shadow && !d.dead && !NEWLOOK && cam.z / dpr >= 0.35) {
       cx.fillStyle = d.shadow.lifted ? 'rgba(20,30,20,.2)' : 'rgba(20,30,20,.34)';
@@ -2370,6 +2501,16 @@ function frame(t) {
       else if (d.sway >= 0) drawSway(im, d, wind);
       else cx.drawImage(d.img, d.x, d.top);
       if (d.lit) { cx.globalAlpha = al * Math.min(1, dark * 1.4); cx.drawImage(d.lit, d.x, d.top); }
+      if (d.wear && A.gear && A.gear[d.wear.k]) {
+        const gi = A.gear[d.wear.k][d.wear.face], of = GEAR_OFF[d.wear.k], sc = Math.min(1, h / 42), bw = 28 * sc, bx0 = d.x + (w - bw) / 2;
+        const gw = Math.round(gi.width * sc), gh = Math.round(gi.height * sc), gx = d.wear.face === 'r' ? Math.round(bx0 + of[0] * sc) : Math.round(bx0 + bw - of[0] * sc - gw);
+        cx.globalAlpha = al; cx.drawImage(gi, gx, Math.round(d.top + of[1] * sc + (d.sq || 0)), gw, gh);
+      }
+      if (d.gear && A.gear && A.gear[d.gear.k]) {
+        const gi = A.gear[d.gear.k][d.gear.face], of = GEAR_OFF[d.gear.k], sc = Math.min(1, h / 42), bw = 28 * sc, bx0 = d.x + (w - bw) / 2;
+        const gw = Math.round(gi.width * sc), gh = Math.round(gi.height * sc), gx = d.gear.face === 'r' ? Math.round(bx0 + of[0] * sc) : Math.round(bx0 + bw - of[0] * sc - gw);
+        cx.globalAlpha = al; cx.drawImage(gi, gx, Math.round(d.top + of[1] * sc + (d.sq || 0)), gw, gh);
+      }
       cx.globalAlpha = 1;
     }
     if (d.cart) { const ci = d.cart === 'r' ? A.cart : A.cartL; cx.drawImage(ci, d.cart === 'r' ? d.x - ci.width + 6 : d.x + w - 6, d.top + h - ci.height + 2); }
@@ -2379,7 +2520,7 @@ function frame(t) {
     if (d.peek) {
       let n = 0;
       n += hidHomeGrazer.get(d.peek.home) || 0;
-      if (n && ((t / 2200 + d.peek.home) | 0) % 3 !== 0) cx.drawImage(A.peek, Math.round(d.peek.x - 5), Math.round(d.peek.y - 4));
+      if (n && ((t / 2200 + d.peek.home) | 0) % 3 !== 0) cx.drawImage(A.peek, Math.round(d.peek.x - A.peek.width / 2), Math.round(d.peek.y - A.peek.height + 3));
     }
     if (d.eyes) {
       let n = 0;
@@ -2862,7 +3003,9 @@ let openFire = null, pleaIds = new Set();
       if (a.age >= a.d.mature) grown++;
       if (a.job) jobs[a.job] = (jobs[a.job] || 0) + 1;
     }
-    const ideas = W.ideas(), known = ideas.filter(q => q.known).map(q => W.KNACKS && W.KNACKS[q.k] && !W.IDEAS[q.k] ? W.KNACKS[q.k].word : q.k).concat(['herd'].filter(k => T0.skills[k]));
+    const ideas = W.ideas(), known = ideas.filter(q => q.known).map(q => ({ k: q.k, w: W.KNACKS && W.KNACKS[q.k] && !W.IDEAS[q.k] ? W.KNACKS[q.k].word : q.k })).concat(T0.skills.herd ? [{ k: 'herd', w: 'herd' }] : []);
+    const knTag = (k, w) => { const src = ideaIcon(k), lbl = (L.pt ? L.idea(k, w) : w).replace(/[<>&]/g, ''); return '<span class="knChip">' + (src ? '<img class="uiIcon" src="' + src + '" alt="">' : '') + '<span>' + lbl + '</span></span>'; };
+    const chrLine = e => { const ck = chronKey(e.text), src = ck ? ideaIcon(ck) : ''; return '<span class="chrRow">' + (src ? '<img class="uiIcon" src="' + src + '" alt="">' : '') + '<span class="chrTxt"><span style="opacity:.65">Year ' + Math.floor(e.t) + '.</span> ' + e.text.replace(/[<>&]/g, '') + '</span></span>'; };
     const WANT = Object.assign({ cold: 'cold',
       hunger: 'hunger',
       spoil: 'food rotting',
@@ -2891,14 +3034,13 @@ let openFire = null, pleaIds = new Set();
           return '<p><b>Ledger</b></p><table style="border-collapse:collapse;font-size:inherit">' + row('People', L.people) + row('Homes', L.homes) + row('Buildings', L.buildings) + row('Being built', L.building) + row('Food', L.food) + row('Goods', L.goods)
             + row('Food a head, by roof', L.wealth || {}) + row('Know herbs', L.herbs || {}) + (L.bands && L.bands.length ? '<tr><td style="vertical-align:top;padding-right:8px"><b>Other peoples</b></td><td>' + L.bands.map(b => b.name.replace(/[<>&]/g, '') + ': <b>' + b.people + '</b>, ' + b.dist + ' tiles off, ' + b.feeling + (b.wed ? ', ' + b.wed + ' married across' : '') + (b.raids ? ', ' + b.raids + ' raids' : '')).join('<br>') + '</td></tr>' : '') + row('Kept beasts', L.beasts) + row('Wild', L.wild) + row('Land', L.land) + row(L.godName ? 'Faith in ' + L.godName.replace(/[<>&]/g, '') : 'Faith', L.faith) + (L.counsel && L.counsel.length ? '<tr><td style="vertical-align:top;padding-right:8px"><b>Counsel</b></td><td>' + L.counsel.map(k => ({ spare: 'leave the young trees', cut: 'cut what is needed', apart: 'live further apart', nothing: 'no answer to the fever', high: 'keep to high ground', stay: 'stay by the water' }[k] || k)).join(', ') + '</td></tr>' : '') + '</table>'; })()
       /* the chronicle: the firsts of this people, and what has passed between peoples, newest last */
-      + (() => { const ev = S.log.filter(e => (e.first && e.band === (S.watch || 0)) || e.band === -1).slice(-14); if (!ev.length) return ''; return '<p><b>Chronicle</b><br>' + ev.map(e => '<span style="opacity:.65">Year ' + Math.floor(e.t) + '.</span> ' + e.text.replace(/[<>&]/g, '')).join('<br>') + '</p>'; })()
+      + (() => { const ev = S.log.filter(e => (e.first && e.band === (S.watch || 0)) || e.band === -1).slice(-14); if (!ev.length) return ''; return '<p><b>Chronicle</b>' + ev.map(chrLine).join('') + '</p>'; })()
       + '<p><b>Trades</b><br>' + (Object.keys(jobs).length ? Object.keys(jobs).map(k => jobs[k] + ' ' + k + (jobs[k] > 1 ? 's' : '')).join(', ') : 'none: every hand is needed for food') + '</p>'
       /* F6: every place of work standing, and who works there */
       + (() => { const wp = W.workplaces ? W.workplaces() : []; if (!wp.length) return ''; const nm = l => l.length > 3 ? l.slice(0, 3).join(', ') + ' and ' + (l.length - 3) + ' more' : l.join(', ');
           return '<p><b>Places of work</b><br>' + wp.map(w => (w.job ? w.place + ' (' + w.job + 's)' : 'the ' + w.place) + ': ' + (w.workers.length ? nm(w.workers) : '<i>nobody</i>')).join('<br>') + '</p>'; })()
-      + '<p><b>Worked out so far</b><br>' + (known.join(', ') || 'only what they came with') + '</p>'
-      + (near.length && !(W.opt && W.opt.invent === 'hand') ? '<p><b>Would come, if the want grew</b><br>' + near.map(q => q.k + ' (from ' + WANT[q.need] + ', ' + Math.min(99,
-          Math.round(100 * T0.need[q.need] / q.at)) + '%)').join('<br>') + '</p>' : '');
+      + '<p><b>Worked out so far</b>' + (known.length ? '<span class="knList">' + known.map(q => knTag(q.k, q.w)).join('') + '</span>' : '<br>only what they came with') + '</p>'
+      + (near.length && !(W.opt && W.opt.invent === 'hand') ? '<p><b>Would come, if the want grew</b>' + near.map(q => { const src = ideaIcon(q.k); return '<span class="chrRow">' + (src ? '<img class="uiIcon" style="width:18px;height:18px" src="' + src + '" alt="">' : '') + '<span class="chrTxt">' + q.k + ' (from ' + WANT[q.need] + ', ' + Math.min(99, Math.round(100 * T0.need[q.need] / q.at)) + '%)</span></span>'; }).join('') + '</p>' : '');
   };
   if (el && btn) {
     btn.onclick = () => {
@@ -2939,7 +3081,7 @@ function deckPlace() {
   cv.style.width = ''; cv.style.height = '';
   document.documentElement.style.setProperty('--deck', h + 'px'); document.documentElement.style.setProperty('--deckw', w + 'px');
 }
-function deckSay(text, how) { const m = document.getElementById('dMsg'); if (!m) return; m.textContent = text; m.className = ''; void m.offsetWidth; m.className = how || ''; deckMsgT = Date.now(); }
+function deckSay(text, how, k) { const m = document.getElementById('dMsg'); if (!m) return; m.className = ''; void m.offsetWidth; m.className = how || ''; setBanner(m, text, k); deckMsgT = Date.now(); }
 function deckTry(need, have) {
   chronicle();   /* older news out first, so the line of this idea can be kept out of the news below */
   const r = W.G.combine(need, have); deckSel = null;
@@ -2951,8 +3093,9 @@ function deckTry(need, have) {
   let say = r.say || 'Nothing comes of it.';
   if (L.pt) say = r.ok ? L.t('Learned: %1!', L.idea(r.k)) : r.weak ? L.t('Not felt yet: %1. Help them more, and the most trusting will learn ahead.', L.needWord(need, '')) : r.known ? L.t('They know that already.') : r.early ? L.t('Not yet: something must come first.') : r.beyond ? L.t('That belongs to an age after wood.') : L.t('Nothing comes of it.');
   if (!r.ok && !r.weak && deckMiss[need] >= 3) { const q = W.combos().needs.find(o => o.k === need && o.ready); if (q) { const h = W.combos().haves.find(o => o.k === q.hint); if (h) say += L.t(' They keep looking at the %1.', L.have(h.k, h.word.replace(/^an? /, ''))); } }
+  if (r.ok) { logSeen = S.log.length; takeEvents(true); }   /* the fire's showing is taken first, so the line can say whether they will try it */
   if (r.ok && L.pt && visionFx && now - visionFx.t < 200 && visionFx.what) say += ' ' + L.t(visionFx.acts ? 'They saw it in the fire, and will not wait to try it.' : 'They saw it in the fire, and fear what showed it.');
-  deckSay(say, r.ok ? 'ok' : 'no');
+  deckSay(say, r.ok ? 'ok' : 'no', r.ok ? r.k : '');
   if (r.ok) { logSeen = S.log.length; takeEvents(true); showSeen(); const rec = recOf(r.id), x = rec ? rec.x : r.x + 0.5, y = rec ? rec.y : r.y + 0.5; if (!(visionFx && now - visionFx.t < 200)) glide = { wx: isoX(x, y), wy: isoY(x, y) - 30, z: clamp(Math.max(cam.z, dpr * 1.8), minZ(), maxZ()) };
     /* where the idea took hold: a ring of gold on the ground as the view arrives, a few sparks, arms raised */
     setTimeout(() => ripples.push({ x: isoX(x, y), y: isoY(x, y), t: now, gold: 1 }), 400); if (speed) burst(x, y, 'sparkle', 14); if (rec) rec.cheer = now + 400;
