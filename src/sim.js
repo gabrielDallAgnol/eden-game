@@ -859,7 +859,7 @@ function create(seed, opt) {
     const owes = new Map(); if (T.debts) for (const key in T.debts) { const from = +key.slice(0, key.indexOf('>')); let l = owes.get(from); if (!l) owes.set(from, l = []); l.push(key); }
     for (const q of T.sites) {
       if (!q.members) { if (q.larder > 0) moveFood(q, 'larder', T, 'store', q.larder); continue; }
-      { const room = { tent: 4, hut: 6, house: 8 }[q.was || q.kind] || 6;            // too many under one roof: the eldest grown child with no partner goes to make a place of their own
+      { const room = (BUILDINGS[q.was || q.kind] || {}).holds || 6;            // too many under one roof: the eldest grown child with no partner goes to make a place of their own
         if (q.members > room && S.tickNo % TPY === 5) {
           const out = P.filter(b => b.house === q.id && b.age >= WED + 1 && !b.partner && [b.mom, b.dad].some(id => {
             const par = id && S.byId.get(id);
@@ -1788,9 +1788,15 @@ function create(seed, opt) {
      (roof), whether people sleep in it (room), the idea it needs, what it is rebuilt into once that is known, and how many
      lattice lots it takes. Behaviour reads these rows, not the kind's name. */
   const BUILDINGS = {
-    tent:  { lots: 1, stages: [{ wood: 2, stone: 0 }], roof: 0.52, room: true, needsIdea: null, next: 'hut' },
-    hut:   { lots: 1, stages: [{ wood: 2, stone: 0 }, { wood: 2, stone: 0 }], roof: 0.4, room: true, needsIdea: 'hut', next: 'house' },
-    house: { lots: 1, stages: [{ wood: 2, stone: 1 }, { wood: 2, stone: 1 }, { wood: 2, stone: 1 }], roof: 0.3, room: true, needsIdea: 'house', next: null },
+    /* THE LADDER OF ROOFS, lowest first: each is warmer and holds more than the one before. A household rebuilds its roof as the next one up that
+       its people know how to raise (a step whose know-how is missing is passed over). also: a knack needed besides the idea (lashing poles wants
+       cord; a sunk floor wants the knack of digging pits). big: a roof for a large household only (this many under it), whatever the weather */
+    tent:  { lots: 1, stages: [{ wood: 2, stone: 0 }], roof: 0.52, room: true, needsIdea: null, next: 'aframe', holds: 4 },
+    aframe: { lots: 1, stages: [{ wood: 3, stone: 0 }], roof: 0.47, room: true, needsIdea: null, also: 'cord', after: 'tent', next: 'hut', holds: 5 },   /* after: the knack of the roof below it (the shelter is a knack, not an idea) */
+    hut:   { lots: 1, stages: [{ wood: 2, stone: 0 }, { wood: 2, stone: 0 }], roof: 0.4, room: true, needsIdea: 'hut', next: 'pithouse', holds: 6 },
+    pithouse: { lots: 1, stages: [{ wood: 2, stone: 1 }, { wood: 2, stone: 1 }], roof: 0.35, room: true, needsIdea: 'hut', also: 'pits', next: 'house', holds: 7 },
+    house: { lots: 1, stages: [{ wood: 2, stone: 1 }, { wood: 2, stone: 1 }, { wood: 2, stone: 1 }], roof: 0.3, room: true, needsIdea: 'house', next: 'longhouse', holds: 8 },
+    longhouse: { lots: 1, stages: [{ wood: 3, stone: 1 }, { wood: 3, stone: 1 }, { wood: 3, stone: 1 }], roof: 0.28, room: true, needsIdea: 'house', big: 7, next: null, holds: 14 },
     well:  { lots: 1, stages: [{ wood: 1, stone: 2 }, { wood: 1, stone: 2 }], roof: 0.7, room: false, needsIdea: 'well', next: null, gives: 'water' },
     fence: { lots: 0, stages: [{ wood: 1, stone: 0 }], roof: 0.7, room: false, needsIdea: 'palisade', next: null },   /* per stake, driven where the lattice's edge runs */
     /* F3: the common store is kept in the best of these that stands; keeps is the share of each kind's rotting that still happens there */
@@ -1872,8 +1878,19 @@ function create(seed, opt) {
       if (water[j] || T.ditch[j] || field[j] || T.sites.some(q => q.x === x && q.y === y)) continue; const d = Math.max(Math.abs(fx - x), Math.abs(fy - y)) + (dx && dy ? 0.01 : 0) + 0.3 * Math.hypot(fx - x, fy - y) / N; if (d < bd) { bd = d; bj = j; } }   /* always nearer the field: no wandering */
     return bj;
   }
-  const best = () => ROOMS.find(k => (!BUILDINGS[k].needsIdea || S.tribe.skills[BUILDINGS[k].needsIdea]) && (k !== 'tent' || S.tribe.skills.tent));
+  const knownKind = k => { const K = BUILDINGS[k], sk = S.tribe.skills; return !!K && (!K.needsIdea || !!sk[K.needsIdea]) && (!K.also || !!sk[K.also]) && (!K.after || !!sk[K.after]) && (k !== 'tent' || !!sk.tent); };
+  /* a new roof is the best they know how to raise, the large-household kinds aside */
+  const best = () => ROOMS.find(k => !BUILDINGS[k].big && knownKind(k));
   const NEXT = {}; for (const k in BUILDINGS) if (BUILDINGS[k].next) NEXT[k] = BUILDINGS[k].next;
+  const LADDER = ROOMS.slice().reverse(), rankOf = k => LADDER.indexOf(k);
+  /* the next roof up for this household: the nearest step above its own that its people know, and that suits its size */
+  const nextOf = q => { for (let k = NEXT[q.kind]; k; k = NEXT[k]) { const K = BUILDINGS[k]; if (knownKind(k) && (!K.big || (q.members || 0) >= K.big)) return k; } return ''; };
+  /* UPGRADES. A household rebuilds its own roof as the next one up when it has felt the cold under the old one (or, for a roof for many, when it
+     is that many), can feed itself meanwhile, and nobody is living on a floor above. Each household sees to its own: several go up at once */
+  const UP_COLD = 0.12;
+  const canRebuild = q => !!q && isHome(q) && !q.upon && raised(q) && !q.lifted && !!nextOf(q) && !S.tribe.sites.some(u => u.upon === q.id);
+  const wantsRebuild = q => { if (!canRebuild(q) || !(q.members > 0) || (q.larder || 0) < q.members * 0.6) return false; const K = BUILDINGS[nextOf(q)]; return K.big ? true : q.cold > UP_COLD; };
+  function beginRebuild(q) { const T = S.tribe, k = nextOf(q); if (!k) return false; q.was = q.kind; q.kind = k; q.stage = 0; q.work = 0; q.part = 0; q.wood *= RUBBLE_WOOD; q.stone *= RUBBLE_STONE; q.qtrips = 0; q.lake = T.floodSeen && bank[I(q.x, q.y)] > 0.5; hsArr = null; S.stat.rebuilds = (S.stat.rebuilds || 0) + 1; return true; }
   // The plot. Close to the middle of the camp but not in it (the fire and the stores keep that), with room between it and the
   // next roof, on dry open ground for choice. The bank, where the first flood comes, is left alone, except by those who live
   // off the water: a fisher's household builds right at the edge, on posts, and the flood passes under.
@@ -2022,6 +2039,8 @@ function create(seed, opt) {
     if (a && T.vision && T.vision.begun) { const V = T.vision, v = S.byId.get(V.id), joins = a.id === V.id || (v && v.alive && (friend(a, v) || kin(a, v))) || (a.trust || 0) > 0.3;
       if (joins) { if (V.what === 'bridge') { if (T.bridge && !T.bridge.done) return T.bridge; } else if (V.what === 'fence') { if (T.wall && !T.wall.done) return T.wall; }
         else { const vs = can.find(q => q.id === V.site); if (vs) return vs; } } }
+    /* their own roof before anyone else's: one already being rebuilt, or one that is now to be */
+    if (a && a.house) { const mine = can.find(q => q.id === a.house); if (mine) return mine; const h = homeSite(a); if (h && wantsRebuild(h) && beginRebuild(h)) return h; }
     let s = a ? can.find(q => folk().some(b => b.house === q.id && b !== a && (friend(a, b) || kin(a, b)))) : null; if (!s) s = can[0]; if (s) return s;          // finish what is begun
     const homes = T.sites.filter(isHome);
     if (homes.length < households() && best()) {                                                  // a household without a roof
@@ -2048,9 +2067,8 @@ function create(seed, opt) {
       for (const [k, short] of [['pen', S.agents.some(b => b.alive && b.tame)], ['kiln', T.pots < roofs], ['smithy', T.tools < hands], ['workshop', T.cartsMade < beasts],
         ['masonsyard', T.sites.some(q => q.kind === 'house')], ['healerhouse', folk().some(b => b.age > 40)], ['limekiln', T.floodSeen && T.sites.some(q => q.kind === 'house')], ['tallyhouse', Object.keys(T.debts || {}).length > 8], ['dairy', mixOf(T, 'store').milk > 1], ['hall', true], ['shrine', T.dead > 0 && !T.sites.some(q => q.kind === 'church')],
         ['church', T.skills.masonry && T.sites.some(q => q.kind === 'shrine' && raised(q)) && folk().filter(b => b.grief > 0.2).length > 6]]) if (short && T.skills[BUILDINGS[k].needsIdea] && !T.sites.some(q => q.kind === k)) return choosePlot(k, null); }
-    s = homes.filter(q => !q.upon && NEXT[q.kind] && T.skills[NEXT[q.kind]] && raised(q) && q.cold > 0.12 && (q.larder
-        || 0) >= q.members * 0.6).sort((p, q) => q.cold - p.cold)[0];   // something better is known: the household that has felt the cold most, and can feed itself meanwhile, rebuilds first
-    if (s) { s.was = s.kind; s.kind = NEXT[s.kind]; s.stage = 0; s.wood *= RUBBLE_WOOD; s.stone *= RUBBLE_STONE; s.qtrips = 0; s.lake = T.floodSeen && bank[I(s.x, s.y)] > 0.5; return s; }
+    s = homes.filter(wantsRebuild).sort((p, q) => q.cold - p.cold)[0];   // something better is known: with nothing else to do, a free hand helps the household that has felt the cold most
+    if (s && beginRebuild(s)) return s;
     return null;
   }
   // with a cart and a beast to draw it, one trip brings what took two
@@ -2086,8 +2104,13 @@ function create(seed, opt) {
     if (s.kind === 'well') { T.well = true; tell('The people have dug a well. The fields need not wait for rain.'); }
     else if (first && isHome(s)) tell({ tent: 'A tent of hides is up: the first roof in the valley.',
       hut: 'The first hut stands, timber and thatch.',
+      aframe: 'The first lodge stands: poles lashed together at the top with cord, and covered over.',
+      pithouse: 'The first pit house: a floor dug knee-deep, and a low roof of poles and turf over it.',
+      longhouse: 'The first longhouse stands: room under one roof for a whole kindred.',
       house: 'The first true house stands, timber on a footing of stone.' }[s.kind] + (s.lake ? ' It stands on posts at the water\'s edge.' : ''));
-    S.fx.push({ kind: 'hut', by, n: T.huts + (rebuilt ? 0 : 1) });
+    /* a new roof, or a better one, gladdens those who live under it */
+    let whose = ''; if (isHome(s)) for (const b of folk()) if (b.house === s.id || b.id === s.forId) { b.joy = Math.min(1, (b.joy === undefined ? 0.5 : b.joy) + 0.15); if (!whose && b.age >= GROWN) whose = b.name; }
+    S.fx.push({ kind: 'hut', by, n: T.huts + (rebuilt ? 0 : 1), id: s.id, x: s.x, y: s.y, what: s.kind, from: rebuilt || '', who: whose, first });
   }
   function construct(a) {
     const T = S.tribe, s = plotFor(a); if (!s) return false;
@@ -2364,7 +2387,7 @@ function create(seed, opt) {
   // Ideas. Nothing is discovered because time has passed or because there are many people. A thing is worked out when the want
   // of it has been felt for long enough (cold nights, rotted stores, wolves among the houses, backs bent under loads) and when
   // what it takes is lying at hand. Each line: the want, how much of it, the means, and what is said when it comes.
-  const made = (T, kind) => T.sites.some(q => (q.kind === kind && raised(q)) || q.was === kind);
+  const made = (T, kind) => { const r = rankOf(kind); return T.sites.some(q => (q.kind === kind && raised(q)) || q.was === kind || (r >= 0 && ((rankOf(q.kind) > r && raised(q)) || rankOf(q.was) > r))); };   /* a better roof standing means the lesser was made on the way to it */
   const tameGrown = () => S.agents.some(b => b.alive && b.tame && b.age >= b.d.mature * 0.75);
   /* MATRIX STEP 1 AND 2: what lies at hand, read from the land by fixed counts (no chance in any of it, so asking never moves the random stream) */
   const oxGrown = () => S.agents.some(b => b.alive && b.tame && b.sp === 'cow' && b.age >= b.d.mature * 0.75);
@@ -2613,7 +2636,8 @@ function create(seed, opt) {
   const visionWord = w => VISION_WORD[w] || w;
   function visionWhat(k) {
     const T = S.tribe; if (k === 'bridge') return 'bridge'; if (k === 'palisade') return 'fence';
-    for (const b in BUILDINGS) { const K = BUILDINGS[b]; if (b === 'fence' || K.needsIdea !== k) continue; if (K.room || !T.sites.some(q => q.kind === b)) return b; }
+    for (const b in BUILDINGS) { const K = BUILDINGS[b]; if (b === 'fence' || K.needsIdea !== k || K.big || (K.also && !T.skills[K.also])) continue; if (K.room || !T.sites.some(q => q.kind === b)) return b; }
+    for (const b in BUILDINGS) { const K = BUILDINGS[b]; if (K.room && K.also === k && (!K.needsIdea || T.skills[K.needsIdea]) && (!K.after || T.skills[K.after])) return b; }   /* a knack that makes a roof possible (cord: the lodge; pits: the pit house) */
     return '';
   }
   function showVision(k, who) {
@@ -2637,9 +2661,9 @@ function create(seed, opt) {
     } else if (V.what === 'fence') { if (!T.wall || T.wall.done) planWall(); if (!T.wall || T.wall.done) return false; V.begun = S.tickNo; V.x = T.x; V.y = T.y; }
     else { const K = BUILDINGS[V.what]; if (!K) { T.vision = null; return false; }
       if (K.room) { /* a better roof: their own is rebuilt first; with none of their own to rebuild, a plot is taken; else the coldest roof of the kind before it */
-        const own = homeSite(a), fits = q => q && isHome(q) && !q.upon && raised(q) && NEXT[q.kind] === V.what;
+        const own = homeSite(a), fits = q => canRebuild(q) && nextOf(q) === V.what;
         const old = fits(own) ? own : own ? T.sites.filter(fits).sort((p, q) => (q.cold || 0) - (p.cold || 0))[0] : null;
-        if (old) { s = old; s.was = s.kind; s.kind = NEXT[s.kind]; s.stage = 0; s.wood *= RUBBLE_WOOD; s.stone *= RUBBLE_STONE; s.qtrips = 0; s.lake = T.floodSeen && bank[I(s.x, s.y)] > 0.5; hsArr = null; }
+        if (old) { s = old; beginRebuild(s); }
         else if (!own) s = choosePlot(V.what, a); }
       else s = choosePlot(V.what, null);
       if (!s) { if (!K.room || !homeSite(a)) T.lotReach = Math.min(N, T.lotReach + PITCH / 4); return false; }   /* no lot in reach: look further next time, as for any plot */ V.site = s.id; V.begun = S.tickNo; V.x = s.x; V.y = s.y; a.buildOn = s.id; }
@@ -2785,7 +2809,7 @@ function create(seed, opt) {
     for (const k in N_) if (k !== 'danger') N_[k] *= 0.85;
     for (const q of T.sites) { q.cold *= 0.85; q.hunger *= 0.85; }                                 // what is no longer felt is forgotten
     // names for what the place has become: said, never used to decide anything
-    const homes = T.sites.filter(live), houses = homes.filter(q => q.kind === 'house' && raised(q)).length;
+    const homes = T.sites.filter(live), houses = homes.filter(q => rankOf(q.kind) >= rankOf('house') && raised(q)).length;
     const lvl = houses >= 8 && S.popPeople >= 30 ? 3 : houses >= 2 && T.well ? 2 : homes.some(q => (q.was || q.kind) !== 'tent') ? 1 : 0;
     if (lvl > T.level) tell(['', 'The camp has become a hamlet, strung along a beaten track.', 'The hamlet has become a village.', 'The village has become a town.'][lvl]); T.level = lvl;
     const beasts = S.agents.filter(b => b.alive && b.tame && b.age >= b.d.mature * 0.75).length;
@@ -3042,7 +3066,7 @@ function create(seed, opt) {
     {
       const lv = T.sites.filter(live);
       T.huts = lv.length;
-      T.roof = lv.length ? lv.reduce((q, w) => q + ((BUILDINGS[w.was || w.kind] || {}).roof || 0.7) * (T.skills.daub && ((w.was || w.kind) === 'hut' || (w.was || w.kind) === 'house') ? 0.85 : 1), 0) / lv.length - (standing('masonsyard') ? 0.05 : 0) : 0.7;   /* walls of dressed stone, while the yard stands */
+      T.roof = lv.length ? lv.reduce((q, w) => q + ((BUILDINGS[w.was || w.kind] || {}).roof || 0.7) * (T.skills.daub && rankOf(w.was || w.kind) >= rankOf('hut') ? 0.85 : 1), 0) / lv.length - (standing('masonsyard') ? 0.05 : 0) : 0.7;   /* walls of dressed stone, while the yard stands */
       if (S.tickNo % TPY === 3) {
         reckonYear(); settlePits();
         townLife();
@@ -3514,6 +3538,7 @@ function create(seed, opt) {
       if (!folks) return null;
       if (x === T.x && y === T.y) return { k: 'fire', x, y };
       { const s = buildSite(x, y); if (s) { sawHand(x, y); return handWork(s); } }
+      { const st = T.sites.find(q => BUILDINGS[q.kind] && q.kind !== 'fence' && !q.upon && raised(q) && Math.abs(q.x - x) <= 1 && Math.abs(q.y - y) <= 1); if (st) return { k: 'site', id: st.id, kind: st.kind, x: st.x, y: st.y }; }   /* a standing building is only looked at */
       if (Math.max(Math.abs(x - T.x), Math.abs(y - T.y)) <= 1) return { k: 'fire', x: T.x, y: T.y };
       if (field[i] && T.sown && !T.resting) {
         if (!(T.cropWarm > 5.6 * REAP_FROM)) return { k: 'green', x, y };
@@ -3561,6 +3586,20 @@ function create(seed, opt) {
         return ''; });
       handFor(p => p.about === b.id || (p.kind === 'pet' && !b.d.people && b.d.mass < 1 && !b.d.eats.meat && cheb(S.byId.get(p.who) || { x: -99, y: -99 }, b) <= 2)); },
     answer(text) { return settleAsk(text); },
+    /* WHAT A BUILDING IS, for the card shown when it is touched: who lives or works there, what it holds, how far along it is, and what it could
+       become (the next roof up, and what stands between them and it). Reads only; changes nothing */
+    site(id) { const B = S.tribes.find(b => b.sites.some(q => q.id === id)); if (!B) return null; return inBand(B, () => { const T = S.tribe, q = T.sites.find(u => u.id === id), K = BUILDINGS[q.kind]; if (!K) return null;
+      const P = folk(), up = raised(q), home = isHome(q), L = up ? { wood: 0, stone: 0 } : siteLack(q), food = {}; if (home && (q.larder || 0) > 0.05) { const m = mixOf(q, 'larder'); for (const g of FOODS) if (m[g] > 0.05) food[g] = Math.round(m[g] * 10) / 10; }
+      const o = { id, kind: q.kind, was: q.was || '', raised: up, stage: q.stage, stages: K.stages.length, part: q.part || 0, lackWood: L.wood, lackStone: L.stone, home, x: q.x, y: q.y,
+        people: P.filter(b => b.house === id || T.sites.some(u => u.upon === id && b.house === u.id)).sort((a, b) => b.age - a.age).map(b => ({ id: b.id, name: b.name, age: Math.floor(b.age) })), holds: K.holds || 0, floors: 1 + T.sites.filter(u => u.upon === id && raised(u)).length,
+        larder: Math.round((q.larder || 0) * 10) / 10, food, fuel: Math.round((q.fuel || 0) * 10) / 10, cold: q.cold || 0, short: home && q.members > 0 && (q.larder || 0) < q.members * 0.6,
+        work: K.work || '', workers: K.work ? P.filter(b => b.job === K.work).map(b => b.name) : [], makes: K.makes || '', forName: (() => { const f = q.forId && S.byId.get(q.forId); return f && f.alive ? f.name : ''; })(), next: '', nextState: '', later: '', laterNeeds: [] };
+      if (home && (up || q.was)) { const nk = up ? nextOf(q) : '';
+        if (nk) { o.next = nk; o.nextState = !canRebuild(q) ? 'floor' : BUILDINGS[nk].big || q.cold > UP_COLD ? ((q.larder || 0) >= (q.members || 0) * 0.6 ? 'ready' : 'hungry') : 'content'; }
+        /* the step after that they cannot take yet, and what is wanting for it */
+        for (let k = NEXT[up ? q.kind : q.kind]; k; k = NEXT[k]) { const N2 = BUILDINGS[k]; if (k === nk) continue; if (knownKind(k)) { if (N2.big && (q.members || 0) < N2.big) { o.later = k; o.laterNeeds = ['big:' + N2.big]; break; } continue; }
+          o.later = k; if (N2.needsIdea && !T.skills[N2.needsIdea]) o.laterNeeds.push(N2.needsIdea); if (N2.after && !T.skills[N2.after]) o.laterNeeds.push(N2.after); if (N2.also && !T.skills[N2.also]) o.laterNeeds.push(N2.also); break; } }
+      return o; }); },
     /* what is asked at the fire just now, in the band being watched: who, their words, where the trouble is, and how many days they will go on hoping */
     pleas() { return inBand(S.tribes[S.watch || 0] || S.tribe, () => (S.tribe.pleas || []).map(p => { const a = S.byId.get(p.who), R = PLEAS[p.kind]; if (!a || !R) return null;
       return { id: p.id, who: a.id, name: a.name, kind: p.kind, want: p.want, say: R.say(p, a), x: p.x, y: p.y, left: Math.max(0, R.wait - (S.tickNo - p.since) / (DAY || 4)), about: p.about || 0, site: p.site || 0, home: p.home || 0, helped: !!p.hand }; }).filter(Boolean)); },
@@ -3575,6 +3614,9 @@ function create(seed, opt) {
       /* timber or stone (or a whole tree) set down on a plot being built goes into the build; set on the ford where a bridge is being laid, into the bridge */
       { const kind = h.k === 'tree' ? 'wood' : h.k === 'pile' ? h.kind : '', amt = h.k === 'tree' ? h.amt * WOOD_PER_STAND : h.amt;
         if ((kind === 'wood' || kind === 'stone') && S.popPeople) { const bs = buildSite(x, y); if (bs) return handSupply(bs, kind, amt, x, y);
+          /* set at the door of a roof whose people know a better one: the rebuilding is begun with it (unless that house has asked for firewood: then it is fuel) */
+          { const up = Math.max(Math.abs(x - T.x), Math.abs(y - T.y)) > 1 ? T.sites.find(q => canRebuild(q) && Math.abs(q.x - x) <= 1 && Math.abs(q.y - y) <= 1) : null;
+            if (up && !(T.pleas || []).some(p => p.want === 'wood' && p.home === up.id) && beginRebuild(up)) { S.stat.handRebuilds = (S.stat.handRebuilds || 0) + 1; handSupply(up, kind, amt, x, y); handSeen(x, y, a => a.house === up.id ? 'gift' : '', a => a.house === up.id); return 'rebuild'; } }
           const br = T.bridge; if (kind === 'wood' && br && !br.done && (Math.max(Math.abs(br.ax - x), Math.abs(br.ay - y)) <= 1 || br.tiles.includes(i))) { const put = Math.min(amt, br.need - br.wood); br.wood += put; if (amt - put > 0.01) T.wood += amt - put; S.stat.handHauled = (S.stat.handHauled || 0) + put;
             if (br.wood >= br.need) { br.done = true; T.bridged[br.key] = true; tell('A bridge of logs now crosses the water where people waded every day.'); handSeen(x, y, a => near(a, 8) ? 'gift' : ''); return 'bridged'; } handSeen(x, y); return 'laid'; } } }
       if (h.k === 'pile') {

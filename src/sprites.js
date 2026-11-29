@@ -270,8 +270,7 @@ S.apply = function (A, h) {
   A.houseArch = {};
   for (const [ak, sk] of [['longhouse', 'house_longhouse'], ['pithouse', 'house_pithouse'], ['aframe', 'house_aframe']]) if (S.meta[sk]) {
     const im = one(sk), sn = snowOn(im), entry = { img: im, snow: sn, lit: litWin(im), snowLit: litWin(sn) };
-    A.houseArch[ak] = entry;
-    A.houseVar.push(entry);
+    A.houseArch[ak] = entry;   /* each is a roof of its own kind now (the lodge, the pit house, the longhouse), no longer one more look of a house */
   }
 
   /* Wood Age & Beyond-Wood isometric buildings: loaded at 1:1 native pixels (zero fractional mixels) */

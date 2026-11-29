@@ -95,6 +95,26 @@
     'Set logs or stone on the plot, then touch it to put it up.': 'Solte toras ou pedra no lote, depois toque para erguer.',
     'Hold a deer or a cow and set it down at the pen.': 'Segure um cervo ou uma vaca e solte no curral.', 'Hold a rabbit and set it down beside the child.': 'Segure um coelho e solte ao lado da criança.',
     'Hold a tree and set it down by their door.': 'Segure uma árvore e solte perto da porta deles.',
+    /* the ladder of roofs, a building's card, a building finished */
+    'lodge': 'a tenda de varas', 'bridge': 'a ponte', 'fence': 'a cerca', "mason's yard": 'o canteiro de pedra', 'smithy': 'a forja', 'lime kiln': 'o forno de cal', 'church': 'a igreja',
+    '%1 has a better roof: the %2 is rebuilt as %3.': '%1 tem um teto melhor: em vez de %2, agora é %3.', 'A better roof: the %1 is rebuilt as %2.': 'Um teto melhor: em vez de %1, agora é %2.',
+    'Built: %1 stands, for %2.': 'Pronto: %1 está de pé, para %2.', 'Built: %1 stands.': 'Pronto: %1 está de pé.',
+    'Set down at their door: they know a better roof, and have begun to rebuild this one. Touch it to help put it up.': 'Deixado na porta: eles conhecem um teto melhor e começaram a reconstruir este. Toque para ajudar a erguer.',
+    '%1 living under this roof': '%1 pessoas morando sob este teto', '%1 floors': '%1 andares',
+    'Being rebuilt from %1: stage %2 of %3. They live in it meanwhile.': 'Em reconstrução (era %1): etapa %2 de %3. Eles continuam morando aqui.',
+    'Going up: stage %1 of %2.': 'Em obra: etapa %1 de %2.', 'It is for %1.': 'É para %1.',
+    'It wants %1 before it can go higher. Hold a pile of it, or a whole tree, and set it down here.': 'Falta: %1 para subir mais. Segure uma pilha, ou uma árvore inteira, e solte aqui.',
+    'What it needs is on the plot. Touch it to put your strength to it.': 'O material já está no lote. Toque para ajudar com a sua força.',
+    'Lives here: %1.': 'Moram aqui: %1.', 'Room for %1.': 'Cabem %1.', 'Nobody lives here now.': 'Ninguém mora aqui agora.',
+    'Larder: %1': 'Despensa: %1', 'empty': 'vazia', 'short of food': 'falta comida', 'firewood: %1': 'lenha: %1', 'they have felt the cold here': 'passaram frio aqui',
+    'grain': 'grãos', 'meat': 'carne', 'fish': 'peixe', 'fruit and roots': 'frutas e raízes', 'greens': 'verduras', 'milk': 'leite', 'cheese': 'queijo', 'pots': 'potes', 'tools': 'ferramentas', 'carts': 'carroças',
+    'They mean to rebuild it as %1 when hands are free. Set logs or a tree at the door to begin it now.': 'Eles querem reconstruir como %1 quando houver mãos livres. Solte toras ou uma árvore na porta para começar agora.',
+    'They know how to build %1, but are warm enough here not to bother. Set logs or a tree at the door and they will begin.': 'Eles sabem construir %1, mas estão aquecidos o bastante para não se incomodar. Solte toras ou uma árvore na porta e eles começam.',
+    'They would rebuild it as %1, but must see to food first. Set logs or a tree at the door to begin it for them.': 'Eles reconstruiriam como %1, mas precisam cuidar da comida primeiro. Solte toras ou uma árvore na porta para começar por eles.',
+    'They know how to build %1, but another household lives on the floor above.': 'Eles sabem construir %1, mas outra família mora no andar de cima.',
+    'After that: %1. Wanting for it: %2.': 'Depois disso: %1. Falta para isso: %2.', 'It could become %1. Wanting for it: %2.': 'Pode virar %1. Falta para isso: %2.',
+    'This is the best roof they can build in this age.': 'Este é o melhor teto que eles podem construir nesta era.',
+    'Works here: %1.': 'Trabalham aqui: %1.', 'Nobody works here yet.': 'Ninguém trabalha aqui ainda.', 'Makes: %1.': 'Faz: %1.',
     'Year %1': 'Ano %1', 'spring': 'primavera', 'summer': 'verão', 'autumn': 'outono', 'winter': 'inverno', 'Town': 'Vila', '%1 people': '%1 pessoas', '%1 roofs': '%1 tetos', '%1 roof': '%1 teto', '%1 of %2 ideas known': '%1 de %2 ideias conhecidas'
   };
   const fill = (s, a) => s.replace(/%(\d)/g, (m, i) => a[i - 1] === undefined ? '' : a[i - 1]);
