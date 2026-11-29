@@ -56,6 +56,15 @@ body.intro #side,body.intro #news,body.intro #deck{visibility:hidden}#intro{tran
 #when[data-season=spring]{box-shadow:inset 0 -3px 0 #e7a3c3,0 2px 0 rgba(59,43,31,.5)}#when[data-season=summer]{box-shadow:inset 0 -3px 0 #8cc45a,0 2px 0 rgba(59,43,31,.5)}#when[data-season=autumn]{box-shadow:inset 0 -3px 0 #d9822b,0 2px 0 rgba(59,43,31,.5)}#when[data-season=winter]{box-shadow:inset 0 -3px 0 #a9cde6,0 2px 0 rgba(59,43,31,.5)}
 #when.turn{animation:turn 1.6s ease-out}@keyframes turn{0%{background:var(--gold);transform:scale(1.08)}}
 #know{width:min(330px,calc(100vw - 16px));max-height:calc(100% - var(--deck,0px) - 60px - env(safe-area-inset-top));overscroll-behavior:contain}#know p{border-top:1px dashed rgba(59,43,31,.3);padding-top:7px}
+.uiIcon{image-rendering:pixelated;image-rendering:crisp-edges;object-fit:contain;flex:none;vertical-align:middle}
+.knList{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.knChip{display:inline-flex;align-items:center;gap:4px;background:rgba(59,43,31,.08);border:1px solid rgba(91,70,50,.32);border-radius:5px;padding:2px 6px 2px 4px;font-size:11.5px;line-height:1.15}
+.knChip .uiIcon{width:20px;height:20px}
+.chrRow{display:flex;align-items:flex-start;gap:6px;margin-top:4px}
+.chrRow .uiIcon{width:22px;height:22px;margin-top:1px;background:rgba(59,43,31,.07);border-radius:4px;padding:1px}
+.chrRow .chrTxt{min-width:0;flex:1}
+#news.hasIcon{display:flex;align-items:center;gap:8px;text-align:left}#news .uiIcon{width:28px;height:28px}
+#dMsg.hasIcon{display:flex;align-items:center;gap:7px}#dMsg .uiIcon{width:26px;height:26px}
 @media (prefers-reduced-motion:reduce){.card,#dMsg,#news,#when{animation:none!important;transition:none!important}}
 </style></head><body class="intro">
 <canvas id="cv"></canvas>

@@ -977,7 +977,8 @@ function wantProps() {
       if (sk.store && !sk.granary) putKn('cache', 'store', store.x + 1.3, store.y + 1.6);
       if (sk.cord) putKn('cord', 'cord', store.x - 2.3, store.y + 0.3);
       if (sk.quern) putKn('quern', 'quern', store.x + 1.5, store.y - 1.4);
-      if (sk.clothes || sk.needle) putKn('tanning', 'clothes', camp.x + 2.4, camp.y + 1.2);
+      if (sk.clothes) putKn('tanning', 'clothes', camp.x + 2.4, camp.y + 1.2);
+      if (sk.needle) putKn('needle', 'needle', camp.x + 1.7, camp.y + 2.1);
       if (sk.capes) putKn('capes', 'capes', camp.x - 2.4, camp.y - 1.5);
       if (sk.daub) putKn('daub', 'daub', camp.x + 2.7, camp.y - 1.4);
       if (sk.gather) putKn('gather', 'gather', store.x + 0.4, store.y + 2.2);
@@ -1831,12 +1832,90 @@ function usePower(dtMs) {
 }
 
 // ================================================================== chronicle: a few words when something big happens
+/* Tight-cropped, cached 1:1 pixel-art thumbnail URLs for ideas & knacks (used in Town panel, Chronicle rows, and discovery banners) */
+const iconCache = new WeakMap();
+function iconUrl(im) {
+  if (!im || !im.width || !im.height) return '';
+  let u = iconCache.get(im); if (u !== undefined) return u;
+  u = '';
+  try {
+    const w = im.width, h = im.height, tc = mkC(w, h), tx = tc.getContext('2d', { willReadFrequently: true });
+    tx.drawImage(im, 0, 0);
+    const d = tx.getImageData(0, 0, w, h).data;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 16) {
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    if (x1 >= x0) {
+      const bw = x1 - x0 + 1, bh = y1 - y0 + 1, sz = Math.max(bw, bh) + 2;
+      const oc = mkC(sz, sz), ox = oc.getContext('2d');
+      ox.imageSmoothingEnabled = false;
+      ox.drawImage(tc, x0, y0, bw, bh, Math.floor((sz - bw) / 2), Math.floor((sz - bh) / 2), bw, bh);
+      u = oc.toDataURL();
+    }
+  } catch (e) { u = ''; }
+  iconCache.set(im, u); return u;
+}
+function ideaSprite(k) {
+  if (!k) return null;
+  if (A.knack && A.knack[k]) return A.knack[k];
+  const m = {
+    fire: A.fire && A.fire[0], nightfire: (A.struct && A.struct.watch_fire) || (A.fire && A.fire[0]),
+    tent: A.tent, hut: A.hut, house: A.house, masonry: A.masonsyard || A.house,
+    farm: A.grainCrop && A.grainCrop[3], plough: A.workshop, pottery: A.kiln, granary: A.granary,
+    well: A.well, spring: A.well, irrigation: (A.grainCrop && A.grainCrop[2]) || A.well,
+    palisade: A.fenceX, wheel: A.cart, tools: A.smithy || A.workshop,
+    medicine: A.healerhouse, writing: A.tallyhouse, council: A.hall, cheese: A.dairy,
+    rites: A.shrine, bridge: A.bridgeX, midden: (A.struct && A.struct.midden) || A.grave,
+    concrete: A.limekiln || A.masonsyard, herd: A.pen,
+    fish: (A.struct && A.struct.pier) || (A.knack && A.knack.nets),
+    hunt: A.knack && A.knack.thrower, grave: A.grave,
+    herb: A.fern && A.fern[0] && A.fern[0].plain
+  };
+  return m[k] || null;
+}
+function ideaIcon(k) { return iconUrl(ideaSprite(k)); }
+const CHRON_MATCH = [
+  ['cord', /twist cord/], ['tar', /people have tar/], ['daub', /woven rods, drying hard/],
+  ['clothes', /Hides cut to the body/], ['capes', /twined into capes/], ['needle', /bored through at one end: a needle/],
+  ['harenets', /strung across the runs/], ['nets', /knotted into a net/], ['harpoons', /barbed points and set on shafts/],
+  ['quern', /between a flat stone and a round one/], ['oven', /buried with the food in a pit/],
+  ['sickle', /Flint blades set in a curved haft/], ['thrower', /antler hook to throw the spear/],
+  ['bow', /springy stave strung with cord/], ['pits', /sealed with earth\. (?:Grain|They keep)/],
+  ['ferment', /wrapped in skins, and left to sour/], ['smoke', /smoke their food/], ['store', /people have a cache/],
+  ['flake', /make sharp stones/], ['gather', /dig for food/], ['grave', /bury their dead/],
+  ['tent', /shelters of branches/], ['fish', /the people fish\./], ['spring', /drink from running water/],
+  ['nightfire', /keep a fire through the night/], ['fire', /[Tt]he people have fire\.|taken fire for themselves/],
+  ['hunt', /the people hunt\./], ['hut', /learned to build huts|have built huts/],
+  ['house', /build in timber|bigger house/], ['masonry', /^Masonry\./], ['farm', /begun to sow|learned to sow/],
+  ['plough', /^Plough\./], ['pottery', /^Pottery\./], ['granary', /^Granary\./],
+  ['well', /dig a well|have a well/], ['irrigation', /^Irrigation\./], ['palisade', /^Palisade\./],
+  ['wheel', /built a cart/], ['tools', /^Tools\./], ['medicine', /^Medicine\./],
+  ['writing', /^Writing\.|Notches cut along a bone/], ['council', /will meet, and one they all trust/],
+  ['cheese', /^Cheese\./], ['rites', /keep their dead|keep the dead|burial ground/],
+  ['bridge', /^Bridge\.|lashed together with cord and laid across/], ['midden', /carry their waste away/],
+  ['concrete', /^Concrete\./], ['herb', /found a use for something that grows near/]
+];
+function chronKey(t) {
+  if (!t) return '';
+  for (let i = 0; i < CHRON_MATCH.length; i++) if (CHRON_MATCH[i][1].test(t)) return CHRON_MATCH[i][0];
+  return '';
+}
+function setBanner(el, text, k) {
+  const src = k ? ideaIcon(k) : '';
+  el.classList.toggle('hasIcon', !!src);
+  if (src) {
+    const img = document.createElement('img'); img.className = 'uiIcon'; img.src = src; img.alt = '';
+    const sp = document.createElement('span'); sp.textContent = text;
+    el.replaceChildren(img, sp);
+  } else el.textContent = text;
+}
 const say = (() => {
   const el = document.getElementById('news'), q = []; let h = 0, at = -1e9, cur = null;
   const next = () => { clearTimeout(h); cur = q.shift(); if (!cur) { el.style.opacity = 0; h = 0; return; }
-    el.textContent = cur.t; el.classList.toggle('first', !!cur.first); el.style.opacity = 1; at = Date.now(); h = setTimeout(next, cur.first ? 9000 : 6500); };
+    setBanner(el, cur.t, cur.k || (cur.first ? chronKey(cur.t) : '')); el.classList.toggle('first', !!cur.first); el.style.opacity = 1; at = Date.now(); h = setTimeout(next, cur.first ? 9000 : 6500); };
   /* one line at a time, each long enough to read; three wait at most, the oldest gives way; what the hand does is said at once */
-  return (t, first, urgent) => { if (!t) return; if (urgent) q.length = 0; else if (q.length > 2) q.shift(); q.push({ t, first });
+  return (t, first, urgent, k) => { if (!t) return; if (urgent) q.length = 0; else if (q.length > 2) q.shift(); q.push({ t, first, k });
     if (!h || urgent) return next(); clearTimeout(h); h = setTimeout(next, Math.max(0, at + (cur && cur.first ? 5000 : 2800) - Date.now())); };
 })();
 let logSeen = 0, hadPeople = true, hadFlood = false;
@@ -2719,7 +2798,9 @@ function showWho(a, text) { if (!a || !a.d.people) return; drawFace(whoBox.query
       if (a.age >= a.d.mature) grown++;
       if (a.job) jobs[a.job] = (jobs[a.job] || 0) + 1;
     }
-    const ideas = W.ideas(), known = ideas.filter(q => q.known).map(q => W.KNACKS && W.KNACKS[q.k] && !W.IDEAS[q.k] ? W.KNACKS[q.k].word : q.k).concat(['herd'].filter(k => T0.skills[k]));
+    const ideas = W.ideas(), known = ideas.filter(q => q.known).map(q => ({ k: q.k, w: W.KNACKS && W.KNACKS[q.k] && !W.IDEAS[q.k] ? W.KNACKS[q.k].word : q.k })).concat(T0.skills.herd ? [{ k: 'herd', w: 'herd' }] : []);
+    const knTag = (k, w) => { const src = ideaIcon(k), lbl = (L.pt ? L.idea(k, w) : w).replace(/[<>&]/g, ''); return '<span class="knChip">' + (src ? '<img class="uiIcon" src="' + src + '" alt="">' : '') + '<span>' + lbl + '</span></span>'; };
+    const chrLine = e => { const ck = chronKey(e.text), src = ck ? ideaIcon(ck) : ''; return '<span class="chrRow">' + (src ? '<img class="uiIcon" src="' + src + '" alt="">' : '') + '<span class="chrTxt"><span style="opacity:.65">Year ' + Math.floor(e.t) + '.</span> ' + e.text.replace(/[<>&]/g, '') + '</span></span>'; };
     const WANT = Object.assign({ cold: 'cold',
       hunger: 'hunger',
       spoil: 'food rotting',
@@ -2748,14 +2829,13 @@ function showWho(a, text) { if (!a || !a.d.people) return; drawFace(whoBox.query
           return '<p><b>Ledger</b></p><table style="border-collapse:collapse;font-size:inherit">' + row('People', L.people) + row('Homes', L.homes) + row('Buildings', L.buildings) + row('Being built', L.building) + row('Food', L.food) + row('Goods', L.goods)
             + row('Food a head, by roof', L.wealth || {}) + row('Know herbs', L.herbs || {}) + (L.bands && L.bands.length ? '<tr><td style="vertical-align:top;padding-right:8px"><b>Other peoples</b></td><td>' + L.bands.map(b => b.name.replace(/[<>&]/g, '') + ': <b>' + b.people + '</b>, ' + b.dist + ' tiles off, ' + b.feeling + (b.wed ? ', ' + b.wed + ' married across' : '') + (b.raids ? ', ' + b.raids + ' raids' : '')).join('<br>') + '</td></tr>' : '') + row('Kept beasts', L.beasts) + row('Wild', L.wild) + row('Land', L.land) + row(L.godName ? 'Faith in ' + L.godName.replace(/[<>&]/g, '') : 'Faith', L.faith) + (L.counsel && L.counsel.length ? '<tr><td style="vertical-align:top;padding-right:8px"><b>Counsel</b></td><td>' + L.counsel.map(k => ({ spare: 'leave the young trees', cut: 'cut what is needed', apart: 'live further apart', nothing: 'no answer to the fever', high: 'keep to high ground', stay: 'stay by the water' }[k] || k)).join(', ') + '</td></tr>' : '') + '</table>'; })()
       /* the chronicle: the firsts of this people, and what has passed between peoples, newest last */
-      + (() => { const ev = S.log.filter(e => (e.first && e.band === (S.watch || 0)) || e.band === -1).slice(-14); if (!ev.length) return ''; return '<p><b>Chronicle</b><br>' + ev.map(e => '<span style="opacity:.65">Year ' + Math.floor(e.t) + '.</span> ' + e.text.replace(/[<>&]/g, '')).join('<br>') + '</p>'; })()
+      + (() => { const ev = S.log.filter(e => (e.first && e.band === (S.watch || 0)) || e.band === -1).slice(-14); if (!ev.length) return ''; return '<p><b>Chronicle</b>' + ev.map(chrLine).join('') + '</p>'; })()
       + '<p><b>Trades</b><br>' + (Object.keys(jobs).length ? Object.keys(jobs).map(k => jobs[k] + ' ' + k + (jobs[k] > 1 ? 's' : '')).join(', ') : 'none: every hand is needed for food') + '</p>'
       /* F6: every place of work standing, and who works there */
       + (() => { const wp = W.workplaces ? W.workplaces() : []; if (!wp.length) return ''; const nm = l => l.length > 3 ? l.slice(0, 3).join(', ') + ' and ' + (l.length - 3) + ' more' : l.join(', ');
           return '<p><b>Places of work</b><br>' + wp.map(w => (w.job ? w.place + ' (' + w.job + 's)' : 'the ' + w.place) + ': ' + (w.workers.length ? nm(w.workers) : '<i>nobody</i>')).join('<br>') + '</p>'; })()
-      + '<p><b>Worked out so far</b><br>' + (known.join(', ') || 'only what they came with') + '</p>'
-      + (near.length && !(W.opt && W.opt.invent === 'hand') ? '<p><b>Would come, if the want grew</b><br>' + near.map(q => q.k + ' (from ' + WANT[q.need] + ', ' + Math.min(99,
-          Math.round(100 * T0.need[q.need] / q.at)) + '%)').join('<br>') + '</p>' : '');
+      + '<p><b>Worked out so far</b>' + (known.length ? '<span class="knList">' + known.map(q => knTag(q.k, q.w)).join('') + '</span>' : '<br>only what they came with') + '</p>'
+      + (near.length && !(W.opt && W.opt.invent === 'hand') ? '<p><b>Would come, if the want grew</b>' + near.map(q => { const src = ideaIcon(q.k); return '<span class="chrRow">' + (src ? '<img class="uiIcon" style="width:18px;height:18px" src="' + src + '" alt="">' : '') + '<span class="chrTxt">' + q.k + ' (from ' + WANT[q.need] + ', ' + Math.min(99, Math.round(100 * T0.need[q.need] / q.at)) + '%)</span></span>'; }).join('') + '</p>' : '');
   };
   if (el && btn) {
     btn.onclick = () => {
@@ -2796,7 +2876,7 @@ function deckPlace() {
   cv.style.width = ''; cv.style.height = '';
   document.documentElement.style.setProperty('--deck', h + 'px'); document.documentElement.style.setProperty('--deckw', w + 'px');
 }
-function deckSay(text, how) { const m = document.getElementById('dMsg'); if (!m) return; m.textContent = text; m.className = ''; void m.offsetWidth; m.className = how || ''; deckMsgT = Date.now(); }
+function deckSay(text, how, k) { const m = document.getElementById('dMsg'); if (!m) return; m.className = ''; void m.offsetWidth; m.className = how || ''; setBanner(m, text, k); deckMsgT = Date.now(); }
 function deckTry(need, have) {
   chronicle();   /* older news out first, so the line of this idea can be kept out of the news below */
   const r = W.G.combine(need, have); deckSel = null;
@@ -2808,7 +2888,7 @@ function deckTry(need, have) {
   let say = r.say || 'Nothing comes of it.';
   if (L.pt) say = r.ok ? L.t('Learned: %1!', L.idea(r.k)) : r.weak ? L.t('Not felt yet: %1. Help them more, and the most trusting will learn ahead.', L.needWord(need, '')) : r.known ? L.t('They know that already.') : r.early ? L.t('Not yet: something must come first.') : r.beyond ? L.t('That belongs to an age after wood.') : L.t('Nothing comes of it.');
   if (!r.ok && !r.weak && deckMiss[need] >= 3) { const q = W.combos().needs.find(o => o.k === need && o.ready); if (q) { const h = W.combos().haves.find(o => o.k === q.hint); if (h) say += L.t(' They keep looking at the %1.', L.have(h.k, h.word.replace(/^an? /, ''))); } }
-  deckSay(say, r.ok ? 'ok' : 'no');
+  deckSay(say, r.ok ? 'ok' : 'no', r.ok ? r.k : '');
   if (r.ok) { logSeen = S.log.length; takeEvents(true); showSeen(); const rec = recOf(r.id), x = rec ? rec.x : r.x + 0.5, y = rec ? rec.y : r.y + 0.5; glide = { wx: isoX(x, y), wy: isoY(x, y) - 30, z: clamp(Math.max(cam.z, dpr * 1.8), minZ(), maxZ()) };
     /* where the idea took hold: a ring of gold on the ground as the view arrives, a few sparks, arms raised */
     setTimeout(() => ripples.push({ x: isoX(x, y), y: isoY(x, y), t: now, gold: 1 }), 400); if (speed) burst(x, y, 'sparkle', 14); if (rec) rec.cheer = now + 400;

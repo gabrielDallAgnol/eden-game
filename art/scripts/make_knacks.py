@@ -502,6 +502,34 @@ def make_knack_gather():
     return cv.to_image()
 
 
+def make_knack_needle():
+    """Sewing work-block with a folded buckskin hide, a pale curved bone needle threaded with sinew, and a tiny bone awl."""
+    cv = IsoCanvas(42, 34, ox=21, oy=22)
+    # Low flat wooden sewing block / lap board
+    cv.box(-9, 9, -6, 6, 0, 4.2,
+           lambda tu, tz, u, v, z: WOOD_L[1] if tz > 0.35 else WOOD_L[2],
+           lambda tv, tz, u, v, z: WOOD_R[1],
+           lambda tu, tv, u, v, z: WOOD_T[0] if (tu + tv) < 0.9 else WOOD_T[1], bias=0.1)
+    # Folded warm tanned buckskin swatch resting on the board
+    cv.box(-6.5, 6.0, -4.0, 4.2, 4.2, 6.2,
+           lambda tu, tz, u, v, z: HIDE_L[0] if tz > 0.3 else HIDE_L[1],
+           lambda tv, tz, u, v, z: HIDE_R[0],
+           lambda tu, tv, u, v, z: HIDE_L[0] if (tu < 0.55) else HIDE_L[1], bias=0.25)
+    # Crisp pale ivory bone needle lying diagonally across the hide (eye at upper-right, sharp tip lower-left)
+    cv.line_iso((-6, 3.5, 6.8), (6, -3.5, 8.2), lambda t, u, v, z: DOOR_DARK if (0.82 < t < 0.92) else (BONE_L if t > 0.25 else BONE_M), thick=2, bias=0.5)
+    # Trailing sinew thread curving out of the needle eye onto the board
+    for i in range(18):
+        t = i / 17.0
+        ang = t * math.pi * 1.4
+        u = 6.2 + math.sin(ang) * 4.2
+        v = -3.2 + t * 8.0
+        cv.put_iso(u, v, 6.5 if t < 0.6 else 4.8, CORD_L if i % 2 == 0 else CORD_D, bias=0.55)
+    # Small bone awl tucked beside the board
+    cv.line_iso((-10, -2, 1.5), (-4, -6, 3.5), BONE_L, thick=1, bias=0.4)
+    cv.add_outline()
+    return cv.to_image()
+
+
 # ==============================================================================
 # PART 2: 10 UPGRADED PHASE 4 SMALL ASSETS (replacing flat code-drawn art.js sprites!)
 # ==============================================================================
@@ -629,8 +657,8 @@ def make_review_sheet():
         ("Bigger-Matrix Knacks — Part 1 (cord, tar, nets, harpoons, bow, thrower, harenets, pits, cache, drying_rack)",
          ["knack_cord", "knack_tar", "knack_nets", "knack_harpoons", "knack_bow",
           "knack_thrower", "knack_harenets", "knack_pits", "knack_cache", "knack_drying_rack"]),
-        ("Bigger-Matrix Knacks — Part 2 (sickle, quern, oven, tanning, capes, ferment, flake, daub, gather)",
-         ["knack_sickle", "knack_quern", "knack_oven", "knack_tanning", "knack_capes",
+        ("Bigger-Matrix Knacks — Part 2 (sickle, quern, oven, tanning, needle, capes, ferment, flake, daub, gather)",
+         ["knack_sickle", "knack_quern", "knack_oven", "knack_tanning", "knack_needle", "knack_capes",
           "knack_ferment", "knack_flake", "knack_daub", "knack_gather"]),
         ("Upgraded Phase 4 Small Assets (burrow, den, grave, basket, woodpile 0..2, log_seat, bench, bench_carved)",
          ["prop_burrow", "prop_den", "prop_grave", "prop_basket", "prop_woodpile_0",
@@ -678,6 +706,7 @@ def main():
         "knack_quern": make_knack_quern,
         "knack_oven": make_knack_oven,
         "knack_tanning": make_knack_tanning,
+        "knack_needle": make_knack_needle,
         "knack_capes": make_knack_capes,
         "knack_ferment": make_knack_ferment,
         "knack_flake": make_knack_flake,

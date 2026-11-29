@@ -1078,5 +1078,11 @@
   "frames": 1,
   "w": 29,
   "h": 27
+ },
+ "knack_needle": {
+  "file": "knack_needle.png",
+  "frames": 1,
+  "w": 33,
+  "h": 23
  }
 }

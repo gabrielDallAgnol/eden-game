@@ -324,7 +324,7 @@ S.apply = function (A, h) {
     cord: 'knack_cord', tar: 'knack_tar', nets: 'knack_nets', harpoons: 'knack_harpoons',
     bow: 'knack_bow', thrower: 'knack_thrower', harenets: 'knack_harenets', pits: 'knack_pits',
     store: 'knack_cache', smoke: 'knack_drying_rack', sickle: 'knack_sickle', quern: 'knack_quern',
-    oven: 'knack_oven', clothes: 'knack_tanning', needle: 'knack_tanning', capes: 'knack_capes',
+    oven: 'knack_oven', clothes: 'knack_tanning', needle: 'knack_needle', capes: 'knack_capes',
     ferment: 'knack_ferment', flake: 'knack_flake', daub: 'knack_daub', gather: 'knack_gather'
   };
   A.knack = {}; A.knackSnow = {};
