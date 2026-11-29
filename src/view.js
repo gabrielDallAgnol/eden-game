@@ -1760,30 +1760,78 @@ cv.addEventListener('pointermove', e => {
 function dropHeld() {
   const r = held; held = null; if (!r) return; r.held = false; r.a.held = false;
   if (isWater(r.x, r.y)) { const q = near(r.x, r.y, 2); r.x = q.x; r.y = q.y; ripples.push({ x: isoX(r.x, r.y), y: isoY(r.x, r.y), t: now }); }
-  W.G.setDown(r.a, clamp(r.x | 0, 0, N - 1), clamp(r.y | 0, 0, N - 1)); burst(r.x, r.y, 'dust', 6); showSeen();
+  { const res = W.G.setDown(r.a, clamp(r.x | 0, 0, N - 1), clamp(r.y | 0, 0, N - 1)); if (res === 'penned') say(L.t('Set down in the pen: it is kept with the herd now.'), false, true); } burst(r.x, r.y, 'dust', 6); showSeen();
   // a moment to get its bearings, then it carries on from where it was put
   const P = new Plan(r), u = tickFrac; P.wait(u, 'idle'); P.wait(0.04, 'hop'); P.wait(0.06, 'look'); r.plan = null;
   if (r.a.d.people) { P.go(camp.x + R(-1, 1), camp.y + R(-1, 1), SPEED.person.walk); } else { const e = endOf(r.a); P.go(e.x, e.y, SPEED[kind(r.a)].walk); }
   P.done('idle'); r.si = -1; for (const s of r.plan) if (s.u1 <= u) { s.u0 = s.u1 = u; }
 }
-const up = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (act && act.id === e.pointerId) { if (held) dropHeld(); if (heldThing) dropThing(e); act = null; } };
+/* THE HAND HELPS. A touch let go at once (not held, not moved) on something that is not a person: the hand does there what one of the people would do,
+   sooner. The simulation says what came of it (W.G.tend); here it is only shown. A thing drawn tall (a house going up, a fruit tree) is found from
+   the tiles its picture covers, as when it is lifted */
+const KIND_WORD = { tent: 'shelter', hut: 'hut', house: 'house', well: 'well', storehouse: 'storehouse', granary: 'granary', kiln: 'kiln', workshop: 'workshop', pen: 'pen', healerhouse: "healer's house", tallyhouse: 'tally house', dairy: 'dairy', hall: 'hall', shrine: 'shrine', longhouse: 'longhouse', pithouse: 'pit house', aframe: 'shelter' };
+function tapAt(e) {
+  const w = toWorld(e.clientX, e.clientY), c = toCell(e.clientX, e.clientY), r = actorAt(w), T = S.tribe; let res = null;
+  if (r && !r.dead && r.a.d.people) return false;
+  if (r && !r.dead && !r.hidden) res = W.G.tend(0, 0, r.a.id);
+  else for (let d = 0; d <= 2 && !res; d++) { const x = (c.x | 0) + d, y = (c.y | 0) + d; if (x < 0 || y < 0 || x >= N || y >= N) continue; const i = y * N + x;
+    const site = S.tribes.some(B => B.sites.some(q => W.BUILDINGS[q.kind] && q.stage < W.BUILDINGS[q.kind].stages.length && Math.abs(q.x - x) <= 1 && Math.abs(q.y - y) <= 1));
+    const fireAt = S.popPeople && Math.abs(x - T.x) <= 1 && Math.abs(y - T.y) <= 1;
+    if (!(site || (W.fruit[i] > 0.1 && (d === 0 || W.tree[i] > 0.1)) || (d === 0 && (W.burn[i] > 0 || W.field[i] || fireAt)))) continue;
+    res = W.G.tend(x, y); }
+  if (!res) return false;
+  return tended(res);
+}
+function tended(res) {
+  const x = res.x + 0.5, y = res.y + 0.5, n1 = v => v >= 10 ? Math.round(v) : Math.round(v * 10) / 10, kw = L.t(KIND_WORD[res.kind] || res.kind || 'building'), hut = res.id ? huts.find(q => q && q.id === res.id) : null;
+  if (res.k === 'fire') return typeof openFire === 'function' ? openFire() : false;
+  const pop = (item, n) => { if (pops.length < 40) pops.push({ x, y, t: now, item, n: '+' + n1(n) }); };
+  switch (res.k) {
+    case 'pick': pop('basket', res.amt); burst(x, y, 'sparkle', 4); say(res.home ? L.t('Picked, and set down at the door of those who asked.') : L.t('Picked, and set down in the store by the fire.'), false, true); break;
+    case 'reap': if (pops.length < 40) pops.push({ x, y, t: now, grain: n1(res.grain), veg: n1(res.veg) }); burst(x, y, 'dust', 5); say(L.t('Reaped before the frost or the deer could have it: it is in their larder.'), false, true); break;
+    case 'green': say(L.t('The crop is not ripe enough to cut yet.'), false, true); break;
+    case 'bare': say(L.t('Nothing left standing on this lot.'), false, true); break;
+    case 'milk': pop('basket', res.amt); say(L.t('Milked: a pail for the store. It will not keep long.'), false, true); break;
+    case 'dry': say(L.t('She has been milked today.'), false, true); break;
+    case 'thin': say(L.t('She is too thin to give milk.'), false, true); break;
+    case 'shoo': scatterFrom(x, y, 2.5); burst(x, y, 'dust', 6); say(res.pred ? L.t('Sent running, away from the houses.') : L.t('Startled: it runs for cover.'), false, true); break;
+    case 'doused': burst(x, y, 'smoke', 8); say(L.t('The fire is beaten out.'), false, true); break;
+    case 'cleared': burst(x, y, 'dust', 10); say(L.t('The trees on the plot are down: timber for the build.'), false, true); break;
+    case 'wants': { const w = Math.ceil(res.wood - 1e-6), st = Math.ceil(res.stone - 1e-6);
+      say(L.t('The %1 wants %2 before it can go higher. Hold a pile of it, or a tree, and set it down here.', kw, [w > 0 ? L.t(w === 1 ? '%1 log' : '%1 logs', w) : '', st > 0 ? L.t(st === 1 ? '%1 stone' : '%1 stones', st) : ''].filter(Boolean).join(L.t(' and '))), false, true); if (hut) hut.wantT = now; break; }
+    case 'build': if (hut) hut.workedAt = now; burst(x, y, 'dust', 4); say(L.t('The %1 goes up under your hand.', kw), false, true); break;
+    case 'stage': if (hut) hut.workedAt = now; burst(x, y, 'dust', 8); say(L.t('The %1 is a stage higher.', kw), false, true); break;
+    case 'raised': syncHuts(); { const h2 = huts.find(q => q && q.id === res.id); if (h2) h2.workedAt = now; } say(L.t('The %1 stands.', kw), false, true); break;
+    default: return false;
+  }
+  try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) { /* no matter */ }
+  syncHuts(); takeEvents(true); reconcile(); repaintCells((x | 0) - 2, (y | 0) - 2, (x | 0) + 2, (y | 0) + 2); showSeen(); lastTap = -1e9; tappedT = now;
+  return true;
+}
+let tappedT = -1e9;
+const up = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (act && act.id === e.pointerId) { if (held) dropHeld(); if (heldThing) dropThing(e);
+    else if (e.type === 'pointerup' && tool === 'hand' && act.pan && !act.moved && !paused && now - act.t0 < HOLD_MS) tapAt(e); act = null; } };
 /* those who saw the hand just now show what they made of it: a heart for a want answered, fear for harm, the hand for a wonder */
 function showSeen() { let w = 0; for (const r of actors.values()) { const a = r.a; if (!a.d.people || r.dead || a.sawT !== S.tickNo || !a.sawHow) continue; const b = a.sawHow === 'gift' ? 'love' : a.sawHow === 'harm' ? 'afraid' : 'hand'; a.sawHow = ''; if (b === 'hand' && w++ >= 5) continue; r.bub = b; r.bubT = now + Math.random() * 500; } }
 function dropThing(e) {
   const ht = heldThing; heldThing = null; const c = toCell(Math.min(e.clientX, (cv.clientWidth || innerWidth) - 1), Math.min(e.clientY, (cv.clientHeight || innerHeight) - 1)), x = clamp(c.x | 0, 0, N - 1), y = clamp(c.y | 0, 0, N - 1), res = W.G.drop(ht.h, x, y);
   const SAY = { store: 'Set down by the fire: it is the village\'s now.', spark: 'Stone on stone: a spark, and the dry grass has caught.', fire: 'Fire, set down.', out: 'The fire is out in the water.', doused: 'The water has put the fire out.',
-    wet: 'Water on the ground.', tree: 'The tree stands where it was put.', logs: 'The tree has come down as logs.', site: 'Set down on the nearest free lot.', back: 'There is no free lot there: it is back where it stood.' };
+    wet: 'Water on the ground.', tree: 'The tree stands where it was put.', logs: 'The tree has come down as logs.', site: 'Set down on the nearest free lot.', back: 'There is no free lot there: it is back where it stood.',
+    laid: L.t('Laid on the plot: it is in the build now.'), stage: L.t('Laid, and put up: the building is a stage higher.'), raised: L.t('The last of it is up. It stands.'), beside: L.t('The plot has enough of that for now: it lies beside it.'), bridged: L.t('The last log is laid. The bridge is open.'),
+    larder: L.t('Set down at their door: it is in their larder.'), hearth: L.t('Set down at their door: split for their hearth.') };
   if (SAY[res]) say(SAY[res], false, true);
   if (res === 'spark' || res === 'fire') { burst(c.x, c.y, 'ember', 12); burst(c.x, c.y, 'smoke', 8); scatterFrom(c.x, c.y, 3); for (let i = 0; i < N * N; i++) if (W.burn[i] > 0) scar[i] = 1; }
   else if (res === 'wet' || res === 'doused') burst(c.x, c.y, 'splash', 8, { vy: -0.03, max: 350 }); else if (res === 'out' || res === 'water') ripples.push({ x: isoX(c.x, c.y), y: isoY(c.x, c.y), t: now });
   else burst(c.x, c.y, 'dust', 6);
   if (res === 'site' || res === 'back') { syncLots(); syncHuts(); startPaint(); }
+  if (res === 'laid' || res === 'stage' || res === 'raised') { syncHuts(); for (const q of huts) if (q && Math.abs(q.x - x) <= 1.6 && Math.abs(q.y - y) <= 1.6) q.workedAt = now; }
+  if (res === 'bridged') { syncCrossings(); startPaint(); }
   takeEvents(true); reconcile(); repaintCells(x - 3, y - 3, x + 3, y + 3); showSeen();
   for (const p of props.values()) if (p.born === now) { p.born = now - 1100; p.pop = now; }   /* set down whole, with a small bounce, not faded in */
 }
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.15 : 0.87); }, { passive: false });
-let lastTap = 0; cv.addEventListener('click', e => { if (now - lastTap < 320 && tool === 'hand') zoomAt(e.clientX, e.clientY, 1.8); lastTap = now; });
+let lastTap = 0; cv.addEventListener('click', e => { if (now - tappedT < 500) { lastTap = -1e9; return; } if (now - lastTap < 320 && tool === 'hand') zoomAt(e.clientX, e.clientY, 1.8); lastTap = now; });   /* a touch that helped is not half of a double touch to come closer */
 // creatures near a sudden blow run from it
 function scatterFrom(x, y, rad) {
   for (const r of actors.values()) {
@@ -2391,10 +2439,10 @@ function frame(t) {
   /* harvest: what each household brought in, rising from its fields and fading */
   for (let k = pops.length - 1; k >= 0; k--) { const p = pops[k], age = (now - p.t) / 3000; if (age > 1) { pops.splice(k, 1); continue; } if (age < 0) continue;
     const wx = isoX(p.x, p.y), wy = isoY(p.x, p.y) - 10 - age * 26; cx.globalAlpha = age < 0.75 ? 1 : (1 - age) * 4;
-    const parts = []; if (p.grain > 0) parts.push(['grain', p.grain]); if (p.veg > 0) parts.push(['veg', p.veg]);
-    parts.forEach(([g, n], i) => { const im = g === 'grain' ? (A.grainCrop && A.grainCrop[3]) : (A.crop && A.crop[2]), ox = (i - (parts.length - 1) / 2) * 24;
+    const parts = []; if (p.grain > 0) parts.push(['grain', p.grain]); if (p.veg > 0) parts.push(['veg', p.veg]); if (p.item) parts.push([p.item, p.n]);
+    parts.forEach(([g, n], i) => { const im = g === 'grain' ? (A.grainCrop && A.grainCrop[3]) : g === 'veg' ? (A.crop && A.crop[2]) : A.item[g], ox = (i - (parts.length - 1) / 2) * 24; if (typeof n === 'number') n = '+' + n; else { cx.font = 'bold 8px monospace'; cx.lineWidth = 2; cx.strokeStyle = '#2a1c16'; cx.fillStyle = '#fff3c4'; if (im) cx.drawImage(im, Math.round(wx + ox - 14), Math.round(wy - 12)); cx.strokeText(n, Math.round(wx + ox + 1), Math.round(wy)); cx.fillText(n, Math.round(wx + ox + 1), Math.round(wy)); return; }
       if (im) cx.drawImage(im, Math.round(wx + ox - 14), Math.round(wy - 12), 14, 14 * im.height / im.width);
-      cx.font = 'bold 8px monospace'; cx.lineWidth = 2; cx.strokeStyle = '#2a1c16'; cx.fillStyle = g === 'grain' ? '#f6d16b' : '#b8e07a'; cx.strokeText('+' + n, Math.round(wx + ox + 1), Math.round(wy)); cx.fillText('+' + n, Math.round(wx + ox + 1), Math.round(wy)); });
+      cx.font = 'bold 8px monospace'; cx.lineWidth = 2; cx.strokeStyle = '#2a1c16'; cx.fillStyle = g === 'grain' ? '#f6d16b' : '#b8e07a'; cx.strokeText(n, Math.round(wx + ox + 1), Math.round(wy)); cx.fillText(n, Math.round(wx + ox + 1), Math.round(wy)); });
     cx.globalAlpha = 1; }
   // ---- the touch of a power
   if (act && tool !== 'hand' && tool !== 'strike') {

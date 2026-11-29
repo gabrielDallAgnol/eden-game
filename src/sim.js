@@ -1465,7 +1465,7 @@ function create(seed, opt) {
         const want = (0.85 - b.e) / 1.5; let got = Math.min(want, T.hay); T.hay -= got; if (got < want && T.store > S.popPeople * 2) { const s2 = Math.min(want - got, T.store - S.popPeople * 2);   /* the people's food only when there is plenty of it */ T.store -= s2; got += s2; }
         b.e += got * 1.5; fed += got; }
       /* and the grown cows are milked: a day's milk for the common store, sweet today and sour in a few days */
-      let milk = 0; for (const b of S.agents) if (b.alive && b.tame && b.sp === 'cow' && b.age >= b.d.mature && b.e > 0.4 && cheb(b, { x: j % N, y: (j / N) | 0 }) <= 6) milk += 0.25;
+      let milk = 0; for (const b of S.agents) if (b.alive && b.tame && b.sp === 'cow' && b.age >= b.d.mature && b.e > 0.4 && b.milkT !== Math.floor(S.tickNo / (DAY || 1)) && cheb(b, { x: j % N, y: (j / N) | 0 }) <= 6) milk += 0.25;
       if (milk > 0) { addFood(T, 'store', 'milk', milk); T.milked = (T.milked || 0) + milk; if (!T.milkTold) { T.milkTold = true; tell(a.name + ' has milked the cows in the pen. There is milk in the store, and it will not keep.'); } }
       a.act = { k: 'craft', j, at: 'pen' }; sound(j % N, (j / N) | 0, 2, 'work'); return 0; }
     /* F7: a ditch dug a tile further from the well toward the fields */
@@ -2067,6 +2067,23 @@ function create(seed, opt) {
     for (const [dx, dy] of [[1, 1], [1, 0], [0, 1], [-1, 1], [1, -1], [-1, 0], [0, -1], [-1, -1]]) { const x = s.x + dx, y = s.y + dy; if (x < 0 || y < 0 || x >= N || y >= N || water[I(x, y)]) continue; const d = Math.abs(x - a.x) + Math.abs(y - a.y); if (d < bd) { bd = d; bx = x; by = y; } }
     if (bx !== a.x || by !== a.y) { walk(a.x, a.y, bx, by, 0.05); a.x = bx; a.y = by; }
   }
+  /* a building has just come to stand: what is told of it, and what follows from it (the same whoever put up the last of it) */
+  function raisedNow(s, by) {
+    const T = S.tribe;
+    const first = !T.sites.some(q => q !== s && q.kind === s.kind && raised(q)), rebuilt = s.was; s.was = '';
+    /* quarry trips per stone dwelling: first raisings against raisings again after a flood */
+    if (stageNeed(BUILDINGS[s.kind], 0, 'stone')) { if (s.flooded) { S.stat.reTrips += s.qtrips || 0; S.stat.reN++; } else if (!rebuilt) { S.stat.newTrips += s.qtrips || 0; S.stat.newN++; } }
+    s.flooded = false; s.qtrips = 0; if (s.kind === 'house' && standing('limekiln')) s.concrete = true;   /* finished with lime from the kiln: set in concrete (F7) */
+    if (s.kind === 'hall') tell('The hall is raised. Quarrels and debts are brought there now, to be heard and settled.');
+    else if (s.kind === 'shrine') tell('A shrine of stones stands at the edge of the camp, where the dead are remembered.');
+    else if (s.kind === 'church') { tell('The church is finished, stone on stone, larger than any house. The old shrine is taken down.'); for (const q of T.sites.filter(q => q.kind === 'shrine')) T.sites.splice(T.sites.indexOf(q), 1); }
+    if (s.kind === 'granary') tell('The granary stands on its posts. Grain put up there will keep through the winter.'); else if (s.kind === 'storehouse') tell('A storehouse, its pots sealed with clay. What is put by in common keeps longer now.');
+    if (s.kind === 'well') { T.well = true; tell('The people have dug a well. The fields need not wait for rain.'); }
+    else if (first && isHome(s)) tell({ tent: 'A tent of hides is up: the first roof in the valley.',
+      hut: 'The first hut stands, timber and thatch.',
+      house: 'The first true house stands, timber on a footing of stone.' }[s.kind] + (s.lake ? ' It stands on posts at the water\'s edge.' : ''));
+    S.fx.push({ kind: 'hut', by, n: T.huts + (rebuilt ? 0 : 1) });
+  }
   function construct(a) {
     const T = S.tribe, s = plotFor(a); if (!s) return false;
     if (s === T.bridge) {                                             // timber carried to the ford and laid across it, a few planks at a time
@@ -2156,21 +2173,7 @@ function create(seed, opt) {
       if (isHome(s) && mine && mine !== s && mine !== payer && (from[field] || 0) > (payer ? payer.members * 0.5 : S.popPeople * 0.3)) { const pay = Math.min(0.5, from[field] - (payer ? payer.members * 0.5 : S.popPeople * 0.3));
         if (T.coin) { const m = mixOf(from, field), c = Math.min(pay, m[T.coin]); if (c > 0) { m[T.coin] -= c; from[field] -= c; addFood(mine, 'larder', T.coin, c); T.wages = (T.wages || 0) + c; } }
         else if (pay > 0) { moveFood(from, field, mine, 'larder', pay); T.wages = (T.wages || 0) + pay; } } }
-    if (raised(s)) {
-      const first = !T.sites.some(q => q !== s && q.kind === s.kind && raised(q)), rebuilt = s.was; s.was = '';
-      /* quarry trips per stone dwelling: first raisings against raisings again after a flood */
-      if (stageNeed(BUILDINGS[s.kind], 0, 'stone')) { if (s.flooded) { S.stat.reTrips += s.qtrips || 0; S.stat.reN++; } else if (!rebuilt) { S.stat.newTrips += s.qtrips || 0; S.stat.newN++; } }
-      s.flooded = false; s.qtrips = 0; if (s.kind === 'house' && standing('limekiln')) s.concrete = true;   /* finished with lime from the kiln: set in concrete (F7) */
-      if (s.kind === 'hall') tell('The hall is raised. Quarrels and debts are brought there now, to be heard and settled.');
-      else if (s.kind === 'shrine') tell('A shrine of stones stands at the edge of the camp, where the dead are remembered.');
-      else if (s.kind === 'church') { tell('The church is finished, stone on stone, larger than any house. The old shrine is taken down.'); for (const q of T.sites.filter(q => q.kind === 'shrine')) T.sites.splice(T.sites.indexOf(q), 1); }
-      if (s.kind === 'granary') tell('The granary stands on its posts. Grain put up there will keep through the winter.'); else if (s.kind === 'storehouse') tell('A storehouse, its pots sealed with clay. What is put by in common keeps longer now.');
-      if (s.kind === 'well') { T.well = true; tell('The people have dug a well. The fields need not wait for rain.'); }
-      else if (first && isHome(s)) tell({ tent: 'A tent of hides is up: the first roof in the valley.',
-        hut: 'The first hut stands, timber and thatch.',
-        house: 'The first true house stands, timber on a footing of stone.' }[s.kind] + (s.lake ? ' It stands on posts at the water\'s edge.' : ''));
-      S.fx.push({ kind: 'hut', by: a.id, n: T.huts + (rebuilt ? 0 : 1) });
-    }
+    if (raised(s)) raisedNow(s, a.id);
     return true;
   }
   // The fence. Wolves among the houses once too often, and people who know how to set stakes, and it is begun: a ring round
@@ -2738,6 +2741,7 @@ function create(seed, opt) {
   // field belongs to a roof: the household clears the best ground near its own door, as much as its hands can work and its
   // mouths need, and what grows there goes into its own larder.
   const FIELD_YIELD = 7.8;   /* food a sown tile gives at a full harvest, per unit of growth on it */
+  const cropBoost = T => (T.carts ? 1.3 : 1) * (T.skills.plough && standing('workshop') && S.agents.some(b => b.alive && b.tame) ? 1.4 : 1) * (T.skills.sickle ? 1.15 : 1);
   function farm(dt) {
     const T = S.tribe, pop = S.popPeople; if (!T.skills.farm || !pop) return;
     const ct = tempAt(I(T.x, T.y));
@@ -2812,7 +2816,7 @@ function create(seed, opt) {
       const ripe = T.cropWarm > 5.6, frost = ct < 0;
       if ((ripe || frost) && !T.resting) {   /* fields resting after the harvest are not harvested again by the first frost */
         let dry = 0, nf = 0, got = 0; const by = new Map(T.sites.map(q => [q.id, q])), P = folk(), harvested = new Map(), gotK = { grain: 0, veg: 0 };
-        const boost = (T.carts ? 1.3 : 1) * (T.skills.plough && standing('workshop') && S.agents.some(b => b.alive && b.tame) ? 1.4 : 1) * (T.skills.sickle ? 1.15 : 1);   /* the share is made at the workshop (F7) */
+        const boost = cropBoost(T);   /* the share is made at the workshop (F7) */
         for (const i of fieldTiles()) if (field[i]) {
           nf++; if (soil[i] < 0.32) dry++;
           /* a sown tile gives three times what it did: one pair of hands on its fields grows more than it eats */
@@ -3238,6 +3242,35 @@ function create(seed, opt) {
     return T.godName; }
 
 
+  /* THE HAND AT A BUILDING. What a plot still wants before its next stage, and the hand's own strength put to it: one touch is one
+     step of a middling builder's work (HAND_WORK, planned on purpose). Nothing rises without its timber and stone on the plot */
+  /* the household that has asked the hand for a thing (a plea, below), if any has */
+  const pleaHome = want => { const T = S.tribe, p = (T.pleas || []).find(q => q.want === want && q.home); return p ? T.sites.find(q => q.id === p.home) || null : null; };
+  const HAND_WORK = 1, REAP_FROM = 0.7;   /* a lot may be reaped by the hand once its crop is seven tenths of the way to ripe */
+  const buildSite = (x, y) => S.tribe.sites.find(q => BUILDINGS[q.kind] && q.kind !== 'fence' && !raised(q) && !q.lifted && Math.abs(q.x - x) <= 1 && Math.abs(q.y - y) <= 1) || null;
+  const siteLack = s => { const K = BUILDINGS[s.kind]; return { wood: Math.max(0, stageNeed(K, s.stage, 'wood') + (s.lake ? 2 : 0) - s.wood), stone: Math.max(0, stageNeed(K, s.stage, 'stone') - s.stone) }; };
+  const theirs = s => a => a.house === s.id || a.id === s.forId;
+  function handWork(s) {
+    const T = S.tribe, K = BUILDINGS[s.kind], L = siteLack(s);
+    /* trees standing on the plot come down first, as they do under a builder's axe: the first timber for the build */
+    { let got = 0; for (let ny = -1; ny <= 1; ny++) for (let nx = -1; nx <= 1; nx++) { const j = I(s.x + nx, s.y + ny); if (water[j] || tree[j] <= 0.05) continue; got += tree[j] * WOOD_PER_STAND; tree[j] = 0; fruit[j] = 0; cut[j] = 1; }
+      if (got > 0) { const put = Math.min(got, L.wood); s.wood += put; T.wood += got - put; handSeen(s.x, s.y); return { k: 'cleared', kind: s.kind, id: s.id, x: s.x, y: s.y }; } }
+    if (L.wood > 1e-6 || L.stone > 1e-6) return { k: 'wants', kind: s.kind, id: s.id, wood: L.wood, stone: L.stone, x: s.x, y: s.y };
+    const st = K.stages[s.stage] || {}, need = STAGE_WORK * (1 + 0.25 * (st.wood || 0) + 0.35 * (st.stone || 0)); s.work = (s.work || 0) + HAND_WORK; s.handT = S.tickNo; sound(s.x, s.y, 3, 'work');
+    S.stat.handBuilt = (S.stat.handBuilt || 0) + 1;
+    if (s.work < need) { s.part = Math.min(0.99, s.work / need); handSeen(s.x, s.y); return { k: 'build', kind: s.kind, id: s.id, part: s.part, x: s.x, y: s.y }; }
+    s.work = 0; s.part = 0; s.stage++; const up = raised(s); if (up) raisedNow(s, 0);
+    handSeen(s.x, s.y, a => theirs(s)(a) ? 'gift' : '', theirs(s));   /* their own roof a stage nearer: a gift to those it is for */
+    return { k: up ? 'raised' : 'stage', kind: s.kind, id: s.id, stage: s.stage, x: s.x, y: s.y };
+  }
+  /* timber or stone set down on a plot goes into the build, as much as the next stage wants; what is over lies beside it for the builders */
+  function handSupply(s, kind, amt, x, y) {
+    const L = siteLack(s), put = Math.max(0, Math.min(amt, L[kind])); s[kind] += put; s.haulFail = -1; S.stat.handHauled = (S.stat.handHauled || 0) + put;
+    if (amt - put > 0.01) { const f = free(x, y); dropPile(f[0], f[1], kind, amt - put); }
+    if (put <= 0) { handSeen(x, y); return 'beside'; }
+    const L2 = siteLack(s); if (L2.wood > 1e-6 || L2.stone > 1e-6) { handSeen(x, y); return 'laid'; }
+    const r = handWork(s); return r.k === 'raised' ? 'raised' : r.k === 'stage' ? 'stage' : 'laid';
+  }
   const G = {
     /* put a creature down at a place (tests and scenarios): returns it */
     place(sp, x, y, age, e) { return add(sp, x, y, age === undefined ? SP[sp].mature : age, e === undefined ? 0.8 : e); },
@@ -3303,6 +3336,50 @@ function create(seed, opt) {
     /* the hand's ideas: a felt want put together with a thing at hand, in the band being watched */
     combine(need, have) { return inBand(S.tribes[S.watch || 0] || S.tribe, () => combine(need, have)); },
     pick(x, y) { return inBand(bandAt(x, y), () => G.pick0(x, y)); }, drop(h, x, y) { return inBand(h && h.k === 'site' ? S.tribes.find(B => B.sites.some(q => q.id === h.id)) || bandAt(x, y) : bandAt(x, y), () => G.drop0(h, x, y)); }, setDown(b, x, y) { return inBand(b.d.people ? S.tribes[b.band || 0] : bandAt(x, y), () => G.setDown0(b, x, y)); },
+    /* THE HAND HELPS. A touch, not a hold: at that place the hand does what one of the people would do there themselves, sooner.
+       It picks fruit that hangs, reaps a lot that is nearly ripe, milks a cow, puts its strength to a house half built, beats out
+       a fire and sends a wild beast running. Nothing is made from nothing: what is picked is gone from the bough, what is reaped
+       is gone from the harvest. Returns what was done ({ k, ... }), or null when there was nothing there to do */
+    tend(x, y, id) { const b = id ? S.byId.get(id) : null, c = b && b.alive ? b : null; return inBand(c && c.d.people ? S.tribes[c.band || 0] : bandAt(c ? c.x : x, c ? c.y : y), () => G.tend0(c ? c.x : x, c ? c.y : y, c)); },
+    tend0(x, y, b) {
+      x = clamp(x | 0, 0, N - 1); y = clamp(y | 0, 0, N - 1); const T = S.tribe, i = I(x, y), day = Math.floor(S.tickNo / (DAY || 1)), folks = S.popPeople > 0;
+      if (b && b.d.people) return null;   /* a person touched is only looked at (the view says who they are, and what they have asked) */
+      if (b && !b.d.people) {
+        if (b.tame) {
+          if (!folks || b.sp !== 'cow' || b.age < b.d.mature) return null;
+          if (b.milkT === day) return { k: 'dry', x: b.x, y: b.y }; if (!(b.e > 0.4)) return { k: 'thin', x: b.x, y: b.y };
+          b.milkT = day; addFood(T, 'store', 'milk', 0.25); T.milked = (T.milked || 0) + 0.25; S.stat.handMilked = (S.stat.handMilked || 0) + 0.25; sawHand(b.x, b.y);
+          handSeen(T.x, T.y, a => a.e < 0.45 ? 'gift' : ''); return { k: 'milk', amt: 0.25, x: b.x, y: b.y };
+        }
+        /* a wild beast, startled: it runs for cover, away from the fire. A beast of prey sent off from among the people, or a grazer out of the crop, is help to those it troubled */
+        const pred = !!b.d.eats.meat && b.d.mass > 3, j = I(b.x, b.y), crop0 = field[j] && T.sown && !T.resting ? owner[j] : 0, ox = b.x, oy = b.y, c = coverAway(b, folks ? T.x : b.x + 1, folks ? T.y : b.y + 1, 6);
+        b.fear = 1; b.fearSp = 'human'; b.mood = 'afraid'; b.hidden = false; b.act = { k: 'flee', id: 0, alarm: 1 }; stepTo(b, c.x, c.y, b.d.speed + 2); S.stat.shooed = (S.stat.shooed || 0) + 1; sawHand(ox, oy);
+        if (folks) handSeen(ox, oy, a => pred ? (Math.max(Math.abs(a.x - ox), Math.abs(a.y - oy)) <= 6 ? 'gift' : '') : crop0 && a.house === crop0 ? 'gift' : '', a => !pred && crop0 && a.house === crop0);
+        return { k: 'shoo', sp: b.sp, pred, x: ox, y: oy };
+      }
+      if (burn[i] > 0) { burn[i] = 0; sawHand(x, y); if (folks) handSeen(x, y, a => Math.max(Math.abs(a.x - x), Math.abs(a.y - y)) <= 5 ? 'gift' : ''); return { k: 'doused', x, y }; }
+      if (!folks) return null;
+      if (x === T.x && y === T.y) return { k: 'fire', x, y };
+      { const s = buildSite(x, y); if (s) { sawHand(x, y); return handWork(s); } }
+      if (Math.max(Math.abs(x - T.x), Math.abs(y - T.y)) <= 1) return { k: 'fire', x: T.x, y: T.y };
+      if (field[i] && T.sown && !T.resting) {
+        if (!(T.cropWarm > 5.6 * REAP_FROM)) return { k: 'green', x, y };
+        /* the lot round the touched tile, as far as it is the same household's: reaped a little short of ripe gives a little less */
+        const own = owner[i], h = T.sites.find(q => q.id === own) || null, k = Math.min(1, T.cropWarm / 5.6), boost = cropBoost(T), was = h ? (h.larder || 0) < (h.members || 1) : T.store < S.popPeople * 0.5, gk = { grain: 0, veg: 0 }; let got = 0;
+        area(x, y, 1, j => { if (!field[j] || owner[j] !== own || grass[j] <= 0.12) return; const kind = crop[j] ? 'veg' : 'grain', yv = flood[j] ? 0 : (grass[j] - 0.1) * FIELD_YIELD * k * boost * (crop[j] ? 0.9 : 1); grass[j] = 0.1;
+          if (h) addFood(h, 'larder', kind, yv); else addFood(T, 'store', kind, yv); if (kind === 'grain') T.hay += yv * 0.3; gk[kind] += yv; got += yv; });
+        if (got <= 0.01) return { k: 'bare', x, y };
+        T.got.farm += got; S.stat.handReaped = (S.stat.handReaped || 0) + got; sawHand(x, y);
+        handSeen(x, y, a => was && h && a.house === h.id ? 'gift' : '', a => !!h && a.house === h.id); return { k: 'reap', amt: got, grain: gk.grain, veg: gk.veg, home: h ? h.id : 0, x, y };
+      }
+      if (!water[i] && fruit[i] > 0.1) {
+        /* what hangs on this one tile, worth what a gatherer makes of it; it goes to the house that asked for food, if one has, else to the common store by the fire */
+        const amt = fruit[i] * 1.6; fruit[i] = 0; const to = pleaHome('food'); if (to) addFood(to, 'larder', 'fruit', amt); else addFood(T, 'store', 'fruit', amt);
+        T.got.gather += amt; S.stat.handPicked = (S.stat.handPicked || 0) + amt; sawHand(x, y);
+        handSeen(to ? to.x : T.x, to ? to.y : T.y, a => (to ? a.house === to.id : a.e < 0.45) ? 'gift' : '', a => !!to && a.house === to.id); return { k: 'pick', amt, home: to ? to.id : 0, x, y };
+      }
+      return null;
+    },
     pick0(x, y) {
       x = clamp(x | 0, 0, N - 1); y = clamp(y | 0, 0, N - 1); const i = I(x, y), T = S.tribe;
       if (burn[i] > 0) { burn[i] = 0; sawHand(x, y); return { k: 'fire' }; }
@@ -3318,6 +3395,10 @@ function create(seed, opt) {
        prey set down among people is harm to them; a small beast set down by a child is a gift to the child */
     setDown0(b, x, y) { const p = free(clamp(x | 0, 0, N - 1), clamp(y | 0, 0, N - 1)), T = S.tribe, was = { cold: b.mood === 'cold' || tempAt(I(b.x, b.y)) < HUMAN.comfort - 3 }; b.x = p[0]; b.y = p[1]; sawHand(b.x, b.y);
       const fireNear = S.popPeople && T.skills.fire && T.lit >= 0 && S.tickNo - T.lit <= Math.max(2, (DAY || 1) * 2) && cheb(b, T) <= 2, hm = b.d.people ? homeSite(b) : null, atDoor = hm && cheb(b, hm) <= 1;
+      /* a grazing beast set down at the pen, where herding is known: it is kept. That is a gift to whoever keeps the beasts, and to all if the pen stood empty */
+      if (!b.d.people && !b.tame && !b.d.eats.meat && b.d.mass >= 3 && S.popPeople) { const pen = standing('pen'); if (pen && cheb(b, pen) <= 2) { const empty = !S.agents.some(q => q.alive && q.tame && q !== b);
+          b.tame = true; b.fear = 0; b.mom = 0; b.hidden = false; S.stat.penned = (S.stat.penned || 0) + 1; if (!T.pennedTold) { T.pennedTold = true; tell('A ' + (b.sp === 'cow' ? 'cow' : b.sp) + ' was set down in the pen by no hand of theirs. It is kept with the others now.'); }
+          handSeen(b.x, b.y, a => a.job === 'herder' || (empty && cheb(a, pen) <= 6) ? 'gift' : '', a => a.job === 'herder'); return 'penned'; } }
       handSeen(b.x, b.y, a => { if (b.d.people) return a === b ? (was.cold && (fireNear || atDoor) ? 'gift' : 'harm') : (a.partner === b.id || kin(a, b)) && !(was.cold && (fireNear || atDoor)) ? 'harm' : '';
         if (b.d.eats.meat && b.d.mass > 3) return cheb(a, b) <= 5 ? 'harm' : '';
         if (b.d.mass < 1 && a.age < GROWN && cheb(a, b) <= 2) { a.joy = Math.min(1, (a.joy || 0) + 0.5); return 'gift'; }
@@ -3332,7 +3413,16 @@ function create(seed, opt) {
         /* fire on someone's roof is harm to that household; fire brought to the cold, with no roof under it, is a gift to them */
         handSeen(x, y, a => onSite && BUILDINGS[onSite.kind] && (a.house === onSite.id || !isHome(onSite)) ? 'harm' : !onSite && cold(a) && near(a, 4) ? 'gift' : ''); return 'fire'; }
       if (h.k === 'water') { if (water[i]) return 'water'; const was = burn[i] > 0; G.rain(x, y, 1, 0.25); handSeen(x, y, a => was && near(a, 5) ? 'gift' : ''); return was ? 'doused' : 'wet'; }
+      /* timber or stone (or a whole tree) set down on a plot being built goes into the build; set on the ford where a bridge is being laid, into the bridge */
+      { const kind = h.k === 'tree' ? 'wood' : h.k === 'pile' ? h.kind : '', amt = h.k === 'tree' ? h.amt * WOOD_PER_STAND : h.amt;
+        if ((kind === 'wood' || kind === 'stone') && S.popPeople) { const bs = buildSite(x, y); if (bs) return handSupply(bs, kind, amt, x, y);
+          const br = T.bridge; if (kind === 'wood' && br && !br.done && (Math.max(Math.abs(br.ax - x), Math.abs(br.ay - y)) <= 1 || br.tiles.includes(i))) { const put = Math.min(amt, br.need - br.wood); br.wood += put; if (amt - put > 0.01) T.wood += amt - put; S.stat.handHauled = (S.stat.handHauled || 0) + put;
+            if (br.wood >= br.need) { br.done = true; T.bridged[br.key] = true; tell('A bridge of logs now crosses the water where people waded every day.'); handSeen(x, y, a => near(a, 8) ? 'gift' : ''); return 'bridged'; } handSeen(x, y); return 'laid'; } } }
       if (h.k === 'pile') {
+        /* food or firewood set down at a door is that household's: meat into its larder, logs split for its hearth. To a house short of it, a gift */
+        { const door = S.popPeople && Math.max(Math.abs(x - T.x), Math.abs(y - T.y)) > 1 ? T.sites.find(q => isHome(q) && live(q) && q.members > 0 && !q.upon && Math.abs(q.x - x) <= 1 && Math.abs(q.y - y) <= 1) : null;
+          if (door && h.kind === 'meat') { const short = (door.larder || 0) < door.members * 0.6; addFood(door, 'larder', 'meat', h.amt); handSeen(x, y, a => a.house === door.id && (short || a.e < 0.45) ? 'gift' : '', a => a.house === door.id); return 'larder'; }
+          if (door && h.kind === 'wood') { const short = (door.fuel || 0) < FUEL_KEEP; door.fuel = (door.fuel || 0) + h.amt * FUEL_PER_WOOD; handSeen(x, y, a => a.house === door.id && (short && T.skills.fire || cold(a)) ? 'gift' : '', a => a.house === door.id); return 'hearth'; } }
         /* stone on stone: a spark, and whatever is dry beside it catches */
         let spark = false;
         if (h.kind === 'stone' && !water[i] && (rock[i] >= 0.15 || S.piles.some(q => q.kind === 'stone' && Math.abs(q.x - x) <= 1 && Math.abs(q.y - y) <= 1))) {

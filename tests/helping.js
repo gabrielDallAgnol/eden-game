@@ -1,0 +1,87 @@
+// Unit checks for the helping hand, the asks at the fire and the fire's visions. Loaded before tests/invariants.js, which runs them
+// with the other unit checks (window.EdenUnits). Each returns '' when it holds, or what went wrong.
+(function () {
+'use strict';
+var UNITS = window.EdenUnits = window.EdenUnits || [];
+var OPT = function (land, more) { var o = { resettle: true, startT: 0.3, dayCycle: 4, family: true, yearK: 3, land: land || 'plains', size: 96, age: 'wood' }, k; for (k in more || {}) o[k] = more[k]; return o; };
+var people = function (W) { return W.S.agents.filter(function (a) { return a.alive && a.d.people; }); };
+var hashOf = function (W) { var h = 2166136261, i, j, s; for (i = 0; i < W.S.log.length; i++) { s = W.S.log[i].t.toFixed(4) + W.S.log[i].text; for (j = 0; j < s.length; j++) { h ^= s.charCodeAt(j); h = Math.imul(h, 16777619); } } return (h >>> 0) + ':' + W.S.log.length + ':' + W.S.popPeople; };
+window.EdenHelp = { OPT: OPT, people: people, hashOf: hashOf };
+
+UNITS.push(['the hand at a building: timber set on a plot goes into the build, a touch puts the stage up, and nothing rises without its timber; those it is for are glad', function () {
+  var W = Eden.create(2, OPT('plains', { invent: 'hand' })), S = W.S, T = S.tribe, G = W.G, out = [], i, s = null, r;
+  T.skills.hut = true;
+  for (i = 0; i < 24 * 12 && !s; i++) { W.tick(); s = T.sites.filter(function (q) { return q.kind === 'hut' && q.stage === 0; })[0]; }
+  if (!s) return 'no hut was begun in 12 years to try';
+  for (i = 0; i < 3; i++) { r = G.tend(s.x, s.y); if (!r || r.k !== 'cleared') break; }   /* any trees on the plot come down first */
+  s.wood = 0; s.work = 0; s.stage = 0; r = G.tend(s.x, s.y);
+  if (!r || r.k !== 'wants' || !(r.wood > 0) || s.stage !== 0) out.push('a touch on a plot with no timber gave ' + JSON.stringify(r));
+  var who = people(W).filter(function (a) { return a.house === s.id || a.id === s.forId; })[0], t0 = who ? who.trust || 0 : 0, piles0 = S.piles.length;
+  r = G.drop({ k: 'pile', kind: 'wood', amt: 5 }, s.x, s.y);
+  if (!/laid|stage/.test(r) || Math.abs(s.wood - 2) > 1e-6) out.push('five logs set on the plot: ' + r + ', ' + s.wood + ' of them in the build');
+  if (S.piles.length !== piles0 + 1) out.push('the logs left over do not lie beside the plot');
+  for (i = 0; i < 4 && s.stage === 0; i++) G.tend(s.x, s.y);
+  if (s.stage !== 1) out.push('four touches with the timber there did not put the first stage up (work ' + s.work + ')');
+  if (who && !(who.trust > t0)) out.push(who.name + ', whose hut it is, trusts no more for a stage put up (' + t0 + ' -> ' + who.trust + ')');
+  r = G.tend(s.x, s.y); if (!r || r.k !== 'wants') out.push('the second stage went up without timber: ' + JSON.stringify(r));
+  var n0 = S.log.length; r = G.drop({ k: 'tree', amt: 1, fruit: 0 }, s.x, s.y); for (i = 0; i < 4 && s.stage < 2; i++) G.tend(s.x, s.y);
+  if (s.stage !== 2) out.push('a whole tree set on the plot, and touches, did not finish the hut (stage ' + s.stage + ', wood ' + s.wood + ')');
+  if (!(S.stat.handBuilt > 0 && S.stat.handHauled >= 4)) out.push('the hand\'s work is not counted');
+  return out.join('; ');
+}]);
+UNITS.push(['the hand gathers: fruit touched is in the store and gone from the bough; a lot nearly ripe is reaped into its owner\'s larder and gives nothing more at the harvest; a green crop is left; meat and logs at a door are that household\'s', function () {
+  var W = Eden.create(2, OPT('plains')), S = W.S, T = S.tribe, G = W.G, N = W.N, out = [], i, j, r;
+  for (i = 0; i < 24 * 30; i++) W.tick();
+  /* fruit */
+  var fj = -1; for (j = 0; j < N * N; j++) if (W.fruit[j] > 0.3 && !W.water[j] && !W.field[j]) { fj = j; break; }
+  if (fj < 0) { for (i = 0; i < 24 * 3 && fj < 0; i++) { W.tick(); for (j = 0; j < N * N; j++) if (W.fruit[j] > 0.3 && !W.water[j] && !W.field[j]) { fj = j; break; } } }
+  if (fj < 0) out.push('no fruit hanging anywhere to try');
+  else { var f0 = W.fruit[fj], s0 = T.store; r = G.tend(fj % N, (fj / N) | 0);
+    if (!r || r.k !== 'pick' || W.fruit[fj] !== 0 || Math.abs(T.store - s0 - f0 * 1.6) > 1e-4) out.push('fruit ' + f0.toFixed(2) + ' touched: ' + JSON.stringify(r) + ', store ' + s0.toFixed(2) + ' -> ' + T.store.toFixed(2));
+    r = G.tend(fj % N, (fj / N) | 0); if (r && r.k === 'pick') out.push('the same bough gave fruit twice'); }
+  /* a crop */
+  G.teach('farm'); var ft = -1, tries = 0, green = false;
+  for (i = 0; i < 24 * 9 && ft < 0; i++) { W.tick(); if (!T.sown || T.resting) continue; for (j = 0; j < N * N && ft < 0; j++) if (W.field[j] && W.grass[j] > 0.3 && T.sites.some(function (q) { return q.id === W.owner[j]; })) {
+      r = G.tend(j % N, (j / N) | 0); tries++; if (r && r.k === 'green') { green = true; break; } if (r && r.k === 'reap') ft = j; else break; } }
+  if (ft < 0) out.push('no lot could be reaped in 9 years (' + tries + ' tries)');
+  else { if (!green && T.cropWarm < 5.6 * 0.7) out.push('a crop was reaped while still green');
+    var h = T.sites.filter(function (q) { return q.id === r.home; })[0]; if (!h || !(r.amt > 0)) out.push('the reaping went to nobody: ' + JSON.stringify(r));
+    if (W.grass[ft] > 0.11) out.push('the reaped tile still stands in crop');
+    r = G.tend(ft % N, (ft / N) | 0); if (!r || r.k !== 'bare') out.push('the same lot was reaped twice: ' + JSON.stringify(r)); }
+  /* at a door */
+  var d = T.sites.filter(function (q) { return q.members > 0 && W.BUILDINGS[q.kind].room && q.stage >= W.BUILDINGS[q.kind].stages.length && !q.upon && Math.max(Math.abs(q.x - T.x), Math.abs(q.y - T.y)) > 1; })[0];
+  if (!d) out.push('no lived-in home to try a door');
+  else { var l0 = d.larder || 0, u0 = d.fuel || 0, st = T.store, w0 = T.wood; r = G.drop({ k: 'pile', kind: 'meat', amt: 2 }, d.x, d.y); if (r !== 'larder' || Math.abs((d.larder || 0) - l0 - 2) > 1e-6 || T.store !== st) out.push('meat at a door: ' + r + ', larder ' + l0.toFixed(2) + ' -> ' + (d.larder || 0).toFixed(2));
+    r = G.drop({ k: 'pile', kind: 'wood', amt: 1 }, d.x, d.y); if (r !== 'hearth' || !(d.fuel > u0) || T.wood !== w0) out.push('logs at a door: ' + r + ', fuel ' + u0 + ' -> ' + d.fuel); }
+  return out.join('; ');
+}]);
+UNITS.push(['the hand and the beasts: a wild beast touched runs and nothing else; a wolf sent from among the people is a gift to those near; a cow touched is milked once a day; a grazer set down in the pen is kept; a touch on a person or on bare ground does nothing', function () {
+  var W = Eden.create(2, OPT('plains')), S = W.S, T = S.tribe, G = W.G, out = [], i, r;
+  for (i = 0; i < 24 * 20; i++) W.tick();
+  var deer = S.agents.filter(function (a) { return a.alive && !a.d.people && !a.tame && !a.d.eats.meat && a.d.mass >= 3; })[0] || G.place('deer', T.x + 20, T.y + 6);
+  var x0 = deer.x, y0 = deer.y, e0 = deer.e; r = G.tend(0, 0, deer.id);
+  if (!r || r.k !== 'shoo' || !deer.alive || deer.e !== e0 || (deer.x === x0 && deer.y === y0)) out.push('a deer touched: ' + JSON.stringify(r) + ', moved ' + (deer.x - x0) + ',' + (deer.y - y0));
+  var P = people(W), near = P.filter(function (a) { return a.age > 12; })[0]; near.x = T.x; near.y = T.y; near.trust = 0; near.faith = 0;
+  var wolf = G.place('wolf', T.x + 2, T.y + 1); r = G.tend(0, 0, wolf.id);
+  if (!r || !r.pred || !(near.trust > 0)) out.push('a wolf sent off from the fire: ' + JSON.stringify(r) + ', trust of one beside it ' + near.trust);
+  if (Math.max(Math.abs(wolf.x - T.x), Math.abs(wolf.y - T.y)) < 3) out.push('the wolf did not go');
+  var cow = G.place('cow', T.x + 1, T.y + 1); cow.tame = true; cow.e = 0.8; var st0 = T.store; r = G.tend(0, 0, cow.id);
+  if (!r || r.k !== 'milk' || !(T.store > st0)) out.push('a tame cow touched: ' + JSON.stringify(r));
+  r = G.tend(0, 0, cow.id); if (!r || r.k !== 'dry') out.push('the cow was milked twice in a day: ' + JSON.stringify(r));
+  if (G.tend(0, 0, near.id) !== null) out.push('a touch on a person did something');
+  /* the pen */
+  T.skills.herd = true; T.sites.push({ id: S.nextId++, x: T.x + 18, y: T.y + 18, kind: 'pen', stage: 1, wood: 3, stone: 0, larder: 0, members: 0, cold: 0, hunger: 0, fuel: 0, lit: -1, was: '', upon: 0 });
+  var wild = G.place('deer', T.x + 30, T.y + 30); r = G.setDown(wild, T.x + 18, T.y + 19);
+  if (r !== 'penned' || !wild.tame) out.push('a deer set down at the pen: ' + r + ', tame ' + wild.tame);
+  var w2 = G.place('wolf', T.x + 30, T.y + 30); G.setDown(w2, T.x + 18, T.y + 19); if (w2.tame) out.push('a wolf set down at the pen was kept');
+  return out.join('; ');
+}]);
+UNITS.push(['a world the hand never touches is as it was: the new touch, asks and visions change nothing by being there', function () {
+  /* the histories of three small worlds, taken before the helping hand was written (2026-11-29) */
+  var KNOWN = { 'valley:1': '1673662899:81:18', 'forest:2': '1380059916:66:13', 'lakeland:3': '22010233:30:2' }, out = [], k;
+  for (k in KNOWN) { var p = k.split(':'), W = Eden.create(+p[1], { resettle: true, startT: 0.3, dayCycle: 4, family: true, land: p[0] }), i; for (i = 0; i < 24 * 25; i++) W.tick(); var h = hashOf(W);
+    if (KNOWN[k] && h !== KNOWN[k]) out.push(k + ' ran to ' + h + ', not ' + KNOWN[k]); if (!KNOWN[k]) out.push(k + ' has no record: ' + h);
+    if (W.S.agents.some(function (a) { return a.faith > 0; }) || (W.S.tribe.pleas || []).length || W.S.stat.pleas) out.push(k + ': belief or an ask in a world the hand never touched'); }
+  return out.join('; ');
+}]);
+})();
