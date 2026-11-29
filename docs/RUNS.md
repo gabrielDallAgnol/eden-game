@@ -1973,3 +1973,58 @@ Guided, a quick player (now from a band that knows nothing):
 What changed (owner's requests): **no more waiting for a want to grow**: a pair shown by the player works as soon as its want is felt (the card is shown); the ideas' own strengths still pace the idle game. **Teaching ahead**: a want not felt yet shows as a locked "soon" card; once a grown person believes in the hand at 0.75 or more, it can be answered ahead and they take it on trust. **Speed** (from the phone speed check): from far off no pushing apart, no oval shadows and no moving ground, and beasts are dots; the ground is painted in smaller strips with a smaller share on a slow device; before Begin only the ground in view is painted. **A Look switch** on the opening card (classic or new, kept on the device; a saved valley carries on). The first guide line goes once something has been shown.
 - **Checked.** 16 of 16 unit checks, including a new one for answering at once and teaching ahead. On the wide land with the CPU slowed 4x at phone size: Begin ready in 4.3 s (was 25 s); far zoom 13.4 fps (was 6.4; the machine was shared with another job). No console errors.
 - **No table.** The simulation's idle game is unchanged by these (the strength only matters to the player's pairs).
+
+## The matrix, steps 1 and 2: new things, new rows, a grouped things row (2026-11-29)
+
+What changed: 10 new thing cards (bark, clay, reeds, fibre, nuts, flint, hides, bone, cord, tar; "earth and clay" is now "earth"; seed is grain put by, wild grain or a farming friend), one new want (empty hunts, +0.5 a failed party), hides and bone counted from kills, 37 new rows (41 -> 78) and 7 changed, 16 new knacks with one small effect each (`docs/COMBINE.md`). Cord and tar are learned early in the guided game (cold or toil + fibre; toil or empty hunts + bark, with fire). The things row is grouped (land, beasts, made), things with an open row first, spent ones folded behind "+n more".
+- **Checked.** Node unit checks (`tests/invariants.js` UNITS): 62 passed, 0 failed (two new); the full `tests.html` in Chromium: 553 passed, 0 failed, 1 warning. Idle game tick-identical to the commit before: 10 worlds (5 lands, seeds 1-2) every year for 30 years, forest 2 and lakeland 2 for 100 years. Guided first 15 minutes (a player answering each red card with its hint, 45 ticks, valley/forest/plains seeds 1-6): ideas by minutes 5/10/15 went from 9.4/12.2/14.4 to 11.7/16.7/21.5. The game loads on an iPhone 13 profile with no console errors; the panel shows Land/Beasts/Made labels and "+3 more" after 60 ticks of play.
+- **Table.** Idle: identical to the run of the commit before (the same numbers; the table differs from the last one above only by commits made since). Guided quick player (`?invent=hand&player=quick&kit=none`, a new switch in `tests/table.js`): ideas at year 100 26.7 -> 41.7, mean people at year 100 395 -> 399, hunger deaths 1.0 -> 0.8. A first try with the design's wild-grain rule (level 5, fertility 0.5) left highland bands with no farming (highland 1: 23 people at year 100, 14 starved); the rule was widened to below the tree line and fertility 0.4.
+- **Not done.** Matrix effects that would change the idle game (plough without workshop, irrigation from a river, counting from exchange, medicine's idle want, rot strengths) and the short card words, `handle` verbs and per-idea Town panel lines. Play (step 4) and steps 3.
+
+Idle (unchanged):
+
+| land | seed | y25 | y50 | y100 | peak | dwellings | hunger deaths | left | resettled | ideas | shown | animals | food trip | timber trip | stone trip | wood trip | hungry by full | starved out/avg | lots refused | pit trips | pit dist | quarry/new | quarry/flooded | days: food/hunt/wood/build/home % | known % | reach | lot reach | bridges | homes across water | ideas y5/y10 | ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| valley | 1 | 13 | 18 | 131 | 131 | 33 | 4 | 0 | 0 | 13 | 0 | 15/180/0 | 2.4 | 15.4 | 14.7 | 6 | 8 | 1.4 | 1791 | 86 | 14.1 | 3.5 |  | 68/0/0/2/23 | 38 | 3 | 17 | 5 | 0 | 2/3 | 30096 |
+| valley | 2 | 24 | 63 | 475 | 475 | 129 | 3 | 0 | 0 | 14 | 0 | 8/43/16 | 2.5 | 24.4 | 24.9 | 7.7 | 22 | 1.5 | 4712 | 323 | 26.6 | 3.7 | 22 (2) | 71/0/0/4/21 | 63 | 3.2 | 33 | 2 | 0 | 3/6 | 53016 |
+| plains | 1 | 11 | 33 | 136 | 136 | 23 | 2 | 0 | 0 | 16 | 0 | 4/127/10 | 3.9 | 23.8 | 18.5 | 14.3 | 4 | 2.1 | 613 | 12 | 28.9 | 7.9 |  | 63/1/0/3/27 | 69 | 7.6 | 17 | 1 | 0 | 2/4 | 29229 |
+| plains | 2 | 19 | 25 | 220 | 220 | 55 | 2 | 0 | 0 | 13 | 0 | 7/194/5 | 2.7 | 23 | 19.2 | 10.5 | 8 | 1.2 | 1490 | 35 | 23.1 | 4.7 |  | 65/0/0/6/26 | 43 | 3.7 | 21 | 2 | 0 | 2/4 | 24368 |
+| forest | 1 | 8 | 16 | 116 | 116 | 33 | 6 | 0 | 0 | 14 | 0 | 32/75/7 | 2.9 | 13.1 | 15.9 | 5.7 | 6 | 1.2 | 1055 | 58 | 20.4 | 3.7 |  | 71/0/0/0/22 | 35 | 3.1 | 21 | 2 | 0 | 3/5 | 18822 |
+| forest | 2 | 8 | 16 | 129 | 129 | 34 | 4 | 0 | 0 | 13 | 0 | 55/107/5 | 2.5 | 13.9 | 15.6 | 6.2 | 1 | 0.9 | 1608 | 21 | 24.2 | 4.9 | 0 (1) | 71/0/0/4/18 | 24 | 3 | 17 | 1 | 0 | 3/7 | 18404 |
+| lakeland | 1 | 14 | 28 | 225 | 226 | 59 | 7 | 0 | 0 | 14 | 0 | 8/105/5 | 2.3 | 20.2 | 19.7 | 9.3 | 23 | 1 | 4819 | 92 | 26.4 | 4.8 |  | 72/0/0/4/19 | 40 | 3.3 | 29 | 9 | 0 | 3/7 | 23565 |
+| lakeland | 2 | 15 | 22 | 119 | 120 | 31 | 1 | 0 | 0 | 13 | 0 | 36/132/5 | 2.5 | 20.9 | 21.4 | 6.5 | 5 | 1.3 | 376 | 26 | 22.4 | 3.6 | 1.5 (2) | 69/0/0/1/23 | 34 | 3.4 | 25 | 0 | 0 | 1/4 | 20160 |
+| highland | 1 | 12 | 24 | 88 | 91 | 18 | 2 | 0 | 0 | 13 | 0 | 2/7/5 | 2.8 | 27.3 | 15.5 | 16.1 | 4 | 1.2 | 2196 | 84 | 17.8 | 4.2 | 0.5 (6) | 70/0/0/3/23 | 55 | 7.3 | 13 | 2 | 0 | 2/5 | 18987 |
+| highland | 2 | 1 | 2 | 5 | 8 | 2 | 15 | 0 | 4 | 8 | 0 | 6/75/10 | 2.3 | 7 | 5.1 | 3.1 | 1 | 1.1 | 3 | 26 | 9.1 | 2.3 |  | 67/0/0/13/20 | 10 | 3 | 8 | 0 | 0 | 2/5 | 9011 |
+| mean |  | 12.5 | 24.7 | 164.4 | 165.2 | 41.7 | 4.6 | 0 | 0.4 | 13.1 | 0 |  | 2.7 | 18.9 | 17.1 | 8.5 | 8.2 | 1.3 | 1866.3 | 76.3 | 21.3 | 4.3 |  |  | 41.1 | 4.1 | 20.1 | 2.4 | 0 |  | 24565.8 |
+
+Guided, quick player, before (commit before this one):
+
+| land | seed | y25 | y50 | y100 | peak | dwellings | hunger deaths | left | resettled | ideas | shown | animals | food trip | timber trip | stone trip | wood trip | hungry by full | starved out/avg | lots refused | pit trips | pit dist | quarry/new | quarry/flooded | days: food/hunt/wood/build/home % | known % | reach | lot reach | bridges | homes across water | ideas y5/y10 | ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| valley | 1 | 21 | 83 | 540 | 543 | 150 | 1 | 0 | 0 | 25 | 25 | 9/27/5 | 2.5 | 25.9 | 27.5 | 9.8 | 62 |  | 7937 | 382 | 34.6 | 4.1 | 2 (4) | 79/0/0/1/16 | 83 | 4.8 | 41 | 10 | 0 | 24/25 | 62551 |
+| valley | 2 | 25 | 61 | 438 | 439 | 115 | 0 | 0 | 0 | 26 | 26 | 5/110/9 | 2.6 | 26.8 | 23.2 | 7.9 | 19 |  | 11230 | 315 | 21.3 | 3.1 | 0 (2) | 62/0/0/6/27 | 56 | 3.1 | 29 | 3 | 0 | 22/23 | 42856 |
+| plains | 1 | 15 | 42 | 277 | 286 | 59 | 1 | 0 | 0 | 28 | 28 | 0/80/5 | 2.5 | 26.8 | 19.9 | 15.6 | 10 |  | 2753 | 65 | 31.9 | 6.6 |  | 65/0/0/1/26 | 67 | 6 | 25 | 7 | 0 | 25/27 | 33989 |
+| plains | 2 | 30 | 82 | 522 | 522 | 86 | 0 | 0 | 0 | 27 | 27 | 9/171/3 | 3.7 | 25 | 22.5 | 10.9 | 23 |  | 8427 | 88 | 25.5 | 2.7 |  | 71/0/0/1/24 | 80 | 14.5 | 37 | 3 | 0 | 25/26 | 49040 |
+| forest | 1 | 20 | 64 | 531 | 532 | 147 | 2 | 0 | 0 | 25 | 25 | 25/42/13 | 2.3 | 6.9 | 25.6 | 7.3 | 36 | 1.7 | 5002 | 221 | 26.5 | 5.4 |  | 73/0/0/3/19 | 63 | 3.8 | 37 | 2 | 0 | 25/25 | 46926 |
+| forest | 2 | 6 | 15 | 166 | 168 | 43 | 0 | 0 | 0 | 27 | 27 | 45/96/0 | 2.9 | 13.4 | 13.1 | 5.9 | 9 |  | 2565 | 33 | 26.8 | 3 |  | 67/0/0/4/20 | 32 | 3.1 | 21 | 2 | 0 | 24/25 | 20360 |
+| lakeland | 1 | 15 | 63 | 489 | 490 | 129 | 1 | 9 | 0 | 28 | 28 | 25/104/4 | 3.1 | 25.4 | 23.4 | 12.3 | 56 |  | 9362 | 138 | 21.1 | 3 |  | 67/0/0/4/27 | 76 | 13.5 | 45 | 13 | 0 | 22/23 | 46095 |
+| lakeland | 2 | 28 | 64 | 485 | 485 | 127 | 1 | 0 | 0 | 28 | 28 | 35/66/0 | 2.5 | 24.8 | 25.8 | 9.5 | 28 |  | 10239 | 86 | 40.8 | 3.3 | 0 (4) | 74/0/0/2/21 | 71 | 3.9 | 45 | 11 | 0 | 24/24 | 47807 |
+| highland | 1 | 23 | 52 | 224 | 228 | 38 | 2 | 0 | 0 | 27 | 27 | 5/6/5 | 3.3 | 28 | 13.8 | 19.5 | 18 |  | 2443 | 181 | 15 | 3.7 | 3.25 (4) | 73/0/0/2/22 | 67 | 8.9 | 21 | 2 | 0 | 22/23 | 26627 |
+| highland | 2 | 18 | 64 | 281 | 285 | 54 | 2 | 0 | 0 | 26 | 26 | 4/45/1 | 3.2 | 26.3 | 18.5 | 13.5 | 39 |  | 3372 | 156 | 19.6 | 4.5 | 0 (4) | 75/0/0/3/19 | 59 | 8.9 | 33 | 8 | 0 | 23/24 | 29422 |
+| mean |  | 20.1 | 59 | 395.3 | 397.8 | 94.8 | 1 | 0.9 | 0 | 26.7 | 26.7 |  | 2.9 | 22.9 | 21.3 | 11.2 | 30 | 1.7 | 6333 | 166.5 | 26.3 | 3.9 |  |  | 65.4 | 7.1 | 33.4 | 6.1 | 0 |  | 40567.3 |
+
+Guided, quick player, after:
+
+| land | seed | y25 | y50 | y100 | peak | dwellings | hunger deaths | left | resettled | ideas | shown | animals | food trip | timber trip | stone trip | wood trip | hungry by full | starved out/avg | lots refused | pit trips | pit dist | quarry/new | quarry/flooded | days: food/hunt/wood/build/home % | known % | reach | lot reach | bridges | homes across water | ideas y5/y10 | ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| valley | 1 | 20 | 38 | 241 | 241 | 63 | 0 | 0 | 0 | 41 | 41 | 8/120/3 | 2.8 | 23.4 | 21.2 | 8.7 | 13 |  | 3011 | 100 | 23 | 2.1 | 0 (4) | 63/0/0/3/25 | 62 | 3.2 | 25 | 10 | 0 | 38/39 | 24644 |
+| valley | 2 | 21 | 44 | 265 | 265 | 75 | 0 | 0 | 0 | 41 | 41 | 15/149/5 | 2.9 | 20.6 | 21.2 | 7 | 7 |  | 2040 | 128 | 24.1 | 2.3 | 0 (10) | 57/0/0/8/29 | 47 | 3 | 25 | 3 | 0 | 36/39 | 25133 |
+| plains | 1 | 25 | 66 | 445 | 450 | 52 | 6 | 0 | 0 | 43 | 43 | 2/60/11 | 4.8 | 31.1 | 24.3 | 16.3 | 12 |  | 6118 | 60 | 30.9 | 4.9 | 0 (1) | 66/0/0/1/26 | 82 | 8.8 | 29 | 6 | 0 | 40/40 | 47347 |
+| plains | 2 | 25 | 65 | 523 | 523 | 112 | 1 | 0 | 0 | 43 | 43 | 7/157/5 | 2.8 | 27 | 24 | 11.2 | 33 |  | 8239 | 101 | 26.8 | 3.8 |  | 66/0/0/6/24 | 69 | 7.1 | 37 | 5 | 0 | 40/40 | 43376 |
+| forest | 1 | 20 | 55 | 472 | 478 | 128 | 0 | 0 | 0 | 41 | 41 | 133/39/1 | 2.5 | 22.3 | 24.8 | 8.2 | 29 |  | 5341 | 123 | 26.5 | 3.1 |  | 70/0/0/5/21 | 57 | 3.4 | 37 | 3 | 0 | 40/40 | 41816 |
+| forest | 2 | 19 | 55 | 475 | 477 | 126 | 0 | 0 | 0 | 41 | 41 | 53/20/5 | 2.4 | 12.7 | 23.8 | 6.7 | 15 |  | 5408 | 109 | 42.4 | 5.4 |  | 72/0/0/5/21 | 52 | 3.8 | 41 | 2 | 0 | 40/40 | 38357 |
+| lakeland | 1 | 19 | 49 | 439 | 440 | 118 | 0 | 0 | 0 | 42 | 42 | 5/84/5 | 2.6 | 26.4 | 25.7 | 11.3 | 31 |  | 3773 | 194 | 34.5 | 4.6 | 0 (4) | 66/0/0/8/22 | 58 | 4.4 | 41 | 15 | 0 | 40/41 | 34693 |
+| lakeland | 2 | 28 | 72 | 705 | 705 | 184 | 0 | 0 | 0 | 42 | 42 | 132/32/0 | 2.6 | 26.6 | 28.5 | 9.2 | 19 |  | 11934 | 125 | 45 | 3.9 | 8 (3) | 73/0/0/4/21 | 75 | 3.4 | 53 | 12 | 0 | 41/41 | 62703 |
+| highland | 1 | 12 | 24 | 183 | 183 | 35 | 0 | 0 | 0 | 41 | 41 | 7/22/8 | 3.2 | 28.2 | 18.2 | 16.2 | 4 |  | 2021 | 130 | 20.1 | 3.5 | 0 (4) | 66/0/0/1/25 | 65 | 7.8 | 17 | 4 | 0 | 39/40 | 16214 |
+| highland | 2 | 26 | 66 | 242 | 248 | 45 | 1 | 8 | 0 | 42 | 42 | 10/60/5 | 3.7 | 23.8 | 19.5 | 11.3 | 31 |  | 4719 | 152 | 20.3 | 4.3 | 0 (10) | 74/0/0/2/19 | 60 | 8.5 | 33 | 4 | 0 | 38/39 | 29640 |
+| mean |  | 21.5 | 53.4 | 399 | 401 | 93.8 | 0.8 | 0.8 | 0 | 41.7 | 41.7 |  | 3 | 24.2 | 23.1 | 10.6 | 19.4 |  | 5260.4 | 122.2 | 29.4 | 3.8 |  |  | 62.7 | 5.3 | 33.8 | 6.4 | 0 |  | 36392.3 |
