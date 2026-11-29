@@ -2671,13 +2671,16 @@ function deckFill() {
       b.onclick = () => deckTap(kind, b.dataset.k, b.textContent); return b; }));
       if (!list.length && kind === 'need') el.replaceChildren(Object.assign(document.createElement('span'), { textContent: 'Nothing weighs on them just now.', style: 'font-size:12px;opacity:.7;padding-top:8px' })); }
     for (const b of el.querySelectorAll('.card')) { const q = list.find(o => o.k === b.dataset.k); if (!q) continue;
-      b.classList.toggle('ready', !!q.ready); b.classList.toggle('waiting', !!q.waiting && !q.ready); b.classList.toggle('done', !!q.answered); b.classList.toggle('sel', !!(deckSel && deckSel.kind === kind && deckSel.k === q.k));
+      b.classList.toggle('ready', !!q.ready); b.classList.toggle('coming', !!q.coming); b.classList.toggle('locked', !!q.coming && !q.trusted); b.classList.toggle('waiting', !!q.waiting && !q.ready && !q.coming); b.classList.toggle('done', !!q.answered); b.classList.toggle('sel', !!(deckSel && deckSel.kind === kind && deckSel.k === q.k));
       const f = b.querySelector('i b'); if (f) { f.parentNode.style.display = q.answered ? 'none' : ''; f.style.width = Math.round(100 * Math.min(1, q.at ? q.v / q.at : 0)) + '%'; } } };
   /* the guided game shows at most four wants: those that can be answered now first, then the nearest, then those that must wait */
-  let needs = c.needs; if (c.mode === 'hand') needs = needs.filter(q => !q.answered).map((q, i) => [q, (q.ready ? 0 : q.waiting ? 2 : 1) * 10 - (q.at ? q.v / q.at : 0) + i * 1e-6]).sort((p, q) => p[1] - q[1]).slice(0, 4).map(o => o[0]);
+  /* wants not felt yet that could be answered now: shown as 'Soon' cards, two when someone trusts the hand enough to learn ahead, else one, locked */
+  const soon = c.needs.filter(q => q.coming), trust = soon.some(q => q.trusted), ahead = (trust ? soon.slice(0, 2) : soon.slice(0, 1)).map(q => Object.assign({}, q, { word: 'soon: ' + q.word }));
+  let needs = c.needs.filter(q => !q.coming); if (c.mode === 'hand') needs = needs.filter(q => !q.answered).map((q, i) => [q, (q.ready ? 0 : q.waiting ? 2 : 1) * 10 - (q.at ? q.v / q.at : 0) + i * 1e-6]).sort((p, q) => p[1] - q[1]).slice(0, 4).map(o => o[0]);
   /* bars that move between steps: each want is drawn on toward where it is heading, but never full before it can be answered */
   if (S.tickNo !== deckTick) { deckTick = S.tickNo; for (const q of c.needs) { deckV0[q.k] = deckV1[q.k] === undefined ? q.v : deckV1[q.k]; deckV1[q.k] = q.v; } }
   needs = needs.map(q => { const v0 = deckV0[q.k] === undefined ? q.v : deckV0[q.k], v = q.v + Math.max(0, q.v - v0) * clamp(tickFrac, 0, 1); return Object.assign({}, q, { v: q.ready ? q.v : Math.min(v, q.at * 0.99) }); });
+  needs = needs.concat(ahead);
   sync(nEl, 'need', needs); sync(hEl, 'have', c.haves);
   for (const b of nEl.querySelectorAll('.card')) { const q = needs.find(o => o.k === b.dataset.k); if (q && b.firstChild && b.firstChild.nodeType === 3) b.firstChild.nodeValue = q.word.charAt(0).toUpperCase() + q.word.slice(1); }
   const known = W.ideas().filter(q => q.known).length, all = W.ideas().length, roofs = T0.huts || 0;

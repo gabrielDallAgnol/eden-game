@@ -1419,4 +1419,16 @@ UNITS.push(['sickness is felt when someone falls ill, and running water answers 
   T.need.ill = 1; var r = W.G.combine('ill', 'water'); if (!r.ok || r.k !== 'spring') out.push('sickness and water did not teach running water: ' + r.say);
   return out.join('; ');
 }]);
+UNITS.push(['a want that is felt can be answered at once; a want not felt yet is taught ahead only to someone who trusts the hand', function () {
+  var out = [], W = Eden.create(1, { resettle: true, startT: 0.3, dayCycle: 4, family: true, yearK: 3, land: 'valley', size: 96, age: 'wood', human: 6, startWith: [], invent: 'hand', kit: 'none' }), T = W.S.tribe, i;
+  for (i = 0; i < 4; i++) W.tick();
+  W.S.agents.forEach(function (a) { a.faith = 0; });
+  T.need.meat = 0.16; var r1 = W.G.combine('meat', 'water'); if (!r1.ok) out.push('a want just felt was not answered: ' + r1.say);
+  T.need.spoil = 0; var r2 = W.G.combine('spoil', 'stone'); if (r2.ok || T.skills.store) out.push('a want not felt was taught with nobody trusting the hand');
+  if (!W.combos().needs.some(function (q) { return q.coming && !q.trusted; })) out.push('no locked card for a want to come');
+  var a = W.S.agents.filter(function (b) { return b.alive && b.d.people && b.age > 12 && b.age < 60; })[0]; a.faith = 0.9;
+  if (!W.combos().needs.some(function (q) { return q.coming && q.trusted && q.hint; })) out.push('with someone trusting, no want can be taught ahead');
+  var r3 = W.G.combine('spoil', 'stone'); if (!r3.ok || !r3.ahead || !T.skills.store) out.push('taught ahead on trust failed: ' + r3.say);
+  return out.join('; ');
+}]);
 })();

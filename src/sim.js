@@ -2472,18 +2472,28 @@ function create(seed, opt) {
   }
   const curiousMind = () => { const minds = folk().filter(b => b.age >= GROWN && b.age <= 60); return minds.length ? minds.reduce((p, q) => (q.curious || 0) > (p.curious || 0) ? q : p) : null; };
   /* what the player may put together just now: the wants felt and the things at hand, for the panel */
+  /* the player needs only that a want is felt (the card is shown): no waiting for it to grow. The idea's own strength (at) still paces
+     the idle game, where people work things out alone. A want not felt yet can be taught ahead, but only to someone who trusts the hand */
+  const FELT = 0.15, FORESEE = 0.75;
+  const shownAt = r => Math.min(FELT, r.at || IDEAS[r.k].at);
+  const believer = () => { let b = null; for (const a of folk()) if (a.age >= GROWN && a.age <= 60 && (a.faith || 0) >= FORESEE && (!b || a.faith > b.faith)) b = a; return b; };
   function combos() {
     const T = S.tribe, N_ = T.need, needs = [], has = {}, mind = S.popPeople > 0 && !!curiousMind();   /* nothing is ready without a grown mind to show it to */
     for (const k in HAVES) has[k] = HAVES[k].has(T);   /* each thing looked for once */
     for (const k in NEED_WORD) {
       const open = RECIPES.filter(r => r.need === k && !T.skills[r.k] && !BEYOND[r.k]), v = N_[k] || 0;
-      if (v < 0.15 && !open.some(r => v >= (r.at || IDEAS[r.k].at))) continue;
+      const felt = v >= FELT || open.some(r => v >= shownAt(r));
+      if (!felt) {   /* not felt yet: offered ahead when there is a way to answer it now, as a card that wants trust */
+        const ahead = open.find(r => has[r.have] && (r.can ? r.can(T) : IDEAS[r.k].can(T)));
+        if (ahead && mind) { const trusted = !!believer(); needs.push({ k, word: NEED_WORD[k], v: Math.round(v * 100) / 100, at: 0, ready: false, coming: true, trusted, hint: trusted ? ahead.have : '', look: '', waiting: !trusted, answered: false }); }
+        continue;
+      }
       /* the bar runs toward the nearest answer they could take now (the means there, the thing at hand); failing that, toward any answer */
       const can = open.filter(r => has[r.have] && (r.can ? r.can(T) : IDEAS[r.k].can(T))), pool = can.length ? can : open;
-      const at = pool.length ? Math.min(...pool.map(r => r.at || IDEAS[r.k].at)) : 0, fit = can.find(r => v >= (r.at || IDEAS[r.k].at));
+      const at = pool.length ? Math.min(...pool.map(r => r.at || IDEAS[r.k].at)) : 0, fit = can.find(r => v >= shownAt(r));
       needs.push({ k, word: k === 'crowd' && !T.sites.some(q => !q.gone && isHome(q)) ? 'no roof' : k === 'dark' && T.skills.fire ? 'the fire dies at night' : NEED_WORD[k], v: Math.round(v * 100) / 100, at, ready: !!fit && mind, hint: fit && mind ? fit.have : '', look: fit && mind ? fit.look || '' : '', waiting: (!can.length || !mind) && !!open.length, answered: !open.length });
     }
-    needs.sort((p, q) => (q.at ? q.v / q.at : 0) - (p.at ? p.v / p.at : 0) || q.v - p.v);
+    needs.sort((p, q) => (p.coming ? 1 : 0) - (q.coming ? 1 : 0) || (q.at ? q.v / q.at : 0) - (p.at ? p.v / p.at : 0) || q.v - p.v);
     const haves = Object.keys(HAVES).filter(k => has[k]).map(k => ({ k, word: HAVES[k].card || HAVES[k].word }));
     return { needs, haves, mode: opt.invent === 'hand' ? 'hand' : 'idle' };
   }
@@ -2500,11 +2510,14 @@ function create(seed, opt) {
     if (!open.length) return { ok: false, known: true, say: 'They know that already: ' + rs.map(r => KNACKS[r.k] && !IDEAS[r.k] ? KNACKS[r.k].word : r.k).filter((w, i, a) => a.indexOf(w) === i).join(', ') + '.' };
     for (const r of open) {
       if (BEYOND[r.k] || !(r.can ? r.can(T) : IDEAS[r.k].can(T))) continue;
-      if ((T.need[need] || 0) < (r.at || IDEAS[r.k].at)) {
-        const v0 = T.need[need] || 0, alt = RECIPES.find(q => q.need === need && q.have !== have && !T.skills[q.k] && !BEYOND[q.k] && HAVES[q.have] && HAVES[q.have].has(T) && (q.can ? q.can(T) : IDEAS[q.k].can(T)) && v0 >= (q.at || IDEAS[q.k].at));
-        if (alt) return { ok: false, weak: true, say: 'They feel ' + nw + ' and look at the ' + H.word + ', but not yet badly enough (' + Math.min(99, Math.floor(100 * v0 / (r.at || IDEAS[r.k].at))) + '%). Something else they have would answer ' + nw + ' now.' };
-        const pc = Math.min(99, Math.floor(100 * v0 / (r.at || IDEAS[r.k].at)));
-        return { ok: false, weak: true, say: 'They feel ' + nw + ' and look at the ' + H.word + ', but not yet badly enough to try something new (' + pc + '% of the way). Let time run and try again when the bar is full.' }; }
+      if ((T.need[need] || 0) < shownAt(r)) {
+        /* not felt yet: taught ahead only to one who trusts the hand enough to learn what nobody needs yet */
+        const b = believer();
+        if (!b) return { ok: false, weak: true, say: 'They do not feel ' + nw + ' yet, and nobody trusts you enough to learn what they do not need. Help them more, and the most trusting will listen.' };
+        const said = (r.say || IDEAS[r.k].say) + ' Nobody felt the want yet: ' + b.name + ' took it on trust.';
+        learn(r.k, b, need, true); S.stat.foreseen = (S.stat.foreseen || 0) + 1; tellFirst(said); handSeen(b.x, b.y, a => a === b ? 'gift' : '', a => a === b);
+        return { ok: true, k: r.k, who: b.name, id: b.id, x: b.x, y: b.y, say: said, ahead: true };
+      }
       const who = curiousMind(); if (!who) return { ok: false, say: 'There is no grown mind to show it to.' };
       const said = (r.say || IDEAS[r.k].say) + learn(r.k, who, need, true);
       tellFirst(said); handSeen(who.x, who.y, a => a === who ? 'gift' : '', a => a === who);
