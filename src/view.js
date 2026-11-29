@@ -323,7 +323,10 @@ function colorAt(pxx, py) {
   if (fx < N && fy < N && !W.water[(fy | 0) * N + (fx | 0)]) {
     /* and its slopes: ground that rises away from the light (which comes from the upper left) is lit, ground that falls away is in shade */
     const xi = fx | 0, yi = fy | 0, H = W.height, hx = H[yi * N + Math.min(N - 1, xi + 1)] - H[yi * N + Math.max(0, xi - 1)], hy = H[Math.min(N - 1, yi + 1) * N + xi] - H[Math.max(0, yi - 1) * N + xi], lit = clamp(hx * 0.28 + hy * 0.12, -1, 1);
-    const h = bHt[(((fy * 8) | 0) - cby) * CB + (((fx * 8) | 0) - cbx)], f = NEWLOOK ? clamp(0.93 + 0.016 * h, 0.9, 1.1) * (1 + 0.1 * lit) : clamp(0.84 + 0.035 * h, 0.8, 1.22) * (1 + 0.2 * lit);
+    const h = bHt[(((fy * 8) | 0) - cby) * CB + (((fx * 8) | 0) - cbx)], stp = Math.abs(hx) + Math.abs(hy);
+    let f = NEWLOOK ? clamp(0.93 + 0.016 * h, 0.9, 1.1) * (1 + 0.1 * lit) : clamp(0.84 + 0.035 * h, 0.8, 1.22) * (1 + 0.2 * lit);
+    /* subtle terraced rock contour rim where hills & mountains step steeply across integer height levels */
+    if (stp > 1.35 && h > 2.2) { const fr = h - Math.floor(h); if (fr < 0.085) f *= (lit < 0 ? 0.84 : 0.91); else if (fr > 0.92 && lit > 0) f *= 1.07; }
     const r = Math.min(255, (c & 255) * f), g = Math.min(255, ((c >>> 8) & 255) * f), b = Math.min(255, ((c >>> 16) & 255) * f);
     c = (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
   }
@@ -764,6 +767,16 @@ function wantProps() {
   for (let y = B.y0; y <= B.y1; y++) for (let x = B.x0; x <= B.x1; x++) {
     const i = y * N + x;
     if (W.water[i]) {
+      /* Phase 6: animated cascading waterfalls where a narrow flowing river/stream descends sharply over a step (never across open lakes) */
+      if (treesToo && A.waterfallX && A.waterfallY && W.tempAt(i) > -2 && W.height && x > 0 && y > 0 && x < N - 1 && y < N - 1) {
+        const hi = W.height[i], dxDrop = W.water[i + 1] ? hi - W.height[i + 1] : 0, dyDrop = W.water[i + N] ? hi - W.height[i + N] : 0;
+        const riverY = dyDrop >= 0.60 && (!W.water[i - 1] || !W.water[i + 1]) && (!W.water[i + N - 1] || !W.water[i + N + 1]);
+        const riverX = dxDrop >= 0.60 && (!W.water[i - N] || !W.water[i + N]) && (!W.water[i + 1 - N] || !W.water[i + 1 + N]);
+        if (riverY || riverX) {
+          const alongY = riverY && (!riverX || dyDrop >= dxDrop), frames = alongY ? A.waterfallX : A.waterfallY;
+          want.set('wf' + i, { kind: 'waterfall', i, x: x + (alongY ? 0.5 : 0.92), y: y + (alongY ? 0.92 : 0.5), base: 'wf' + alongY, img: frames[0], frames, dy: 14 });
+        }
+      }
       /* Phase 3: floating water lilies on calm warm shallow river/pond edges */
       if (small && A.lily && W.tempAt(i) > 8 && W.snow[i] < 0.04 && hash(i, 41) < 0.11) {
         const edge = (x > 0 && !W.water[i - 1]) || (x < N - 1 && !W.water[i + 1]) || (y > 0 && !W.water[i - N]) || (y < N - 1 && !W.water[i + N]);
@@ -774,6 +787,20 @@ function wantProps() {
     const tr = W.tree[i], h0 = hash(i, 1), jx = (hash(i, 2) - 0.5) * 0.5, jy = (hash(i, 3) - 0.5) * 0.5, T = W.tempAt(i), snowy = W.snow[i] > 0.08;
     const inCamp = campOn && Math.hypot(x + 0.5 - camp.x, y + 0.5 - camp.y) < cR, px = x + 0.5 + jx, py = y + 0.5 + jy;
     const lag = hash(i, 9) * 0.1;                                          // each spot sprouts and fills out at its own pace
+    /* Phase 6: mountain crags & alpine peaks on high rocky slopes above the valley floor */
+    if (treesToo && A.crags && A.crags.length && !inCamp && !W.field[i] && !T0.road[i] && !built.has(i) && tr < 0.22 && W.height[i] >= 5.6 && W.rock[i] >= 0.22 && hash(i, 54) < (W.height[i] >= 7.2 ? 0.34 : 0.18)) {
+      const ci2 = W.height[i] >= 7.0 && A.crags.length >= 3 ? 2 : ((hash(i, 55) * Math.min(2, A.crags.length)) | 0);
+      const Cg = A.crags[ci2], st = snowy ? 'snow' : 'plain';
+      want.set('cg' + i, { kind: 'crag', i, x: px, y: py, base: 'cg' + ci2 + st, img: Cg[st], dy: 6 }); continue;
+    }
+    /* Phase 6: stratified isometric cliff-step rock ledges along steep terrain drop-offs */
+    if (treesToo && A.ledgeX && A.ledgeY && !inCamp && !W.field[i] && !T0.road[i] && !built.has(i) && tr < 0.3) {
+      const hi = W.height[i], dY = (y < N - 1 && !W.water[i + N]) ? hi - W.height[i + N] : 0, dX = (x < N - 1 && !W.water[i + 1]) ? hi - W.height[i + 1] : 0;
+      if (dY >= 1.15 || dX >= 1.15) {
+        const useX = dY >= dX, img = useX ? (snowy ? A.ledgeXSnow : A.ledgeX) : (snowy ? A.ledgeYSnow : A.ledgeY);
+        want.set('ld' + i, { kind: 'ledge', i, x: x + (useX ? 0.5 : 0.92), y: y + (useX ? 0.92 : 0.5), base: 'ld' + useX + snowy, img, dy: 10 });
+      }
+    }
     if (treesToo && tr >= 0.06 + lag && !inCamp && !W.field[i] && !T0.road[i] && h0 < (tr < 0.42 ? 0.5 : 0.42 + tr * 0.4)) {
       const lk = treeLook(i, T, W.warmSum[i] > 0, snowy, falling), stage = Math.round(clamp((tr - 0.06 - lag) / (0.45 + lag * 2), 0, 1) * (STAGES - 1));
       want.set('t' + i, { kind: 'tree', i, x: px, y: py, base: lk.base + lk.state, stage, img: stageImg(lk.img, stage), dy: 0 }); continue;
@@ -789,8 +816,8 @@ function wantProps() {
     /* nor on a fence, in a yard, or (a bush being wide) hard against a fence, a field, a road or a building */
     if ((FN && FN[i]) || lotMask[i]) continue;
     const crowded = [i - 1, i + 1, i - N, i + N].some(j => j >= 0 && j < N * N && ((FN && FN[j]) || W.field[j] || T0.road[j] || built.has(j)));
-    /* flowers, while the ground is neither frozen nor under snow: a tile of them is two or three clumps */
-    if (!snowy && T > 2) { const fk = flowerAt(i, x, y, tr, h0); if (fk) { const F = FLOWERS[fk]; for (let n = 0, nf = NEWLOOK && !(W.herb && W.herb[i]) ? 1 : 2; n < nf; n++) want.set('fl' + i + '.' + n, { kind: 'flower', i, x: x + 0.2 + hash(i, 31 + n) * 0.6, y: y + 0.2 + hash(n + 37, i) * 0.6, base: 'fl' + fk, img: F[0], lean: F[1], dy: 2 }); continue; } }
+    /* flowers & distinct medicinal herbs, while the ground is neither frozen nor under snow */
+    if (!snowy && T > 2) { const fk = flowerAt(i, x, y, tr, h0); if (fk) { const F = (A.herbs && A.herbs[fk]) || FLOWERS[fk]; for (let n = 0, nf = NEWLOOK && !(W.herb && W.herb[i]) ? 1 : 2; n < nf; n++) want.set('fl' + i + '.' + n, { kind: 'flower', i, x: x + 0.2 + hash(i, 31 + n) * 0.6, y: y + 0.2 + hash(n + 37, i) * 0.6, base: 'fl' + fk, img: F[0], lean: F[1], dy: 2 }); continue; } }
     if (!crowded && ((tr >= 0.04 && h0 > 0.78) || (h0 > 0.972 && W.grass[i] > 0.3))) {
       const B = A.bush[(hash(i, 4) * A.bush.length) | 0], ls = snowy ? 'snow' : leafState(i, T, falling), berry = !snowy && ls !== 'frost' && (W.fruit[i] > 0.08 || (W.warmSum[i] > 1.2 && W.warmSum[i] < 7.6 && hash(i, 5) < 0.4));
       /* berries sit on whatever colour the leaves have turned */
@@ -1028,7 +1055,7 @@ function wantProps() {
   if (campOn && T0.carts && A.cart && ![...actors.values()].some(q => q.step && q.step.cart)) setNear('cart', { kind: 'cart', x: store.x - 0.7, y: store.y + 0.8, base: 'cart', img: A.cart, dy: 3 });
   if (campOn && T0.skills.fire) want.set('ring', { kind: 'ring', x: fire.x, y: fire.y, base: 'ring', img: A.ring, dy: 4 });
   /* nothing wild is drawn where something made has been set down */
-  { const WILD = { bush: 1, rock: 1, reeds: 1, grass: 1, flower: 1, fern: 1, log: 1, lily: 1, mush: 1 }, busy = new Set(); for (const o of want.values()) if (!WILD[o.kind] && o.kind !== 'tree' && o.kind !== 'crop') busy.add(Math.floor(o.y) * N + Math.floor(o.x));
+  { const WILD = { bush: 1, rock: 1, reeds: 1, grass: 1, flower: 1, fern: 1, log: 1, lily: 1, mush: 1, crag: 1, ledge: 1 }, busy = new Set(); for (const o of want.values()) if (!WILD[o.kind] && o.kind !== 'tree' && o.kind !== 'crop') busy.add(Math.floor(o.y) * N + Math.floor(o.x));
     for (const [k, o] of want) if (WILD[o.kind] && busy.has(o.i)) want.delete(k); }
   return want;
 }
@@ -1082,8 +1109,8 @@ function storeyed(im, floors) {
 }
 const mirrors = new WeakMap();
 function mirrorOf(im) { let m = mirrors.get(im); if (!m) { m = mkC(im.width, im.height); const x = m.getContext('2d'); x.translate(im.width, 0); x.scale(-1, 1); x.drawImage(im, 0, 0); mirrors.set(im, m); } return m; }
-/* houses, huts and tents vary by id in both classic and new look (roofs, daub/bark walls, hide tones) */
-const dwellVar = (kind, lake, id) => { if (lake || id === undefined) return null; const V = kind === 'house' ? A.houseVar : kind === 'hut' ? A.hutVar : kind === 'tent' ? A.tentVar : null; return V ? V[((id * 7 + 3) >>> 0) % V.length] : null; };
+/* houses, huts, lakehouses and tents vary by id in both classic and new look */
+const dwellVar = (kind, lake, id) => { if (id === undefined) return null; const V = lake && kind === 'house' ? A.houseLakeVar : lake ? null : kind === 'house' ? A.houseVar : kind === 'hut' ? A.hutVar : kind === 'tent' ? A.tentVar : null; return V ? V[((id * 7 + 3) >>> 0) % V.length] : null; };
 const dwellImg = (kind, lake, snowy, id) => { const v = dwellVar(kind, lake, id); if (v) return snowy ? v.snow : v.img; return A[kind + (lake && (kind === 'hut' || kind === 'house') ? 'Lake' : '') + (snowy ? 'Snow' : '')] || A.hut; };
 // well-trodden ways: from the fire to every door, to the well, and down to the nearest water
 let waterSpot = null;
@@ -1946,7 +1973,7 @@ function lightAt(tod) { // 0 = full day, 1 = full night; tod runs over one day o
    shadow deepens green grass to a darker green and turns white snow blue grey. */
 const SUN_RUN = 1.2, SUN_DROP = 0.2, SUN_THICK = 0.25, SUN_TINT = 'rgb(104,122,168)', SUN_STRENGTH = 0.64;
 const CAST_S = NEWLOOK ? 1 : 0, CAST_B = NEWLOOK ? 2 : 0;   /* a thing that stands on its foot; a building, on its ground plan */
-const CASTS = { tree: 1, bush: 1, rock: 1, fence: 1, basket: 1, woodpile: 1, bench: 1, prop: 1, pile: 1, logs: 1, cart: 1, seat: 1, den: 1 };
+const CASTS = { tree: 1, bush: 1, rock: 1, crag: 1, ledge: 1, fence: 1, basket: 1, woodpile: 1, bench: 1, prop: 1, pile: 1, logs: 1, cart: 1, seat: 1, den: 1 };
 let castS = new WeakMap(), castB = new WeakMap(), castDue = 0, shC = null;   /* shadows made, by picture; the layer of a frame's shadows */
 /* the shadows are kept side by side on a few large sheets, so that a frame's hundreds of them are drawn from one or two pictures */
 const SHEET = 1024; let sheet = null, sheetX = 0, sheetY = 0, sheetRow = 0, sheets = 0;
@@ -2106,12 +2133,14 @@ function frame(t) {
     const wx = isoX(p.x, p.y), wy = isoY(p.x, p.y) + (p.dy || 0); if (!vis(wx, wy)) continue;
     let al = clamp((now - p.born) / 1100, 0, 1); if (p.die) { al = Math.min(al, 1 - (now - p.die) / 1600); if (al <= 0) { props.delete(key); continue; } }
     al *= knownAt(p.x, p.y); if (al < 0.02) continue;
-    const d = put(p.kind === 'flower' && p.lean && gustAt(p.x, p.y) > 0.5 ? p.lean : p.img, wx, wy, { alpha: al < 1 ? al : undefined,
+    const pImg = p.kind === 'waterfall' && p.frames ? p.frames[(((t / 145) | 0) + p.i) % p.frames.length] : (p.kind === 'flower' && p.lean && gustAt(p.x, p.y) > 0.5 ? p.lean : p.img);
+    const d = put(pImg, wx, wy, { alpha: al < 1 ? al : undefined,
       sway: p.kind === 'tree' ? p.i : -1,
       tree: p.kind === 'tree',
       prev: p.prev && now - p.swap < 2400 ? p.prev : null,
       swapK: clamp((now - p.swap) / 2400, 0, 1) });
     if (NEWLOOK) d.cast = CASTS[p.kind] || 0;
+    if (p.kind === 'waterfall' && dts > 0 && Math.random() < dts * 2.4) spawn('splash', wx + R(-6, 6), wy - 4, { vx: R(-0.006, 0.006), vy: -0.014, max: 650, s: 1 });
     if (p.kind === 'tree' && W.burn[p.i] > 0) put(A.flame[(((t / 140) | 0) + p.i) % 2], wx, wy - 6);
     if (p.pop && now - p.pop < 380) d.pop = (now - p.pop) / 380;
     if (p.home && p.kind === 'den') d.eyes = { x: wx, y: wy - 18, home: p.home.id };
@@ -2144,11 +2173,13 @@ function frame(t) {
     if (h.upon) continue;   /* drawn with the house it stands on */
     if (h.was && h.p < 1) put(face(storeyed(dwellImg(h.was, h.lake, snowy, h.id), h.floors || 1)), wx, wy, { scaf: h.p, alpha: al < 1 ? al : undefined, hut: h, cast: CAST_B, flip, snowy });   // lived in while it is rebuilt around them
     else { const d = put(face(storeyed(dwellImg(h.kind, h.lake, snowy, h.id), (h.floors || 1) + (h.floorUp ? 1 : 0))), wx, wy, { build: h.p < 1 ? h.p : undefined, scaf: h.floorUp ? 0.6 : undefined, alpha: al < 1 ? al : undefined, hut: h, cast: h.p < 0.34 ? undefined : CAST_B, flip, snowy, pop: h.doneT && now - h.doneT < 450 ? (now - h.doneT) / 450 : undefined });
-      /* a hearth burning inside: smoke from the chimney, or up through a hut's roof, or from a firing kiln / council hall */
+      /* a hearth burning inside: smoke from the chimney, or up through a hut's roof, or from a firing kiln / smithy / limekiln / council hall */
       if ((h.kind === 'house' || h.kind === 'hut') && !h.lake && h.p >= 1 && S.tickNo - (h.lit ?? -9) <= 1 && dts > 0 && Math.random() < dts * 1.6 && vis(wx, wy)) { const k2 = h.kind === 'house' ? 0.8 : 0.5; spawn('smoke', d.x + (flip ? 1 - k2 : k2) * d.img.width + R(-1, 1), d.top + 4, { vy: -0.014, vx: 0.005, max: 3400, s: 2, grow: 5 }); }
-      if ((h.kind === 'kiln' || h.kind === 'hall') && h.p >= 1 && dts > 0 && Math.random() < dts * (h.kind === 'kiln' ? 2.2 : 0.9) && vis(wx, wy)) { spawn('smoke', d.x + d.img.width * 0.5 + R(-2, 2), d.top + 3, { vy: -0.015, vx: 0.005, max: 3200, s: 2, grow: 5 }); }
-      /* windows lit at night where people are home */
-      h.win = null; if (h.kind === 'house' && !h.lake && h.p >= 1 && (h.floors || 1) === 1 && !h.floorUp && A.houseLit) { const hv = dwellVar('house', false, h.id), L = hv ? (snowy ? hv.snowLit : hv.lit) : snowy ? A.houseSnowLit : A.houseLit; h.win = { x: d.x + (flip ? 0.19 : 0.81) * d.img.width, y: d.top + 0.64 * d.img.height }; d.lit = h.sleepers && dark > 0.1 ? (flip ? mirrorOf(L) : L) : null; } }
+      if ((h.kind === 'kiln' || h.kind === 'hall' || h.kind === 'smithy' || h.kind === 'limekiln') && h.p >= 1 && dts > 0 && Math.random() < dts * (h.kind === 'hall' ? 0.9 : 2.2) && vis(wx, wy)) { spawn('smoke', d.x + d.img.width * 0.5 + R(-2, 2), d.top + 3, { vy: -0.015, vx: 0.005, max: 3200, s: 2, grow: 5 }); }
+      /* windows lit at night where people are home (including lakehouses and village chapel) */
+      h.win = null;
+      if (h.kind === 'house' && h.p >= 1 && (h.floors || 1) === 1 && !h.floorUp && A.houseLit) { const hv = dwellVar('house', h.lake, h.id), L = hv ? (snowy ? hv.snowLit : hv.lit) : (h.lake ? null : snowy ? A.houseSnowLit : A.houseLit); if (L) { h.win = { x: d.x + (flip ? 0.19 : 0.81) * d.img.width, y: d.top + 0.64 * d.img.height }; d.lit = h.sleepers && dark > 0.1 ? (flip ? mirrorOf(L) : L) : null; } }
+      else if (h.kind === 'church' && h.p >= 1 && A.churchLit && dark > 0.1) { const L = snowy ? A.churchSnowLit : A.churchLit; d.lit = flip ? mirrorOf(L) : L; } }
   }
   for (let k = huts.length - 1; k >= 0 && !huts[k]; k--) huts.pop();
   for (const g of graves) { const wx = isoX(g.x, g.y), wy = isoY(g.x, g.y); if (vis(wx, wy)) put(A.grave, wx, wy + 4, { alpha: clamp((now - g.born) / 3000, 0, 1), cast: CAST_S }); }
@@ -2307,6 +2338,20 @@ function frame(t) {
     if (extra.alpha !== undefined) al = Math.min(al, extra.alpha);
     al *= knownAt(r.x, r.y); if (al < 0.02) continue;
     if (s && s.cart && A.cart) extra.cart = face;
+    /* Phase 6: wearable capes/fitted winter coats and held tools driven by T0.skills, weather, and task */
+    if (dd.people && a.age >= dd.mature && A.gear && pose !== 'lie' && pose !== 'dead' && pose !== 'crawl' && pose !== 'held' && pose !== 'sit') {
+      const sk = T0.skills || {}, ci = clamp((y | 0), 0, N - 1) * N + clamp((x | 0), 0, N - 1), locT = W.tempAt ? W.tempAt(ci) : S.air;
+      if (sk.clothes && A.gear.coat && (locT < 11 || S.air < 11)) extra.wear = { k: 'coat', face };
+      else if (sk.capes && A.gear.cape && (locT < 16 || S.precip > 0)) extra.wear = { k: 'cape', face };
+      if (!extra.item && !babies.has(id)) {
+        let gk = '';
+        if (a.job === 'hunter' || pose === 'creep' || (s && (s.fx === 'hunt' || s.hunt))) gk = sk.bow ? 'bow' : (sk.thrower || sk.hunt) ? 'spear' : '';
+        else if (pose === 'fish' || a.job === 'fisher') gk = sk.harpoons ? 'harpoon' : '';
+        else if (a.job === 'farmer' || W.field[ci]) gk = sk.sickle ? 'sickle' : '';
+        else if (a.job === 'gatherer' || (s && s.fx === 'dig')) gk = sk.gather ? 'stick' : '';
+        if (gk && A.gear[gk]) extra.gear = { k: gk, face };
+      }
+    }
     const d = put(im, wx, wy - lift, Object.assign(extra, { y: wy,
       shadow: { x: wx,
         y: wy,
@@ -2350,6 +2395,7 @@ function frame(t) {
   if (NEWLOOK) castShadows(z, tod);
   draws.sort((p, q) => p.y - q.y);
   const wind = S.precip > 0 ? 2 : 1;
+  const GEAR_OFF = { cape: [2, 13], coat: [2, 13], bow: [12, 12], spear: [12, 7], harpoon: [12, 7], sickle: [15, 16], stick: [14, 17] };
   for (const d of draws) {
     if (d.shadow && !d.dead && !NEWLOOK && cam.z / dpr >= 0.35) {
       cx.fillStyle = d.shadow.lifted ? 'rgba(20,30,20,.2)' : 'rgba(20,30,20,.34)';
@@ -2375,6 +2421,16 @@ function frame(t) {
       else if (d.sway >= 0) drawSway(im, d, wind);
       else cx.drawImage(d.img, d.x, d.top);
       if (d.lit) { cx.globalAlpha = al * Math.min(1, dark * 1.4); cx.drawImage(d.lit, d.x, d.top); }
+      if (d.wear && A.gear && A.gear[d.wear.k]) {
+        const gi = A.gear[d.wear.k][d.wear.face], of = GEAR_OFF[d.wear.k], sc = Math.min(1, h / 42), bw = 28 * sc, bx0 = d.x + (w - bw) / 2;
+        const gw = Math.round(gi.width * sc), gh = Math.round(gi.height * sc), gx = d.wear.face === 'r' ? Math.round(bx0 + of[0] * sc) : Math.round(bx0 + bw - of[0] * sc - gw);
+        cx.globalAlpha = al; cx.drawImage(gi, gx, Math.round(d.top + of[1] * sc + (d.sq || 0)), gw, gh);
+      }
+      if (d.gear && A.gear && A.gear[d.gear.k]) {
+        const gi = A.gear[d.gear.k][d.gear.face], of = GEAR_OFF[d.gear.k], sc = Math.min(1, h / 42), bw = 28 * sc, bx0 = d.x + (w - bw) / 2;
+        const gw = Math.round(gi.width * sc), gh = Math.round(gi.height * sc), gx = d.gear.face === 'r' ? Math.round(bx0 + of[0] * sc) : Math.round(bx0 + bw - of[0] * sc - gw);
+        cx.globalAlpha = al; cx.drawImage(gi, gx, Math.round(d.top + of[1] * sc + (d.sq || 0)), gw, gh);
+      }
       cx.globalAlpha = 1;
     }
     if (d.cart) { const ci = d.cart === 'r' ? A.cart : A.cartL; cx.drawImage(ci, d.cart === 'r' ? d.x - ci.width + 6 : d.x + w - 6, d.top + h - ci.height + 2); }
@@ -2384,7 +2440,7 @@ function frame(t) {
     if (d.peek) {
       let n = 0;
       n += hidHomeGrazer.get(d.peek.home) || 0;
-      if (n && ((t / 2200 + d.peek.home) | 0) % 3 !== 0) cx.drawImage(A.peek, Math.round(d.peek.x - 5), Math.round(d.peek.y - 4));
+      if (n && ((t / 2200 + d.peek.home) | 0) % 3 !== 0) cx.drawImage(A.peek, Math.round(d.peek.x - A.peek.width / 2), Math.round(d.peek.y - A.peek.height + 3));
     }
     if (d.eyes) {
       let n = 0;
