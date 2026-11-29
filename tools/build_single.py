@@ -13,7 +13,7 @@ read = lambda p: open(os.path.join(ROOT, p), encoding="utf-8").read()
 
 html = read("index.html")
 style = re.search(r"<style>(.*?)</style>", html, re.S).group(1)
-body = re.search(r"<body>(.*?)<script", html, re.S).group(1)
+body = re.search(r"<body[^>]*>(.*?)<script", html, re.S).group(1)
 
 meta = json.loads(read("assets/sprites/manifest.json"))
 img = {}
