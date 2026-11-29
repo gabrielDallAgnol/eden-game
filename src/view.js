@@ -44,6 +44,10 @@ let loaded = null; if (saved) { try { loaded = Eden.load(saved); } catch (e) { c
 const yearQ = clamp(+(qs.get('yearK') || 3), 1, 8);
 const sizeQ = clamp(+(qs.get('size') || (landQ === 'wide' ? 192 : 96)), 24, 256);   /* the wide country is four times the ground of the others */   /* the map, in tiles a side */
 const W = loaded || Eden.create(seed, { resettle: true, startT: 0.3, dayCycle: DAY, family: true, land: landQ, size: sizeQ, yearK: yearQ, age: 'wood', human: 6, bands: bandsQ, startWith: inventQ === 'hand' ? [] : ['fire'], kit: inventQ === 'hand' ? 'none' : undefined, invent: inventQ === 'hand' ? 'hand' : undefined }), N = W.N, S = W.S, A = EdenArt.build();
+/* the dark test (?dark=1): a look test of night held back by fire. View only; the simulation is untouched.
+   ?year=3 runs the valley on to that year before it is shown. */
+const DARKQ = qs.get('dark') === '1', aheadQ = clamp(+(qs.get('year') || 0), 0, 300);
+if (aheadQ > 0 && !loaded) { for (let n = 0; S.cal < aheadQ && n < 24 * 9 * aheadQ + 50; n++) W.tick(); }
 const OX = N * TW / 2, OY = 170, WW = N * TW, WH = OY + N * TH + CLIFF + 30;
 const isoX = (x, y) => (x - y) * (TW / 2) + OX, isoY = (x, y) => (x + y) * (TH / 2) + OY;
 const cellAt = (wx, wy) => { const u = (wx - OX) / (TW / 2), v = (wy - OY) / (TH / 2); return { x: (u + v) / 2, y: (v - u) / 2 }; };
@@ -1586,7 +1590,7 @@ function onTick() {
     if (el.textContent !== txt) { const turn = !!el.dataset.season && el.dataset.season !== sn && speed > 0 && speed <= 16; el.textContent = txt; el.dataset.season = sn; if (turn) { el.classList.remove('turn'); void el.offsetWidth; el.classList.add('turn'); } } } }
   /* newcomers to an emptied valley may camp somewhere else: the fixed places of the camp follow the fire */
   if (camp.x !== T0.x + 0.5 || camp.y !== T0.y + 0.5) { camp.x = T0.x + 0.5; camp.y = T0.y + 0.5; fire.x = camp.x + 0.55; fire.y = camp.y + 0.15; store.x = camp.x - 0.45; store.y = camp.y + 0.35; }
-  if ((W.YK === 1 ? S.tickNo % W.TPY === 0 : S.newYear) && !window.EDEN_NOSAVE) { try { localStorage.setItem('eden.save', W.save()); } catch (e) { /* storage full or off: play on unsaved */ } }   /* autosave once a game year */
+  if ((W.YK === 1 ? S.tickNo % W.TPY === 0 : S.newYear) && !window.EDEN_NOSAVE && !DARKQ) { try { localStorage.setItem('eden.save', W.save()); } catch (e) { /* storage full or off: play on unsaved */ } }   /* autosave once a game year */
   takeEvents(false); syncHuts();
   /* the dead are shown falling for a while on screen; when steps run faster than the screen (a long jump, a slow device) they are let go after a few steps all the same */
   for (const [id, r] of actors) if (r.dead) { if (r.dead.tick === undefined) r.dead.tick = S.tickNo; else if (S.tickNo - r.dead.tick > 3) actors.delete(id); }
@@ -1945,7 +1949,7 @@ function lightAt(tod) { // 0 = full day, 1 = full night; tod runs over one day o
    at full strength, so that two which overlap read as one shade, and the layer is laid over the ground once, multiplied: a
    shadow deepens green grass to a darker green and turns white snow blue grey. */
 const SUN_RUN = 1.2, SUN_DROP = 0.2, SUN_THICK = 0.25, SUN_TINT = 'rgb(104,122,168)', SUN_STRENGTH = 0.64;
-const CAST_S = NEWLOOK ? 1 : 0, CAST_B = NEWLOOK ? 2 : 0;   /* a thing that stands on its foot; a building, on its ground plan */
+const CAST_S = NEWLOOK || DARKQ ? 1 : 0, CAST_B = NEWLOOK || DARKQ ? 2 : 0;   /* a thing that stands on its foot; a building, on its ground plan */
 const CASTS = { tree: 1, bush: 1, rock: 1, fence: 1, basket: 1, woodpile: 1, bench: 1, prop: 1, pile: 1, logs: 1, cart: 1, seat: 1, den: 1 };
 let castS = new WeakMap(), castB = new WeakMap(), castDue = 0, shC = null;   /* shadows made, by picture; the layer of a frame's shadows */
 /* the shadows are kept side by side on a few large sheets, so that a frame's hundreds of them are drawn from one or two pictures */
@@ -2003,7 +2007,7 @@ function castOne(X, d, c, len) {
 }
 function castShadows(z, tod) {
   /* none at night, weaker while it rains or snows; the strength eases from one weather to the next */
-  const night = lightAt(tod), want = SUN_STRENGTH * (1 - night) * (S.precip > 0 ? 0.5 : 1);
+  const night = DARKQ ? darkNow(tod) : lightAt(tod), want = SUN_STRENGTH * (1 - night) * (S.precip > 0 ? 0.5 : 1);
   castK = castT ? castK + (want - castK) * Math.min(1, Math.max(0, now - castT) / 1500) : want; castT = now; const k = castK; if (k < 0.02) return;
   /* the low sun of winter and of the ends of the day draws them out; as the light goes at dusk and dawn they fade */
   const len = Math.round((1 + 0.5 * (1 - W.sunHeight())) * (1 + 1.6 * night) * 40) / 40;
@@ -2064,7 +2068,7 @@ function frame(t) {
   if (!paint && groundWanted) startPaint();
   /* the ground gets a slice of each frame's time, more when the days run fast, in strips of rows */
   if (paint) { const t0 = performance.now(), budget = (speed > 1 || act ? 9 : 4) * (slowMs > 30 ? 0.3 : 1); do paintSome(6); while (paint && performance.now() - t0 < budget); }
-  const z = cam.z, u = tickFrac, tod = ((S.tickNo % DAY) + u) / DAY, dark = lightAt(tod) * (speed >= 8 ? 0.5 : 1);
+  const z = cam.z, u = tickFrac, tod = ((S.tickNo % DAY) + u) / DAY, dark = DARKQ ? darkNow(tod) : lightAt(tod) * (speed >= 8 ? 0.5 : 1);
   cx.setTransform(1, 0, 0, 1, 0, 0);
   if (NEWLOOK) drawBeyond(cx, z);
   else { const sky = cx.createLinearGradient(0, 0, 0, cv.height); sky.addColorStop(0, '#31504f'); sky.addColorStop(1, '#1d3136'); cx.fillStyle = sky; cx.fillRect(0, 0, cv.width, cv.height); }
@@ -2348,6 +2352,7 @@ function frame(t) {
   }
   /* the new look: the shadows of everything standing, laid on the ground in one pass before anything stands on it */
   if (NEWLOOK) castShadows(z, tod);
+  if (DARKQ) { darkProps(t, fireLit, vis); darkShadows(dark); }
   draws.sort((p, q) => p.y - q.y);
   const wind = S.precip > 0 ? 2 : 1;
   for (const d of draws) {
@@ -2377,6 +2382,7 @@ function frame(t) {
       if (d.lit) { cx.globalAlpha = al * Math.min(1, dark * 1.4); cx.drawImage(d.lit, d.x, d.top); }
       cx.globalAlpha = 1;
     }
+    if (d.lk) darkRim(d, wind, dark);
     if (d.cart) { const ci = d.cart === 'r' ? A.cart : A.cartL; cx.drawImage(ci, d.cart === 'r' ? d.x - ci.width + 6 : d.x + w - 6, d.top + h - ci.height + 2); }
     if (d.item) { const it = A.item[d.item]; if (it) cx.drawImage(it, Math.round(d.x + w / 2 - it.width / 2), d.top - it.height + 3); }
     if (d.baby) cx.drawImage(d.baby.img, Math.round(d.baby.x), Math.round(d.baby.y));
@@ -2552,7 +2558,8 @@ function frame(t) {
   const sunH = W.sunHeight(), dim = (1 - sunH) * 0.08 + (S.precip > 0 ? 0.06 : 0); if (dim > 0.01) { cx.fillStyle = 'rgba(40,60,110,' + dim.toFixed(3) + ')'; cx.fillRect(0, 0, cv.width, cv.height); }
   const duskGlow = tod > 0.55 && tod < 0.78 ? Math.sin((tod - 0.55) / 0.23 * Math.PI) : tod > 0.92 || tod < 0.06 ? Math.sin(((tod + 0.08) % 1) / 0.14 * Math.PI) * 0.7 : 0;
   if (duskGlow > 0.01) { cx.fillStyle = 'rgba(255,140,70,' + (duskGlow * 0.13 * (speed >= 8 ? 0.5 : 1)).toFixed(3) + ')'; cx.fillRect(0, 0, cv.width, cv.height); }
-  if (dark > 0.01) {
+  if (DARKQ) darkLayer(z, t, dark);
+  else if (dark > 0.01) {
     cx.fillStyle = 'rgba(18,26,62,' + (dark * 0.46).toFixed(3) + ')'; cx.fillRect(0, 0, cv.width, cv.height);
     cx.globalCompositeOperation = 'lighter'; const sx = wx => (wx - cam.x) * z, sy = wy => (wy - cam.y) * z;
     if (fireLit) {
@@ -2601,6 +2608,101 @@ function greyOf(im) {
   return g;
 }
 // trees sway: the crown moves a pixel in the wind while the trunk stays put
+/* ---- the dark test (?dark=1). Night is drawn as a stepped, dithered layer over the picture; fires and torches cut
+   warm islands into it; what stands near a light gets a warm rim on the side that faces it and throws a shadow away
+   from it. Nothing here is known to the simulation: the torches are scenery. */
+const DARK = { always: true, mine: [], lights: [], layer: null, key: '', img: null };
+const darkNow = tod => DARK.always ? 1 : lightAt(tod);
+const TORCH = (() => { const mk = f => { const c = mkC(7, 21), g = c.getContext('2d'), px = (col, x, y, w, h) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  px('#3a2616', 3, 9, 2, 12); px('#5c3d22', 3, 9, 1, 12); px('#2a1a10', 2, 8, 4, 2); px('#6b4a2a', 2, 8, 3, 1);
+  if (f === 0) { px('#e8612c', 2, 3, 4, 5); px('#e8612c', 3, 1, 2, 2); px('#ffb347', 2, 4, 3, 4); px('#ffb347', 3, 2, 1, 2); px('#fff1a8', 3, 5, 1, 3); }
+  else { px('#e8612c', 1, 4, 4, 4); px('#e8612c', 2, 2, 2, 2); px('#e8612c', 3, 0, 1, 2); px('#ffb347', 2, 4, 3, 4); px('#ffb347', 3, 3, 1, 1); px('#fff1a8', 3, 6, 1, 2); }
+  return c; }; return [mk(0), mk(1)]; })();
+/* where torches stand: one before each finished roof (every other one in a big place), and those the player set */
+function darkProps(t, fireLit, vis) {
+  const Ls = DARK.lights; Ls.length = 0;
+  const add = (x, y, r, torch) => { const wx = isoX(x, y), wy = isoY(x, y); Ls.push({ wx, wy, r }); if (torch && vis(wx, wy)) put(TORCH[((t / 150 + x * 7) | 0) % 2], wx, wy + 2); };
+  if (fireLit) add(fire.x, fire.y, 170, false);
+  if (S.tribes && S.tribes.length > 1) for (const B of S.tribes) if (B !== T0 && B.skills.fire) add(B.x + 1.05, B.y + 0.65, 170, false);
+  let n = 0, many = 0; for (const h of huts) if (h && h.p >= 1) many++;
+  for (const h of huts) if (h && h.p >= 1 && (many <= 8 || n++ % 2 === 0)) add(h.x + 0.85, h.y + 0.85, 105, true);
+  for (const m of DARK.mine) add(m.x, m.y, 120, true);
+}
+const darkSil = new WeakMap(), darkRims = new WeakMap();
+function silOf(im) { let c = darkSil.get(im); if (!c) { c = mkC(im.width, im.height); const g = c.getContext('2d'); g.drawImage(im, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#070714'; g.fillRect(0, 0, c.width, c.height); darkSil.set(im, c); } return c; }
+/* the edge of a picture on one side (and a fainter line along its top), in the colour of firelight */
+function rimOf(im, side) {
+  let m = darkRims.get(im); if (!m) darkRims.set(im, m = {}); if (m[side]) return m[side];
+  const w = im.width, h = im.height, c = mkC(w, h), g = c.getContext('2d'); g.drawImage(im, 0, 0);
+  let src; try { src = g.getImageData(0, 0, w, h); } catch (e) { g.clearRect(0, 0, w, h); return m[side] = c; }
+  const a = src.data, out = g.createImageData(w, h), o = out.data, solid = (x, y) => x >= 0 && y >= 0 && x < w && y < h && a[(y * w + x) * 4 + 3] > 60;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (!solid(x, y)) continue;
+    const edge = !solid(x - side, y), top = !solid(x, y - 1) && (side < 0 ? x < w * 0.6 : x > w * 0.4), in2 = !edge && !solid(x - side * 2, y);
+    const k = edge ? 235 : top ? 120 : in2 ? 70 : 0; if (!k) continue; const i = (y * w + x) * 4; o[i] = 255; o[i + 1] = 198; o[i + 2] = 118; o[i + 3] = k; }
+  g.putImageData(out, 0, 0); return m[side] = c;
+}
+/* each thing that stands takes the strongest light near it, and its shadow is laid on the ground away from that light */
+function darkShadows(dark) {
+  const Ls = DARK.lights; if (!Ls.length || dark < 0.05) return; let count = 0;
+  for (const d of draws) { if (!(d.cast || d.shadow) || !d.img || (d.alpha !== undefined && d.alpha < 0.3)) continue;
+    const w = d.img.width, h = d.img.height, ax = d.x + w / 2, ay = d.y; let best = 0, bl = null;
+    for (const L of Ls) { const dx = ax - L.wx, dy = (ay - L.wy) * 2; if (dx > L.r || dx < -L.r || dy > L.r || dy < -L.r) continue; const k = 1 - Math.hypot(dx, dy) / L.r; if (k > best) { best = k; bl = L; } }
+    if (!bl || best < 0.04) continue;
+    const dx = ax - bl.wx, dy = (ay - bl.wy) * 2, dist = Math.hypot(dx, dy);
+    d.lk = Math.pow(best, 0.6) * dark; d.lside = dx > 3 ? 1 : dx < -3 ? -1 : 0;
+    if (dist < 5 || count > 500 || h < 6 || (d.build !== undefined && d.build < 1)) continue; count++;
+    const ux = dx / dist, uy = dy / dist, len = (0.55 + 1.3 * (1 - best)) * (d.grow !== undefined ? d.grow : 1), g = d.grow !== undefined ? d.grow : 1;
+    cx.save(); cx.globalAlpha = 0.5 * Math.pow(best, 0.5) * dark * (d.alpha === undefined ? 1 : d.alpha);
+    cx.transform(-uy * g, ux * 0.5 * g, -ux * len, -uy * len * 0.5, ax, ay); cx.drawImage(silOf(d.img), -w / 2, -h); cx.restore();
+  }
+  cx.globalAlpha = 1;
+}
+function darkRim(d, wind, dark) {
+  if ((d.build !== undefined && d.build < 1) || (d.grow !== undefined && d.grow < 0.98) || d.sq || d.pop !== undefined) return;
+  const al = (d.alpha === undefined ? 1 : d.alpha) * d.lk;
+  const one = (side, k) => { cx.globalAlpha = al * k; const r = rimOf(d.img, side); if (d.sway >= 0) drawSway(r, d, wind); else cx.drawImage(r, d.x, d.top); };
+  /* the light is to the left of what it lights when the thing stands to its right */
+  if (d.lside > 0) one(1, 1); else if (d.lside < 0) one(-1, 1); else { one(1, 0.55); one(-1, 0.55); }
+  cx.globalAlpha = 1;
+}
+/* the night itself: light is added up coarsely, then cut into five steps with a dithered edge between them */
+const DARK_STEPS = [[5, 7, 22, 0.89], [14, 13, 40, 0.78], [40, 22, 44, 0.56], [104, 50, 32, 0.32], [255, 168, 84, 0.1]];
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+function darkLayer(z, t, dark) {
+  if (dark < 0.01) return;
+  const vw = cv.width / z, vh = cv.height / z, q = Math.max(1, Math.ceil(Math.sqrt(vw * vh / 420000)));
+  const ox = Math.floor(cam.x / q) * q, oy = Math.floor(cam.y / q) * q, lw = Math.ceil(vw / q) + 2, lh = Math.ceil(vh / q) + 2, fl = (t / 130) | 0;
+  let sig = lw + ',' + lh + ',' + q + ',' + ox + ',' + oy + ',' + fl + ',' + dark.toFixed(2); for (const L of DARK.lights) sig += ',' + (L.wx | 0) + ':' + (L.wy | 0);
+  if (sig !== DARK.key) { DARK.key = sig;
+    const c = DARK.layer = layerOf(DARK.layer, lw, lh), X = c.x; X.setTransform(1, 0, 0, 1, 0, 0); X.globalCompositeOperation = 'source-over'; X.fillStyle = '#000'; X.fillRect(0, 0, lw, lh); X.globalCompositeOperation = 'lighter';
+    let n = 0; for (const L of DARK.lights) { n++; const r = L.r * (1 + (hash(fl, n) - 0.5) * 0.09) / q, lx = (L.wx - ox) / q, ly = (L.wy - oy) / q; if (lx < -r || ly < -r || lx > lw + r || ly > lh + r) continue;
+      X.setTransform(1, 0, 0, 0.5, lx, ly); const g = X.createRadialGradient(0, 0, 0, 0, 0, r);
+      g.addColorStop(0, '#fff'); g.addColorStop(0.22, '#c4c4c4'); g.addColorStop(0.48, '#787878'); g.addColorStop(0.74, '#303030'); g.addColorStop(1, '#000'); X.fillStyle = g; X.fillRect(-r, -r, r * 2, r * 2); }
+    X.setTransform(1, 0, 0, 1, 0, 0); X.globalCompositeOperation = 'source-over';
+    const im = X.getImageData(0, 0, lw, lh), a = im.data, gx = ox / q, gy = oy / q, P = DARK_STEPS;
+    for (let y = 0, i = 0; y < lh; y++) { const by = ((y + gy) & 3) * 4; for (let x = 0; x < lw; x++, i += 4) {
+      const v = a[i] / 255 * 4 + (BAYER[by + ((x + gx) & 3)] - 7.5) / 16 * 0.42, s = P[v < 0.5 ? 0 : v < 1.5 ? 1 : v < 2.5 ? 2 : v < 3.4 ? 3 : 4];
+      a[i] = s[0]; a[i + 1] = s[1]; a[i + 2] = s[2]; a[i + 3] = s[3] * dark * 255; } }
+    X.putImageData(im, 0, 0);
+  }
+  cx.imageSmoothingEnabled = false; cx.drawImage(DARK.layer, ox * z - Math.round(cam.x * z), oy * z - Math.round(cam.y * z), lw * q * z, lh * q * z);
+  /* the hot heart of each flame */
+  cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = 0.5 * dark;
+  for (const L of DARK.lights) { const r = L.r * 0.16 * z, fx = (L.wx - cam.x) * z, fy = (L.wy - cam.y) * z - 9 * z; cx.drawImage(A.glow, fx - r, fy - r, r * 2, r * 2); }
+  cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over';
+}
+/* the test's own two buttons and keys: a torch set (or taken up) at the middle of the view or under the pointer; the dark held, or the days as they are */
+if (DARKQ) {
+  let mx = -1, my = -1; cv.addEventListener('pointermove', e => { mx = e.clientX; my = e.clientY; });
+  const torchAt = (sx, sy) => { const w = toWorld(sx, sy), c = cellAt(w.x, w.y), k = DARK.mine.findIndex(m => Math.hypot(m.x - c.x, m.y - c.y) < 0.8); if (k >= 0) DARK.mine.splice(k, 1); else DARK.mine.push({ x: c.x, y: c.y }); };
+  const bar = document.createElement('div'); bar.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:50;display:flex;gap:6px;font:12px system-ui,sans-serif';
+  const mkB = (txt, fn) => { const b = document.createElement('button'); b.textContent = txt; b.style.cssText = 'padding:6px 10px;border-radius:8px;border:1px solid #6b5a3a;background:#241c12;color:#f3d9a0'; b.onclick = fn; bar.appendChild(b); return b; };
+  mkB('Torch here', () => { const r = cv.getBoundingClientRect(); torchAt(r.left + r.width / 2, r.top + r.height / 2); });
+  const bd = mkB('Dark: always', () => { DARK.always = !DARK.always; bd.textContent = DARK.always ? 'Dark: always' : 'Dark: at night'; });
+  document.body.appendChild(bar);
+  addEventListener('keydown', e => { if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return; if (e.key === 't' && mx >= 0) torchAt(mx, my); else if (e.key === 'n') bd.onclick(); });
+  window.EdenDark = DARK;
+}
 function drawSway(im, d, wind) {
   if (d.sway < 0) { cx.drawImage(im, d.x, d.top); return; }
   const w = im.width, h = im.height, cut = Math.round(h * 0.62), off = Math.round(Math.sin(now / 1500 + d.sway * 1.7) * wind * 0.8);
