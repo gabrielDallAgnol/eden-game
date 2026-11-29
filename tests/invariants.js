@@ -796,6 +796,8 @@ UNITS.push(['after a wipe-out and resettle, every settlement field equals a fres
   if (k >= 24 * 8) return 'nobody came back within 8 years';
   if (W.S.tribe !== T) return 'the settlement object was replaced (the view holds it)';
   var fresh = W.newSettlement(T.x, T.y), diff = [];
+  /* strangers come with no roof over them and feel it at once, as the founders did: the one difference meant */
+  if (!(T.need.crowd > 0)) diff.push('the strangers do not feel roofless'); fresh.need.crowd = T.need.crowd;
   var same = function (a, b) { if (ArrayBuffer.isView(a) && ArrayBuffer.isView(b)) { if (a.length !== b.length) return false; for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; } return JSON.stringify(a) === JSON.stringify(b); };
   var keys = {}; Object.keys(T).forEach(function (x) { keys[x] = 1; }); Object.keys(fresh).forEach(function (x) { keys[x] = 1; });
   for (var key in keys) if (!same(T[key], fresh[key])) diff.push(key + ': ' + show(T[key]).slice(0, 40) + ' vs fresh ' + show(fresh[key]).slice(0, 40));
@@ -1312,7 +1314,7 @@ UNITS.push(['holding tight: an open-handed house puts its plenty in the common s
   set(open, 0); set(tight, 1); var s0 = T.store; for (i = 0; i < 8; i++) { W.tick(); }
   var keptOpen = open.larder / open.members, keptTight = tight.larder / tight.members; if (!(keptTight > keptOpen + 0.5)) out.push('after two days the grasping house holds ' + keptTight.toFixed(1) + ' a head and the open-handed one ' + keptOpen.toFixed(1));
   var L = W.ledger().wealth; if (!(L.richest >= L.poorest) || !(L.tight >= 1)) out.push('the ledger does not show who holds what: ' + JSON.stringify(L));
-  var child = P().filter(function (a) { return a.age < 7; })[0]; if (child) { var g0 = child.greed; child.shortT = 0.5; for (i = 0; i < 24 * 2 && child.alive && !(child.greed > g0); i++) { child.shortT = Math.max(child.shortT, 0.5); W.tick(); } if (child.alive && child.age < 8 && !(child.greed > g0)) out.push('a child hungry for two years holds no tighter'); }
+  var child = P().filter(function (a) { return a.age < 7 && (a.greed || 0) < 0.85; }).sort(function (p, q) { return p.age - q.age; })[0];   /* not one from the house just set to hold as tight as can be */ if (child) { var g0 = child.greed; child.shortT = 0.5; for (i = 0; i < 24 * 3 && child.alive && !(child.greed > g0); i++) { child.shortT = Math.max(child.shortT, 0.5); W.tick(); } if (child.alive && child.age < 8 && !(child.greed > g0)) out.push('a child hungry for three years holds no tighter'); }   /* the youngest, and three years: the greed of a hungry childhood is taken at the spring sowing, which a village may miss in a given year */
   return out.join('; ');
 }]);
 UNITS.push(['an idea is worked out by somebody: the want and the means make it possible, a mind finds it; no two places find things in the same years, and the finder is known', function () {

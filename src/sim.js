@@ -1945,7 +1945,8 @@ function create(seed, opt) {
       if (wet > 2) continue;                                                                                  // not enough dry ground to stand a roof on
       for (const [ax, ay] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) way = Math.max(way, tread[I(clamp(x + ax, 0, N - 1), clamp(y + ay, 0, N - 1))]);
       let sc = rnd() * 0.3 - timber * 0.25 - rock[i] * 2 - Math.max(0, soil[i] - 0.9) * 3 - wet * 0.5;
-      if (well) { let d = 0; for (const q of homes) d += Math.hypot(q.x - x, q.y - y); sc -= homes.length ? d / homes.length : dc; }   // where it is least far for everyone
+      if (well && dc > Math.hypot(x - T.x, y - T.y) * 1.6 + 4) continue;   /* a common building is not put up across the water by a long way round: it waits for room or a bridge */
+      if (well) { let d = 0; for (const q of homes) d += Math.hypot(q.x - x, q.y - y); sc -= homes.length ? d / homes.length : dc;  }   // where it is least far for everyone
       else {
         sc -= dc * 0.55; sc += Math.min(1.5, way) * 1.2;
         if (T.need.sick > 0.5) { let fo = 0; for (const u of T.sites) if (u.foul > 0.05) { const dx = u.x - x, dy = u.y - y; if (dx <= 9 && dx >= -9 && dy <= 9 && dy >= -9) fo += u.foul / (1 + (dx * dx + dy * dy) / 9); } sc -= fo * 0.08 * Math.min(3, T.need.sick) * (T.counsel && T.counsel.apart ? 2.5 : 1); }   /* where fever has killed, people build away from crowded, fouled ground */                                                      // near the fire and the others, on a way already walked
