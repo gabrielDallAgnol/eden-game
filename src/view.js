@@ -54,6 +54,7 @@ const crossing = new Uint8Array(N * N);
 function syncCrossings() { crossing.fill(0); const T = S.tribe; for (const f of W.fords()) if (T.bridged[f.key]) for (const t of f.tiles) crossing[t] = 1; }
 const isWater = (x, y) => { const xi = x | 0, yi = y | 0; return xi < 0 || yi < 0 || xi >= N || yi >= N || (W.water[yi * N + xi] === 1 && !crossing[yi * N + xi]); };
 const mkC = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const FAR_DOT = (() => { const c = mkC(12, 7), g = c.getContext('2d'); g.fillStyle = 'rgba(70,52,38,.85)'; g.fillRect(1, 1, 10, 5); return c; })();
 
 // ================================================================== the camp's fixed places
 let T0 = S.tribe; const camp = { x: T0.x + 0.5, y: T0.y + 0.5 };   /* T0: the band being watched (the one whose fire is nearest the middle of the view) */
@@ -606,7 +607,7 @@ function syncFlow() {
 const GUST_NEW = ['rgba(214,224,170,.14)', 'rgba(214,224,170,.2)', 'rgba(214,224,170,.26)', 'rgba(214,224,170,.32)'];
 const FLOW_HI = NEWLOOK ? 'rgba(186,212,204,.55)' : 'rgba(232,248,244,.8)', FLOW_LO = NEWLOOK ? 'rgba(160,192,186,.32)' : 'rgba(200,236,232,.45)', FLOW_UNDER = NEWLOOK ? 'rgba(160,192,186,.28)' : 'rgba(200,236,232,.4)';
 function drawFlow(cx, vis) {
-  if (slowMs > 40) return;   /* a device that cannot keep up does without the moving ground */
+  if (slowMs > 40 || cam.z / dpr < 0.35) return;   /* a device that cannot keep up, or a view from far off, does without the moving ground */
   const far = cam.z / dpr < 0.9, GUST = NEWLOOK ? GUST_NEW : ['rgba(240,250,180,.35)', 'rgba(240,250,180,.5)', 'rgba(240,250,180,.65)', 'rgba(240,250,180,.8)'];
   if (flowSeen !== waterSeen) { syncFlow(); flowSeen = waterSeen; }
   const z = cam.z, tq = Math.floor(now / 110) * 110, wet = S.precip > 0, road = T0.road;
@@ -1882,7 +1883,7 @@ function frame(t) {
   }
   if (!paint && groundWanted) startPaint();
   /* the ground gets a slice of each frame's time, more when the days run fast, in strips of rows */
-  if (paint) { const t0 = performance.now(), budget = speed > 1 || act ? 9 : 4; do paintSome(24); while (paint && performance.now() - t0 < budget); }
+  if (paint) { const t0 = performance.now(), budget = (speed > 1 || act ? 9 : 4) * (slowMs > 30 ? 0.3 : 1); do paintSome(6); while (paint && performance.now() - t0 < budget); }
   const z = cam.z, u = tickFrac, tod = ((S.tickNo % DAY) + u) / DAY, dark = lightAt(tod) * (speed >= 8 ? 0.5 : 1);
   cx.setTransform(1, 0, 0, 1, 0, 0);
   if (NEWLOOK) drawBeyond(cx, z);
@@ -1990,7 +1991,8 @@ function frame(t) {
   }
   // keep out of each other's way: bodies push gently apart
   const bins = new Map();
-  for (const r of actors.values()) {
+  /* from far off bodies are under a pixel: no pushing apart (speed check, 2026-11-29) */
+  if (cam.z / dpr >= 0.35) for (const r of actors.values()) {
     if (r.dead && r.dead.shown || r.pose === 'hidden' || r.pose === 'carried' || r.held) continue;
     const key = ((r.y + r.oy) | 0) * N + ((r.x + r.ox) | 0);
     let b = bins.get(key);
@@ -2039,6 +2041,7 @@ function frame(t) {
     } else if (r.alpha < 1) r.alpha = Math.min(1, r.alpha + dtMs / 1500);
     if (pose === 'hidden' || pose === 'carried') continue;
     const x = r.x + r.ox, y = r.y + r.oy, wx = isoX(x, y), wy = isoY(x, y); if (!vis(wx, wy)) continue;
+    if (cam.z / dpr < 0.2 && !a.d.people) { put(FAR_DOT, wx, wy); continue; }   /* from very far a beast is a dot, not a drawing under a pixel */
     const L = lookOf(a), dd = a.d, k = kind(a); let set = L.grown;
     if (dd.people) { if (a.age < 2 && L.baby) set = null; else if (a.age < SMALL && L.tot) set = L.tot; else if (a.age < dd.mature) set = L.young; else if (L.old && a.age > 46) set = L.old; }
     else if (a.age < dd.mature * 0.75) set = L.young;
@@ -2168,7 +2171,7 @@ function frame(t) {
   draws.sort((p, q) => p.y - q.y);
   const wind = S.precip > 0 ? 2 : 1;
   for (const d of draws) {
-    if (d.shadow && !d.dead && !NEWLOOK) {
+    if (d.shadow && !d.dead && !NEWLOOK && cam.z / dpr >= 0.35) {
       cx.fillStyle = d.shadow.lifted ? 'rgba(20,30,20,.2)' : 'rgba(20,30,20,.34)';
       const sw = Math.round(d.shadow.w * 0.62), x0 = Math.round(d.shadow.x - sw / 2), y0 = Math.round(d.shadow.y);
       cx.globalAlpha = d.alpha === undefined ? 1 : d.alpha;
@@ -2537,6 +2540,11 @@ bS2.onclick = () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length
     for (const n of [1, 2, 3, 4]) { const b = document.createElement('button'); b.className = 'btn land' + (n === (S.tribes ? Math.max(1, S.tribes.filter(B => !B.from && B.from !== 0).length) : 1) ? ' sel' : ''); b.textContent = String(n);
       b.onclick = () => { try { localStorage.setItem('eden.bands', String(n)); } catch (e) { /* ignore */ } if (window.EDEN_EMBED) { location.reload(); return; } const q = new URLSearchParams(location.search); q.set('bands', String(n)); q.set('fresh', '1'); location.search = q.toString(); }; row.appendChild(b); }
     el.parentNode.insertBefore(row, el.nextSibling); }
+  /* how the valley is drawn: the classic look, or the new one (shadows, calm colours, true scale); kept on this device */
+  if (el) { const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap'; row.innerHTML = '<b style="font-size:14px">Look:</b>';
+    for (const [k, label] of [['classic', 'classic'], ['new', 'new']]) { const b = document.createElement('button'); b.className = 'btn land' + (k === (NEWLOOK ? 'new' : 'classic') ? ' sel' : ''); b.style.textTransform = 'none'; b.textContent = label;
+      b.onclick = () => { try { localStorage.setItem('eden.look', k); if (localStorage.getItem('eden.save')) sessionStorage.setItem('eden.continue', '1'); } catch (e) { /* ignore */ } const q = new URLSearchParams(location.search); q.set('look', k); location.search = q.toString(); }; row.appendChild(b); }
+    el.parentNode.appendChild(row); }
   /* how they learn: only what the player shows them, or also on their own (the idle game) */
   if (el) { const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap'; row.innerHTML = '<b style="font-size:14px">They learn:</b>';
     for (const [k, label] of [['hand', 'only what you show them'], ['idle', 'on their own too']]) { const b = document.createElement('button'); b.className = 'btn land' + (k === (W.opt && W.opt.invent === 'hand' ? 'hand' : (W.opt ? 'idle' : inventQ)) ? ' sel' : ''); b.style.textTransform = 'none'; b.textContent = label;
@@ -2770,7 +2778,7 @@ addEventListener('resize', resize); resize();
 cam.z = clamp(dpr * 1.1, minZ(), maxZ()); { const wx = isoX(camp.x, camp.y), wy = isoY(camp.x, camp.y); cam.x = wx - cv.width / cam.z / 2; cam.y = wy - 30 - cv.height / cam.z / 2; clampCam(); }
 for (const a of S.agents) if (a.alive) { const e = endOf(a); newRec(a, e.x, e.y); }
 huts.length = 0; onTick();
-syncCrossings(); startPaint(); paintSome(1e9, true); for (const p of props.values()) p.born = -1e9;
+syncCrossings(); startPaint(); paintSome(1e9); for (const p of props.values()) p.born = -1e9;   /* only the ground in view is painted before Begin; the rest as it comes into view */
 window.EdenGame = { W, cam, actors, props, huts, isoX, isoY, lookOf, drawFace, setTool: t => {
     tool = t;
   }, start: () => {

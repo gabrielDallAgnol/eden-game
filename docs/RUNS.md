@@ -1967,3 +1967,9 @@ Guided, a quick player (now from a band that knows nothing):
 | highland | 1 | 11 | 19 | 96 | 96 | 16 | 3 | 0 | 0 | 12 | 13 | 0/31/0 | 2.4 | 27.1 | 14.7 | 13 | 4 | 1.2 | 1002 | 92 | 16.2 | 3.3 | 0 (5) | 68/0/0/2/25 | 51 | 9 | 13 | 1 | 0 | 12790 |
 | highland | 2 | 19 | 42 | 224 | 228 | 47 | 4 | 16 | 0 | 15 | 16 | 6/18/2 | 3.2 | 24.4 | 15.5 | 12.8 | 61 | 1.3 | 2107 | 150 | 18.5 | 4.1 | 0 (5) | 78/0/0/1/17 | 50 | 9.3 | 25 | 4 | 0 | 20914 |
 | mean |  | 16.7 | 42.2 | 293.3 | 295.2 | 75.2 | 2 | 2.8 | 0.2 | 13.5 | 16.3 |  | 2.6 | 21.6 | 19.6 | 9.9 | 28.5 | 1.3 | 4035.9 | 101.5 | 24.6 | 3.9 |  |  | 47.8 | 5.3 | 26.5 | 2.6 | 0 | 23981.4 |
+
+## A felt want is always answerable, teaching ahead on trust, speed fixes, a look switch (2026-11-29)
+
+What changed (owner's requests): **no more waiting for a want to grow**: a pair shown by the player works as soon as its want is felt (the card is shown); the ideas' own strengths still pace the idle game. **Teaching ahead**: a want not felt yet shows as a locked "soon" card; once a grown person believes in the hand at 0.75 or more, it can be answered ahead and they take it on trust. **Speed** (from the phone speed check): from far off no pushing apart, no oval shadows and no moving ground, and beasts are dots; the ground is painted in smaller strips with a smaller share on a slow device; before Begin only the ground in view is painted. **A Look switch** on the opening card (classic or new, kept on the device; a saved valley carries on). The first guide line goes once something has been shown.
+- **Checked.** 16 of 16 unit checks, including a new one for answering at once and teaching ahead. On the wide land with the CPU slowed 4x at phone size: Begin ready in 4.3 s (was 25 s); far zoom 13.4 fps (was 6.4; the machine was shared with another job). No console errors.
+- **No table.** The simulation's idle game is unchanged by these (the strength only matters to the player's pairs).
