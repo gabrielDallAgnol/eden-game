@@ -1,18 +1,14 @@
 #!/usr/bin/env python3
-"""Generate Phase 2 Wood Age building sprites, construction phases, and new village structures for Eden.
+"""Generate Phase 2 Wood Age building sprites, construction phases, and village structures for Eden.
 
-True 2:1 isometric pixel-art renderer matching cottage.png, hut.png, well.png, tent.png:
-  - Upper-left sunlight, crisp 1px dark outline (#261a16), zero anti-aliasing
-  - Rich hand-pixelled textures: plank/log courses, wattle-and-daub, shaggy thatch,
-    weathered wood shingles, mortared fieldstone, fired terracotta clay
-  - Upgraded isometric sprites for all 10 code-drawn Wood Age buildings:
-      granary, storehouse, kiln, workshop, pen, healerhouse, tallyhouse, dairy, hall, shrine
-  - 2 new hut variants (hut_daub, hut_bark)
-  - 5 new causal Wood Age village structures:
-      midden, smoke_rack, pier, watch_fire, log_yard
-  - Dedicated 3-phase isometric construction sprites for 6 building archetypes:
-      build_{house,hut,tent,granary,round,pen}_{0,1,2}
-  - Comparison & construction-progression review sheet: art/out/buildings_review.png
+Cohesive 1:1 native-pixel 2:1 isometric pixel art unified directly to Eden's existing buildings
+(cottage.png, hut.png, lakehouse.png, tent.png, well.png):
+  - Exact shared palette: warm chestnut/mahogany timber, plum-brown shadows (#39201e / #59394c),
+    plump honey-apricot thatch (#e9c37a / #cf9b5b / #aa764a), muted parchment daub (#d9cbb0),
+    well.png fieldstone (#b6b2a6 / #7e7a72), warm muted clay (#be7b56 / #8e4f36)
+  - Smooth pixel-art color planes & deliberate ink lines (zero random per-pixel noise)
+  - 1:1 native pixel resolution (zero fractional scaling / zero mixels)
+  - Bold interior structural ink (#39201e) under eaves, on corner posts, door frames, and shingle rows
 
 Zero external API calls; uses only Python stdlib + Pillow.
 """
@@ -30,77 +26,100 @@ def rgb(h):
     return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), 255)
 
 
-def mix(c1, c2, t):
-    return (
-        int(c1[0] + (c2[0] - c1[0]) * t),
-        int(c1[1] + (c2[1] - c1[1]) * t),
-        int(c1[2] + (c2[2] - c1[2]) * t),
-        255,
-    )
-
-
 def hhash(a, b, c=0):
     n = ((int(a) * 374761393) ^ (int(b) * 668265263) ^ (int(c) * 1442695041)) & 0xFFFFFFFF
     n = ((n ^ (n >> 13)) * 1274126177) & 0xFFFFFFFF
     return ((n ^ (n >> 16)) & 0xFFFF) / 65536.0
 
 
-# Shared Eden Wood Age palette (extracted directly from cottage.png, hut.png, well.png, tent.png)
-OUTLINE = rgb("#261a16")
-CREASE = rgb("#3d271e")
+# ==============================================================================
+# UNIFIED EDEN MASTER PALETTE (sampled directly from hut.png, cottage.png, lakehouse.png, well.png)
+# ==============================================================================
+OUTLINE = rgb("#392222")    # fallback mahogany-plum outline
+INK = rgb("#422524")        # soft mahogany-plum interior structural ink (matches hut.png & lakehouse.png)
+SEAM_L = rgb("#643b30")     # soft warm plank groove on sunlit walls (never harsh black stripes!)
+SEAM_R = rgb("#462825")     # plank groove on shaded walls
+SHAD = rgb("#52323a")       # deep plum-tinted shadow (cottage.png shadow tone!)
 
-WOOD_L = [rgb("#d2a670"), rgb("#ba8b56"), rgb("#9d6f42"), rgb("#7d5432")]   # sunlit SW face timber
-WOOD_R = [rgb("#9c6f44"), rgb("#825836"), rgb("#684329"), rgb("#4f311f")]   # shaded SE face timber
-WOOD_T = [rgb("#deb57e"), rgb("#c59760"), rgb("#a87b4a")]                   # top-facing planks/deck
-POST_L = rgb("#885b38")
-POST_R = rgb("#5e3c26")
-POST_T = rgb("#b68652")
-RAW_LOG = [rgb("#c99c68"), rgb("#a67848"), rgb("#7e5634"), rgb("#e2c292")]   # cut log / end grain
+# Timber / Logs (literal hut.png & lakehouse.png warm chestnut-mahogany)
+WOOD_L = [rgb("#c09568"), rgb("#a97d55"), rgb("#8f6143"), rgb("#704736")]
+WOOD_R = [rgb("#855540"), rgb("#6f4437"), rgb("#5b362f"), rgb("#452724")]
+WOOD_T = [rgb("#cca476"), rgb("#b5895f"), rgb("#976b4b")]
+POST_L = rgb("#8c5d41")
+POST_R = rgb("#5e382f")
+POST_T = rgb("#b2865c")
+RAW_LOG = [rgb("#be9265"), rgb("#9f704c"), rgb("#7a4e3a"), rgb("#dfbe90")]
 
-DAUB_L = [rgb("#ece2cc"), rgb("#ddd0b4"), rgb("#c9b998")]                   # sunlit cream plaster
-DAUB_R = [rgb("#c6baa2"), rgb("#b0a28a"), rgb("#968872")]                   # shaded cream plaster
+# Warm wooden plank door (matches hut.png & lakehouse.png — warm wood, never black voids!)
+DOOR_WOOD_L = [rgb("#a67850"), rgb("#8c5e40"), rgb("#6e4532")]
+DOOR_WOOD_R = [rgb("#784c3a"), rgb("#613a2f"), rgb("#4a2b25")]
+DOOR_DARK = rgb("#2e1b1c")
+WIN_PANE = rgb("#462c38")   # cottage.png deep plum window glass
 
-THATCH_L = [rgb("#ebce82"), rgb("#d7b364"), rgb("#be9549"), rgb("#9b7434")] # golden sunlit thatch
-THATCH_R = [rgb("#bf984c"), rgb("#a47d3a"), rgb("#86632c"), rgb("#684a22")] # shaded thatch
+# Wattle-and-daub plaster (muted warm oatmeal-parchment — always calmer than golden thatch!)
+DAUB_L = [rgb("#cbbba0"), rgb("#baa88c"), rgb("#a49178")]
+DAUB_R = [rgb("#9f8e79"), rgb("#8b7b69"), rgb("#756658")]
 
-SHINGLE_L = [rgb("#a67452"), rgb("#8f5f42"), rgb("#764b34"), rgb("#5d3827")]
-SHINGLE_R = [rgb("#7d523a"), rgb("#68412f"), rgb("#533225"), rgb("#40251c")]
+# Plump golden-apricot thatch (literal hexes from hut.png!)
+THATCH_L = [rgb("#f0cc84"), rgb("#e4b96e"), rgb("#cf9b5b"), rgb("#b07846")]
+THATCH_R = [rgb("#e2b76d"), rgb("#cf9b5b"), rgb("#b27b48"), rgb("#8d593a")]
 
-BARK_L = [rgb("#7d624c"), rgb("#684f3d"), rgb("#533e30"), rgb("#3e2e24")]
-BARK_R = [rgb("#5c4637"), rgb("#4a372c"), rgb("#3a2a22"), rgb("#2c201a")]
+# Signature Eden teal-slate shingles (literal cottage.png & lakehouse.png roof palette!)
+# Note: src/sprites.js automatically recolours these to slate/tile/thatch in ?look=new mode!
+TEAL_L = [rgb("#6daea7"), rgb("#589697"), rgb("#467c85"), rgb("#365d6c")]
+TEAL_R = [rgb("#568f92"), rgb("#457781"), rgb("#365e6d"), rgb("#294755")]
+TEAL_LINE = rgb("#32495a")
 
-STONE_L = [rgb("#c6c0b2"), rgb("#aaa496"), rgb("#8c867a"), rgb("#6d685e")]
-STONE_R = [rgb("#9a9488"), rgb("#7e796e"), rgb("#635f56"), rgb("#4a4740")]
-STONE_T = [rgb("#d4cfc2"), rgb("#b8b2a4"), rgb("#9a9486")]
+# Warm cedar wood shingles (literal well.png roof palette!)
+SHINGLE_L = [rgb("#b2845a"), rgb("#9a6c4a"), rgb("#80533b"), rgb("#633c2e")]
+SHINGLE_R = [rgb("#865840"), rgb("#6f4636"), rgb("#59362c"), rgb("#442823")]
 
-CLAY_L = [rgb("#db8e5a"), rgb("#c47444"), rgb("#a45a34"), rgb("#7d4026")]
-CLAY_R = [rgb("#b2653c"), rgb("#964e2e"), rgb("#763b24"), rgb("#592b1b")]
+# Weathered bark-shingle (warm dark chestnut matching lakehouse beams & well roof)
+BARK_L = [rgb("#87604c"), rgb("#724e3f"), rgb("#5d3e34"), rgb("#472e28")]
+BARK_R = [rgb("#66463a"), rgb("#533830"), rgb("#422b26"), rgb("#33211f")]
 
-EARTH = [rgb("#9b7952"), rgb("#876744"), rgb("#715538"), rgb("#5b432c")]
-GRASS_H = [rgb("#7ca84a"), rgb("#5e8a38"), rgb("#466c2b")]
-DOOR_DARK = rgb("#211511")
-DOOR_IN = rgb("#36221a")
-GLOW = [rgb("#fff2a6"), rgb("#ffd15a"), rgb("#f0882e"), rgb("#c64824")]
-WATER_D = [rgb("#5b8ea8"), rgb("#44748e"), rgb("#30586e")]
-HIDE_L = [rgb("#d8b987"), rgb("#be9b68"), rgb("#9d7b4e")]
-HIDE_R = [rgb("#a88658"), rgb("#8d6d46"), rgb("#705436")]
+# Fieldstone (literal cobbled hexes from well.png & lakehouse.png chimney!)
+STONE_L = [rgb("#c5c0b4"), rgb("#a6a298"), rgb("#848078"), rgb("#615d5a")]
+STONE_R = [rgb("#969289"), rgb("#7a7671"), rgb("#5f5b5a"), rgb("#464246")]
+STONE_T = [rgb("#d0cbc0"), rgb("#b5b1a6"), rgb("#959189")]
+
+# Fired terracotta brick/cob (muted warm clay harmonized with cottage.png chimney & hut.png)
+CLAY_L = [rgb("#c07d57"), rgb("#a86746"), rgb("#8d5037"), rgb("#6d3b2c")]
+CLAY_R = [rgb("#96573c"), rgb("#7d4532"), rgb("#633529"), rgb("#4a2621")]
+
+# Earth, foliage, water, hides, warm firelight
+EARTH = [rgb("#987856"), rgb("#836547"), rgb("#6d523a"), rgb("#563f2e")]
+GRASS_H = [rgb("#6e9444"), rgb("#557836"), rgb("#3f5c2b")]
+GLOW = [rgb("#f8e89e"), rgb("#f0be54"), rgb("#d97b32"), rgb("#a83e26")]
+WATER_D = [rgb("#568299"), rgb("#426c82"), rgb("#325468")]
+HIDE_L = [rgb("#c4a376"), rgb("#aa8059"), rgb("#8e6546")]
+HIDE_R = [rgb("#966e4c"), rgb("#7d593e"), rgb("#634432")]
+
+
+def selout_for(col):
+    """Material-aware selective outline (selout) matching hut.png, lakehouse.png, well.png & cottage.png."""
+    r, g, b, _ = col
+    # Golden thatch -> rich warm amber-brown outline (just like hut.png!)
+    if r > 170 and g > 115 and b < 145 and (r - b) > 55:
+        return (104, 62, 42, 255)
+    # Teal-slate shingle -> deep slate-teal outline (just like lakehouse.png!)
+    if b > r + 4 and g >= r:
+        return (40, 62, 74, 255)
+    # Fieldstone grey -> deep warm slate-plum outline (just like well.png!)
+    if abs(r - b) < 22 and abs(r - g) < 18 and r > 80:
+        return (62, 58, 64, 255)
+    # Green herbs/moss -> deep forest outline
+    if g > r + 10 and g > b + 8:
+        return (36, 56, 36, 255)
+    # Timber / clay / earth -> warm dark mahogany-plum (hut.png / cottage.png)
+    return (max(36, int(r * 0.42)), max(24, int(g * 0.36)), max(26, int(b * 0.44)), 255)
 
 
 # ==============================================================================
 # True 2:1 Isometric Z-Buffered Pixel-Art Engine
 # ==============================================================================
 class IsoCanvas:
-    """2:1 isometric pixel-art renderer with depth buffer & material shaders.
-
-    Coordinates (u, v, z):
-      - u increases down-right (front-left wall runs along u, facing SW / sunlit)
-      - v increases down-left  (front-right wall runs along v, facing SE / shaded)
-      - z increases straight UP (1 unit = 1 pixel vertically)
-      - Screen projection:
-          sx = ox + u - v
-          sy = oy + 0.5 * (u + v) - z
-      - Depth key: u + v + z * 0.001 (higher u+v is closer to viewer)
-    """
+    """2:1 isometric pixel-art canvas with crisp selective outlines and smooth hand-painted shading."""
 
     def __init__(self, w, h, ox=None, oy=None):
         self.w = w
@@ -143,7 +162,6 @@ class IsoCanvas:
                         self.put_px(sx + dx - thick // 2, sy + dy - thick // 2, col, d)
 
     def quad_u(self, u0, u1, v, z0, z1, shader, bias=0.0):
-        """Front-left / SW-facing vertical wall (constant v, spanning u0..u1, z0..z1)."""
         steps_u = max(2, int(abs(u1 - u0) * 2))
         steps_z = max(2, int(abs(z1 - z0) * 2))
         for iz in range(steps_z + 1):
@@ -157,7 +175,6 @@ class IsoCanvas:
                     self.put_iso(u, v, z, c, bias)
 
     def quad_v(self, u, v0, v1, z0, z1, shader, bias=0.0):
-        """Front-right / SE-facing vertical wall (constant u, spanning v0..v1, z0..z1)."""
         steps_v = max(2, int(abs(v1 - v0) * 2))
         steps_z = max(2, int(abs(z1 - z0) * 2))
         for iz in range(steps_z + 1):
@@ -171,7 +188,6 @@ class IsoCanvas:
                     self.put_iso(u, v, z, c, bias)
 
     def quad_top(self, u0, u1, v0, v1, z, shader, bias=0.0):
-        """Horizontal top surface at height z spanning u0..u1, v0..v1."""
         steps_u = max(2, int(abs(u1 - u0) * 2))
         steps_v = max(2, int(abs(v1 - v0) * 2))
         for iv in range(steps_v + 1):
@@ -184,17 +200,18 @@ class IsoCanvas:
                 if c is not None:
                     self.put_iso(u, v, z, c, bias)
 
-    def box(self, u0, u1, v0, v1, z0, z1, sh_u, sh_v, sh_top=None, bias=0.0):
-        """Draw visible faces of an axis-aligned isometric box (SW wall v=v1, SE wall u=u1, top z=z1)."""
+    def box(self, u0, u1, v0, v1, z0, z1, sh_u, sh_v, sh_top=None, bias=0.0, corner_ink=True):
         if sh_u is not None:
             self.quad_u(u0, u1, v1, z0, z1, sh_u, bias)
         if sh_v is not None:
             self.quad_v(u1, v0, v1, z0, z1, sh_v, bias)
         if sh_top is not None:
             self.quad_top(u0, u1, v0, v1, z1, sh_top, bias + 0.05)
+        # Soft dark corner seam (matches hut.png & lakehouse.png)
+        if corner_ink and sh_u is not None and sh_v is not None:
+            self.line_iso((u1, v1, z0), (u1, v1, z1), INK, thick=1, bias=bias + 0.15)
 
     def gable_wall_u(self, u0, u1, v, z0, z_eave, z_peak, shader, bias=0.0):
-        """SW wall with a triangular gable peak centered at (u0+u1)/2."""
         um = (u0 + u1) * 0.5
         half = max(1.0, (u1 - u0) * 0.5)
         steps_u = max(2, int((u1 - u0) * 2))
@@ -211,7 +228,6 @@ class IsoCanvas:
                     self.put_iso(u, v, z, c, bias)
 
     def gable_wall_v(self, u, v0, v1, z0, z_eave, z_peak, shader, bias=0.0):
-        """SE wall with a triangular gable peak centered at (v0+v1)/2."""
         vm = (v0 + v1) * 0.5
         half = max(1.0, (v1 - v0) * 0.5)
         steps_v = max(2, int((v1 - v0) * 2))
@@ -227,9 +243,8 @@ class IsoCanvas:
                 if c is not None:
                     self.put_iso(u, v, z, c, bias)
 
-    def gable_roof_along_v(self, u0, u1, v0, v1, z_eave, z_peak, sh_left, sh_right, ridge_col=None, overhang=2.0, shaggy=False, bias=0.4):
-        """Pitched roof whose ridge runs along v (gable ends at v0 & v1, slopes drop toward u0 and u1).
-        Matches hut.png (gable door on SW face v=v1, visible sunlit slope on u=u0..um, shaded slope on u=um..u1)."""
+    def gable_roof_along_v(self, u0, u1, v0, v1, z_eave, z_peak, sh_left, sh_right, ridge_col=None, overhang=2.4, plump=False, trim_col=None, bias=0.45):
+        """Pitched roof with ridge along v (matches hut.png!). plump=True renders hut.png's thick pillowy thatch cushion."""
         um = (u0 + u1) * 0.5
         ru0, ru1 = u0 - overhang, u1 + overhang
         rv0, rv1 = v0 - overhang, v1 + overhang
@@ -242,21 +257,29 @@ class IsoCanvas:
             for iu in range(steps_u + 1):
                 tu = iu / steps_u
                 u = ru0 + (ru1 - ru0) * tu
-                slope_t = abs(u - um) / half  # 0 at ridge, 1 at eave
-                drop = (hhash(int(v * 2), int(u * 2)) * 1.4 if shaggy and slope_t > 0.85 else 0.0)
-                z = z_peak - (z_peak - z_eave) * slope_t - drop
-                if u <= um:
-                    c = sh_left(slope_t, tv, u, v, z)
-                else:
-                    c = sh_right(slope_t, tv, u, v, z)
+                slope_t = abs(u - um) / half
+                # Softly arched rounded thatch crown (matches hut.png!)
+                prof = (slope_t ** 1.32) if plump else slope_t
+                scallop = (math.sin(v * 0.85) * 0.85 if plump and slope_t > 0.85 else 0.0)
+                z = z_peak - (z_peak - z_eave) * prof - scallop
+                c = sh_left(slope_t, tv, u, v, z) if u <= um else sh_right(slope_t, tv, u, v, z)
                 if c is not None:
-                    # Extra depth bias for front eave so roof cleanly overhangs walls
-                    self.put_iso(u, v, z, c, bias + (0.6 if slope_t < 0.08 else 0.0))
-                if ridge_col and slope_t < 0.07:
-                    self.put_iso(u, v, z + 1.0, ridge_col, bias + 0.8)
+                    self.put_iso(u, v, z, c, bias + (0.45 if slope_t < 0.08 else 0.0))
+                if ridge_col and slope_t < 0.08:
+                    self.put_iso(u, v, z + 0.7, ridge_col, bias + 0.65)
+                # Thick rounded golden-brown thatch lip along front gable & eave (literal hut.png cushion!)
+                if plump and (tv > 0.94 or slope_t > 0.94):
+                    self.put_iso(u, v, z - 1.2, THATCH_L[2] if u <= um else THATCH_R[2], bias + 0.25)
+                    self.put_iso(u, v, z - 2.3, THATCH_R[3], bias + 0.15)
+        if not plump:
+            # Crisp bargeboard & eave trim (matches lakehouse.png & cottage.png — material-tinted, never harsh black!)
+            tc = trim_col if trim_col is not None else INK
+            self.line_iso((ru1, rv0, z_eave - 0.8), (ru1, rv1, z_eave - 0.8), tc, thick=1, bias=bias + 0.6)
+            self.line_iso((ru0, rv1, z_eave - 0.8), (um, rv1, z_peak - 0.5), tc, thick=1, bias=bias + 0.6)
+            self.line_iso((ru1, rv1, z_eave - 0.8), (um, rv1, z_peak - 0.5), tc, thick=1, bias=bias + 0.6)
 
-    def gable_roof_along_u(self, u0, u1, v0, v1, z_eave, z_peak, sh_front, sh_back, ridge_col=None, overhang=2.0, shaggy=False, bias=0.4):
-        """Pitched roof whose ridge runs along u (matches cottage.png: broad sunlit roof face facing SW/v=v1, gable on SE/u=u1)."""
+    def gable_roof_along_u(self, u0, u1, v0, v1, z_eave, z_peak, sh_front, sh_back, ridge_col=None, overhang=2.4, plump=False, trim_col=None, bias=0.45):
+        """Pitched roof with ridge along u (matches cottage.png & lakehouse.png!)."""
         vm = (v0 + v1) * 0.5
         ru0, ru1 = u0 - overhang, u1 + overhang
         rv0, rv1 = v0 - overhang, v1 + overhang
@@ -270,19 +293,24 @@ class IsoCanvas:
                 tv = iv / steps_v
                 v = rv0 + (rv1 - rv0) * tv
                 slope_t = abs(v - vm) / half
-                drop = (hhash(int(u * 2), int(v * 2)) * 1.4 if shaggy and slope_t > 0.85 else 0.0)
-                z = z_peak - (z_peak - z_eave) * slope_t - drop
-                if v >= vm:
-                    c = sh_front(slope_t, tu, u, v, z)
-                else:
-                    c = sh_back(slope_t, tu, u, v, z)
+                prof = (slope_t ** 1.32) if plump else slope_t
+                scallop = (math.sin(u * 0.85) * 0.85 if plump and slope_t > 0.85 else 0.0)
+                z = z_peak - (z_peak - z_eave) * prof - scallop
+                c = sh_front(slope_t, tu, u, v, z) if v >= vm else sh_back(slope_t, tu, u, v, z)
                 if c is not None:
-                    self.put_iso(u, v, z, c, bias + (0.6 if slope_t < 0.08 else 0.0))
-                if ridge_col and slope_t < 0.07:
-                    self.put_iso(u, v, z + 1.0, ridge_col, bias + 0.8)
+                    self.put_iso(u, v, z, c, bias + (0.45 if slope_t < 0.08 else 0.0))
+                if ridge_col and slope_t < 0.08:
+                    self.put_iso(u, v, z + 0.7, ridge_col, bias + 0.65)
+                if plump and (tu > 0.94 or slope_t > 0.94):
+                    self.put_iso(u, v, z - 1.2, THATCH_L[2], bias + 0.25)
+                    self.put_iso(u, v, z - 2.3, THATCH_R[3], bias + 0.15)
+        if not plump:
+            tc = trim_col if trim_col is not None else INK
+            self.line_iso((ru0, rv1, z_eave - 0.8), (ru1, rv1, z_eave - 0.8), tc, thick=1, bias=bias + 0.6)
+            self.line_iso((ru1, rv0, z_eave - 0.8), (ru1, vm, z_peak - 0.5), tc, thick=1, bias=bias + 0.6)
+            self.line_iso((ru1, rv1, z_eave - 0.8), (ru1, vm, z_peak - 0.5), tc, thick=1, bias=bias + 0.6)
 
-    def shed_roof(self, u0, u1, v0, v1, z_hi, z_lo, shader, overhang=2.0, bias=0.4):
-        """Single-pitch lean-to roof sloping from v0 (high) down to v1 (low)."""
+    def shed_roof(self, u0, u1, v0, v1, z_hi, z_lo, shader, overhang=2.2, plump=False, trim_col=None, bias=0.45):
         ru0, ru1 = u0 - overhang, u1 + overhang
         rv0, rv1 = v0 - overhang, v1 + overhang
         steps_u = max(4, int((ru1 - ru0) * 2.5))
@@ -293,20 +321,38 @@ class IsoCanvas:
             for iv in range(steps_v + 1):
                 tv = iv / steps_v
                 v = rv0 + (rv1 - rv0) * tv
-                z = z_hi + (z_lo - z_hi) * tv
+                scallop = (math.sin(u * 0.9) * 0.7 if plump and tv > 0.88 else 0.0)
+                z = z_hi + (z_lo - z_hi) * tv - scallop
                 c = shader(tv, tu, u, v, z)
                 if c is not None:
                     self.put_iso(u, v, z, c, bias)
+                if plump and (tv > 0.92 or tu > 0.94):
+                    self.put_iso(u, v, z - 1.2, THATCH_R[2], bias + 0.2)
+        if not plump:
+            tc = trim_col if trim_col is not None else INK
+            self.line_iso((ru0, rv1, z_lo - 0.8), (ru1, rv1, z_lo - 0.8), tc, thick=1, bias=bias + 0.55)
+            self.line_iso((ru1, rv0, z_hi - 0.8), (ru1, rv1, z_lo - 0.8), tc, thick=1, bias=bias + 0.55)
 
-    def post(self, u, v, z0, z1, r=1.2, bias=0.25):
-        """Vertical timber post with lit left edge and shaded right edge."""
+    def post(self, u, v, z0, z1, r=1.3, bias=0.25):
         self.box(u - r, u + r, v - r, v + r, z0, z1,
                  lambda tu, tz, uu, vv, zz: POST_L if tu < 0.7 else POST_R,
-                 lambda tv, tz, uu, vv, zz: POST_R if tv > 0.3 else CREASE,
-                 lambda tu, tv, uu, vv, zz: POST_T, bias=bias)
+                 lambda tv, tz, uu, vv, zz: POST_R if tv > 0.25 else SEAM_R,
+                 lambda tu, tv, uu, vv, zz: POST_T, bias=bias, corner_ink=False)
+
+    def chimney(self, uc, vc, z0, z1, r=3.0, bias=0.72):
+        """Cobbled fieldstone chimney matching cottage.png & lakehouse.png!"""
+        self.box(uc - r, uc + r, vc - r, vc + r, z0, z1,
+                 stone_shader(STONE_L), stone_shader(STONE_R),
+                 lambda tu, tv, u, v, z: DOOR_DARK if (0.25 < tu < 0.75 and 0.25 < tv < 0.75) else STONE_T[0],
+                 bias=bias, corner_ink=True)
+        # Crown rim
+        self.box(uc - r - 0.7, uc + r + 0.7, vc - r - 0.7, vc + r + 0.7, z1 - 2.0, z1,
+                 lambda tu, tz, u, v, z: STONE_L[0] if tz > 0.4 else STONE_L[2],
+                 lambda tv, tz, u, v, z: STONE_R[0] if tz > 0.4 else STONE_R[2],
+                 lambda tu, tv, u, v, z: DOOR_DARK if (0.28 < tu < 0.72 and 0.28 < tv < 0.72) else STONE_T[0],
+                 bias=bias + 0.08, corner_ink=False)
 
     def cylinder(self, uc, vc, rad, z0, z1, shader, top_shader=None, bias=0.0):
-        """Vertical cylinder (stone well, clay kiln base, barrel, cauldron)."""
         steps_z = max(3, int((z1 - z0) * 2.2))
         steps_a = max(24, int(rad * 12))
         for iz in range(steps_z + 1):
@@ -316,7 +362,6 @@ class IsoCanvas:
                 ang = (ia / steps_a) * math.tau
                 u = uc + math.cos(ang) * rad
                 v = vc + math.sin(ang) * rad
-                # screen x direction is (cos - sin): negative is sunlit left, positive is shaded right
                 lit = -(math.cos(ang) - math.sin(ang)) / 1.414
                 c = shader(lit, tz, ang, u, v, z)
                 if c is not None:
@@ -335,7 +380,6 @@ class IsoCanvas:
                         self.put_iso(u, v, z1, c, bias + 0.1)
 
     def dome(self, uc, vc, rad, z0, h, shader, bias=0.0):
-        """Isometric beehive / clay kiln dome."""
         steps_z = max(8, int(h * 2.5))
         for iz in range(steps_z + 1):
             tz = iz / steps_z
@@ -346,18 +390,16 @@ class IsoCanvas:
                 ang = (ia / na) * math.tau
                 u = uc + math.cos(ang) * r
                 v = vc + math.sin(ang) * r
-                lit = -(math.cos(ang) - math.sin(ang)) / 1.414 + tz * 0.45
+                lit = -(math.cos(ang) - math.sin(ang)) / 1.414 + tz * 0.42
                 c = shader(lit, tz, ang, u, v, z)
                 if c is not None:
                     self.put_iso(u, v, z, c, bias)
 
-    def pot(self, uc, vc, z0, rad=2.6, h=5.5, bias=0.35):
-        """Tiny terracotta pot sitting on the ground."""
+    def pot(self, uc, vc, z0, rad=2.8, h=5.8, bias=0.35):
         steps_z = max(4, int(h * 2.5))
         for iz in range(steps_z + 1):
             tz = iz / steps_z
             z = z0 + h * tz
-            # amphora belly profile
             r = rad * (0.65 + 0.4 * math.sin(tz * math.pi) - (0.25 if tz > 0.8 else 0.0))
             for ia in range(18):
                 ang = (ia / 18.0) * math.tau
@@ -366,21 +408,25 @@ class IsoCanvas:
                 lit = -(math.cos(ang) - math.sin(ang)) / 1.414
                 c = CLAY_L[0] if lit > 0.35 else (CLAY_L[1] if lit > -0.1 else (CLAY_R[0] if lit > -0.5 else CLAY_R[2]))
                 if tz > 0.85:
-                    c = CLAY_R[1]
+                    c = INK
                 self.put_iso(u, v, z, c, bias)
 
-    def add_outline(self, out_col=OUTLINE):
+    def add_outline(self, out_col=None):
+        """Material-aware selective outline (selout) matching hut.png, lakehouse.png, well.png & cottage.png."""
         add = []
         for y in range(self.h):
             for x in range(self.w):
                 if self.col[y][x] is not None:
                     continue
-                for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+                nbr = None
+                for nx, ny in ((x, y + 1), (x + 1, y), (x - 1, y), (x, y - 1)):
                     if 0 <= nx < self.w and 0 <= ny < self.h and self.col[ny][nx] is not None:
-                        add.append((x, y))
+                        nbr = self.col[ny][nx]
                         break
-        for x, y in add:
-            self.col[y][x] = out_col
+                if nbr is not None:
+                    add.append((x, y, out_col if out_col is not None else selout_for(nbr)))
+        for x, y, c in add:
+            self.col[y][x] = c
 
     def to_image(self, crop=True):
         im = Image.new("RGBA", (self.w, self.h), (0, 0, 0, 0))
@@ -397,305 +443,342 @@ class IsoCanvas:
 
 
 # ==============================================================================
-# Reusable Pixel-Art Surface Shaders
+# CLEAN HAND-PAINTED PIXEL-ART SHADERS (matching hut.png, cottage.png, lakehouse.png, well.png!)
 # ==============================================================================
-def plank_wall(pal, z_stone=0.0, st_pal=STONE_L, post_edges=True, door=None, window=None, lit_win=False):
-    """Horizontal log/plank wall with optional fieldstone footing, corner posts, doorway & window."""
+def _draw_wood_door(t, z, u, v, d0, d1, dz0, dz1, w_pal, shaded=False):
+    """Warm vertical-plank wooden door with dark recessed jamb & handle dot (exact hut.png / lakehouse.png style!)."""
+    d_pal = DOOR_WOOD_R if shaded else DOOR_WOOD_L
+    if t < d0 + 0.04 or t > d1 - 0.04 or z > dz1 - 1.3:
+        return INK
+    if t < d0 + 0.085 or t > d1 - 0.085 or z > dz1 - 2.6:
+        return w_pal[2]
+    # Small door handle/latch dot
+    if abs(t - (d0 + (d1 - d0) * 0.72)) < 0.035 and abs(z - (dz0 + (dz1 - dz0) * 0.48)) < 0.9:
+        return INK
+    # Warm vertical wooden planks
+    slat = int((u + v) * 0.75) % 4
+    if slat == 0:
+        return SEAM_R if shaded else SEAM_L
+    return d_pal[0] if slat == 1 else d_pal[1]
+
+
+def _draw_mullion_window(t, z, w0, w1, wz0, wz1, w_pal):
+    """Warm timber-framed mullioned window with cottage.png plum panes and wood sill."""
+    if z < wz0 + 1.3:
+        return w_pal[0] if t < (w0 + w1) * 0.5 else w_pal[1]   # sunlit wooden sill
+    if t < w0 + 0.035 or t > w1 - 0.035 or z > wz1 - 1.2:
+        return INK
+    if abs(t - (w0 + w1) * 0.5) < 0.025 or abs(z - (wz0 + wz1) * 0.5) < 0.7:
+        return w_pal[2]
+    return WIN_PANE if z > (wz0 + wz1) * 0.45 else DOOR_DARK
+
+
+def plank_wall(pal, z_stone=0.0, st_pal=STONE_L, post_edges=True, door=None, window=None, vertical=False, shaded=False):
+    """Warm chestnut horizontal log/plank walls (or vertical gable boards) matching hut.png & lakehouse.png."""
+    seam = SEAM_R if shaded else SEAM_L
+
     def sh(t, tz, u, v, z):
-        # Corner timber posts & top wall-plate
-        if post_edges and (t < 0.09 or t > 0.91):
-            return pal[3] if (t > 0.94 or t < 0.03) else pal[2]
-        if tz > 0.91:
-            return CREASE
-        # Recessed doorway: (t0, t1, z0, z1)
+        # Heavy corner timber posts with soft warm ink edge
+        if post_edges and (t < 0.10 or t > 0.90):
+            if t < 0.025 or t > 0.975 or abs(t - 0.10) < 0.022 or abs(t - 0.90) < 0.022:
+                return seam
+            return pal[2] if t < 0.5 else pal[3]
+        # Soft drop-shadow directly beneath the roof eaves (hut.png eaves shadow!)
+        if tz > 0.86:
+            return INK if tz > 0.94 else pal[3]
         if door:
             d0, d1, dz0, dz1 = door
             if d0 <= t <= d1 and dz0 <= z <= dz1:
-                if t < d0 + 0.04 or t > d1 - 0.04 or z > dz1 - 1.5:
-                    return pal[3]
-                if ((int(u + v) % 3) == 0) and z < dz1 - 1.5:
-                    return DOOR_IN
-                return DOOR_DARK
-        # Shuttered / mullioned window: (t0, t1, z0, z1)
+                return _draw_wood_door(t, z, u, v, d0, d1, dz0, dz1, pal, shaded=shaded)
         if window:
             for (w0, w1, wz0, wz1) in window:
                 if w0 <= t <= w1 and wz0 <= z <= wz1:
-                    if t < w0 + 0.035 or t > w1 - 0.035 or z < wz0 + 1.2 or z > wz1 - 1.2:
-                        return pal[3]
-                    if abs(t - (w0 + w1) * 0.5) < 0.025 or abs(z - (wz0 + wz1) * 0.5) < 0.7:
-                        return pal[3]
-                    return GLOW[1] if lit_win else DOOR_DARK
-        # Fieldstone footing course at bottom
+                    return _draw_mullion_window(t, z, w0, w1, wz0, wz1, pal)
+        # Cobbled well.png-style fieldstone foundation footing
         if z < z_stone:
-            bx = int((u + v) * 0.45)
-            bz = int(z * 0.4)
-            if (int(z) % 3 == 0 and hhash(bx, bz, 3) < 0.7) or ((int(u + v + (bz & 1) * 2) % 5) == 0):
+            row = int(z // 3)
+            col = int((u + v + (row & 1) * 3) // 5)
+            if int(z) % 3 == 0 or int(u + v + (row & 1) * 3) % 5 == 0:
                 return st_pal[3]
-            h = hhash(bx, bz, 7)
-            return st_pal[0] if h < 0.35 else (st_pal[1] if h < 0.75 else st_pal[2])
-        # Horizontal plank courses with subtle wood grain & seam groove
+            return st_pal[(col * 3 + row * 2) % 3]
+        if vertical:
+            # Vertical timber gable boarding (literal hut.png & lakehouse.png gable walls!)
+            board = int(u + v) % 4
+            if board == 0:
+                return seam
+            return pal[0] if (board == 1 and tz < 0.72) else (pal[1] if board == 2 else pal[2])
+        # Smooth horizontal timber courses with soft warm seams (never harsh black stripes!)
         course = int(z) % 4
+        band = int(z) // 4
         if course == 0:
-            return CREASE if hhash(int(u + v), int(z), 1) < 0.7 else pal[3]
+            return seam
         if course == 3:
-            return pal[0] if hhash(int(u + v), int(z), 2) < 0.65 else pal[1]
-        return pal[1] if hhash(int((u + v) * 0.5), int(z // 4), 4) < 0.6 else pal[2]
+            return pal[0] if (band % 2 == 0) else pal[1]
+        return pal[1] if course == 2 else pal[2]
     return sh
 
 
-def daub_wall(d_pal, w_pal, z_stone=2.5, st_pal=STONE_L, door=None, window=None, lit_win=False):
-    """Wattle-and-daub cream plaster walls with exposed timber frame & diagonal braces."""
+def daub_wall(d_pal, w_pal, z_stone=3.0, st_pal=STONE_L, door=None, window=None, shaded=False):
+    """Muted warm oatmeal wattle-and-daub plaster with chestnut timber framing (calmer than golden thatch!)."""
+    seam = SEAM_R if shaded else SEAM_L
+
     def sh(t, tz, u, v, z):
-        # Exposed timber frame: corner posts, sill beam, top beam, mid-post
-        if t < 0.09 or t > 0.91 or tz > 0.90 or abs(z - z_stone) < 1.1:
+        if t < 0.10 or t > 0.90 or tz > 0.88 or (z_stone > 0 and abs(z - z_stone) < 1.3):
+            if t < 0.025 or t > 0.975 or tz > 0.95:
+                return seam
             return w_pal[2] if t < 0.5 else w_pal[3]
         if door:
             d0, d1, dz0, dz1 = door
             if d0 <= t <= d1 and dz0 <= z <= dz1:
-                if t < d0 + 0.04 or t > d1 - 0.04 or z > dz1 - 1.5:
-                    return w_pal[3]
-                return DOOR_IN if (int(u + v) % 3 == 0) else DOOR_DARK
+                return _draw_wood_door(t, z, u, v, d0, d1, dz0, dz1, w_pal, shaded=shaded)
         if window:
             for (w0, w1, wz0, wz1) in window:
                 if w0 <= t <= w1 and wz0 <= z <= wz1:
-                    if t < w0 + 0.035 or t > w1 - 0.035 or z < wz0 + 1.2 or z > wz1 - 1.2:
-                        return w_pal[3]
-                    return GLOW[1] if lit_win else DOOR_DARK
+                    return _draw_mullion_window(t, z, w0, w1, wz0, wz1, w_pal)
         if z < z_stone:
-            bx, bz = int((u + v) * 0.45), int(z * 0.45)
-            return st_pal[3] if (int(z) % 3 == 0) else st_pal[0 if hhash(bx, bz, 5) < 0.5 else 1]
-        # Half-timber mid vertical stud & subtle brace
-        if abs(t - 0.5) < 0.04 and not door:
-            return w_pal[2]
-        # Warm textured daub plaster
-        n = hhash(int(u + v) >> 1, int(z) >> 1, 9)
-        if tz > 0.78:
-            return d_pal[2]  # shadow under eaves
-        return d_pal[0] if n < 0.45 else (d_pal[1] if n < 0.85 else d_pal[2])
+            row = int(z // 3)
+            col = int((u + v + (row & 1) * 3) // 5)
+            if int(z) % 3 == 0 or int(u + v + (row & 1) * 3) % 5 == 0:
+                return st_pal[3]
+            return st_pal[(col * 3 + row) % 3]
+        # Exposed chestnut half-timber stud
+        if abs(t - 0.5) < 0.045 and not door:
+            return w_pal[3] if abs(t - 0.5) > 0.025 else w_pal[2]
+        if tz > 0.74:
+            return d_pal[2]
+        return d_pal[0] if (tz < 0.42 and t < 0.58) else d_pal[1]
     return sh
 
 
 def thatch_roof(pal):
-    """Layered golden straw thatch with bundled courses and vertical reed streaks."""
+    """Literal hut.png plump tiered golden-apricot thatch: sunlit rounded crest + 3 horizontal straw tiers!"""
     def sh(slope_t, along_t, u, v, z):
-        # Layered horizontal courses down the slope
-        course = int(slope_t * 18) % 3
-        streak = hhash(int((u - v) * 0.9), int(slope_t * 9), 11)
-        if course == 2 and streak < 0.65:
-            return pal[2] if slope_t < 0.7 else pal[3]
-        if slope_t > 0.88:
-            return pal[3] if streak < 0.5 else pal[2]
-        if slope_t < 0.14:
+        # Soft sunlit rounded crest along top
+        if slope_t < 0.18:
             return pal[0]
-        return pal[0] if streak < 0.42 else (pal[1] if streak < 0.82 else pal[2])
+        # 3 gentle horizontal stepped straw-bundle tiers down the roof slope (literal hut.png!)
+        tier_pos = (slope_t - 0.14) * 3.4
+        tier = int(tier_pos)
+        tf = tier_pos - tier
+        tuft = int((u + v) * 0.45 + tier * 1.7)
+        # Organic scalloped shadow just under each straw tier edge
+        if tf > 0.78 and (tuft % 3 != 0):
+            return pal[3] if slope_t > 0.75 else pal[2]
+        # Sunlit highlight on top edge of each straw bundle
+        if tf < 0.22 and slope_t < 0.72:
+            return pal[0] if (tuft % 2 == 0) else pal[1]
+        # Warm broad golden thatch body with subtle straw clustering
+        if slope_t > 0.84:
+            return pal[3] if (tuft % 3 == 0) else pal[2]
+        return pal[1] if ((tuft + tier) % 3 != 0) else pal[2]
     return sh
 
 
-def shingle_roof(pal):
-    """Staggered weathered wood shingle courses with crisp horizontal shadow seams."""
+def shingle_roof(pal, line_col=None):
+    """Crisp staggered shingle courses matching cottage.png, lakehouse.png & well.png (soft lighting gradient + tile breaks!)."""
+    lc = line_col if line_col is not None else pal[3]
+
     def sh(slope_t, along_t, u, v, z):
-        row = int(slope_t * 14)
-        frac = (slope_t * 14) - row
-        col_i = int(along_t * 10 + (row & 1) * 0.5)
-        if frac > 0.82:
-            return CREASE if row > 2 else pal[3]
-        h = hhash(col_i, row, 17)
-        if h < 0.25:
-            return pal[0]
-        if h < 0.65:
-            return pal[1]
-        return pal[2]
+        row = int(slope_t * 7.5)
+        frac = (slope_t * 7.5) - row
+        col_i = int(along_t * 8.5 + (row & 1) * 0.5)
+        col_f = (along_t * 8.5 + (row & 1) * 0.5) - col_i
+        # Horizontal shingle overlap shadow course
+        if frac > 0.76:
+            return lc
+        # Subtle staggered vertical tile seam
+        if col_f < 0.12 and frac > 0.25:
+            return pal[3]
+        # Gentle upper-left-to-lower-right sunlit variation per individual shingle (hand-painted look!)
+        tile_var = (col_i * 7 + row * 11) % 5
+        if slope_t < 0.28:
+            return pal[0] if tile_var < 3 else pal[1]
+        if slope_t > 0.74:
+            return pal[2] if tile_var < 3 else pal[1]
+        return pal[0] if tile_var == 0 else (pal[1] if tile_var < 4 else pal[2])
     return sh
 
 
 def stone_shader(pal):
+    """Cobbled fieldstone masonry matching well.png & lakehouse.png chimney."""
     def sh(t, tz, u, v, z):
-        bx = int((u + v) * 0.35)
-        bz = int(z * 0.35)
-        if int(z) % 4 == 0 or ((int(u + v + (bz & 1) * 3) % 6) == 0):
+        row = int(z // 3.0)
+        col = int((u + v + (row & 1) * 2.5) // 5.0)
+        if int(z) % 3 == 0 or int(u + v + (row & 1) * 2.5) % 5 == 0:
             return pal[3]
-        h = hhash(bx, bz, 23)
-        return pal[0] if h < 0.35 else (pal[1] if h < 0.72 else pal[2])
+        idx = (col * 3 + row * 5) % 4
+        return pal[0] if idx == 0 else (pal[1] if idx < 3 else pal[2])
     return sh
 
 
 # ==============================================================================
-# PART 1: 10 UPGRADED WOOD AGE BUILDINGS (true 2:1 isometric pixel art!)
+# PART 1: 10 UPGRADED WOOD AGE BUILDINGS (1:1 native pixel resolution, SCALE = 1.0!)
 # ==============================================================================
 def make_granary():
-    """Raised timber granary on 4 staddle-stone posts, golden thatch roof, wooden ladder & grain sacks."""
-    cv = IsoCanvas(80, 88, ox=40, oy=56)
-    # 4 corner posts + mushroom staddle stones (against mice!)
-    for pu, pv in ((-13, -11), (13, -11), (-13, 11), (13, 11)):
-        cv.post(pu, pv, 0, 11, r=1.5, bias=0.1)
-        # Flat mushroom staddle-stone cap atop each post
-        cv.cylinder(pu, pv, 3.2, 10, 12.5,
+    """Raised timber granary on staddle-stone posts, plump hut.png golden thatch roof, wooden ladder & grain sacks."""
+    cv = IsoCanvas(84, 88, ox=42, oy=56)
+    for pu, pv in ((-14, -12), (14, -12), (-14, 12), (14, 12)):
+        cv.post(pu, pv, 0, 12, r=1.7, bias=0.1)
+        cv.cylinder(pu, pv, 3.6, 11, 13.5,
                     lambda lit, tz, a, u, v, z: STONE_L[0] if lit > 0.2 else (STONE_L[2] if lit > -0.3 else STONE_R[2]),
                     lambda rr, a, u, v, z: STONE_T[0] if rr < 0.7 else STONE_T[1], bias=0.2)
-    # Cross-beams under the raised floor
-    cv.box(-15, 15, -13, 13, 12.5, 15,
+    cv.box(-16, 16, -14, 14, 13.5, 16,
            lambda tu, tz, u, v, z: WOOD_L[2], lambda tv, tz, u, v, z: WOOD_R[2],
            lambda tu, tv, u, v, z: WOOD_T[1], bias=0.15)
-    # Raised timber grain bin (door on sunlit SW face)
-    cv.box(-14, 14, -12, 12, 15, 34,
-           plank_wall(WOOD_L, door=(0.32, 0.68, 16, 30)),
-           plank_wall(WOOD_R, window=[(0.35, 0.65, 25, 30)]),
+    cv.box(-15, 15, -13, 13, 16, 36,
+           plank_wall(WOOD_L, door=(0.30, 0.70, 17, 32)),
+           plank_wall(WOOD_R, window=[(0.34, 0.66, 26, 32)], shaded=True),
            None, bias=0.2)
-    # Gable triangles on SW/NE ends
-    cv.gable_wall_u(-14, 14, 12, 34, 34, 51, plank_wall(WOOD_L, post_edges=False), bias=0.2)
-    # Steep golden thatch gable roof (ridge along v, matching hut.png!)
-    cv.gable_roof_along_v(-14, 14, -12, 12, 33, 53,
+    cv.gable_wall_u(-15, 15, 13, 36, 36, 54, plank_wall(WOOD_L, post_edges=False, vertical=True), bias=0.2)
+    cv.gable_roof_along_v(-15, 15, -13, 13, 34, 56,
                           thatch_roof(THATCH_L), thatch_roof(THATCH_R),
-                          ridge_col=THATCH_L[0], overhang=3.2, shaggy=True, bias=0.5)
-    # Wooden ladder leaning up to the raised doorway on the sunlit SW side
-    for lu in (-3.2, 3.2):
-        cv.line_iso((lu, 19.5, 0), (lu, 12.5, 16), WOOD_L[2], thick=2, bias=0.9)
-    for rz in range(3, 15, 3):
-        t = rz / 16.0
-        cv.line_iso((-3.0, 19.5 - 7.0 * t, rz), (3.0, 19.5 - 7.0 * t, rz), WOOD_L[0], thick=1, bias=1.0)
-    # Two plump tied grain sacks tucked under the raised floor
-    for su, sv in ((-5, 6), (5, 7)):
-        cv.dome(su, sv, 3.2, 0, 5.2, lambda lit, tz, a, u, v, z: HIDE_L[0] if lit > 0.2 else HIDE_L[2], bias=0.12)
+                          ridge_col=THATCH_L[0], overhang=3.4, plump=True, bias=0.5)
+    for lu in (-3.5, 3.5):
+        cv.line_iso((lu, 21, 0), (lu, 13.5, 17), WOOD_L[2], thick=2, bias=0.9)
+    for rz in range(3, 16, 3):
+        t = rz / 17.0
+        cv.line_iso((-3.2, 21 - 7.5 * t, rz), (3.2, 21 - 7.5 * t, rz), WOOD_L[0], thick=1, bias=1.0)
+    for su, sv in ((-5.5, 6.5), (5.5, 7.5)):
+        cv.dome(su, sv, 3.4, 0, 5.5, lambda lit, tz, a, u, v, z: HIDE_L[0] if lit > 0.2 else HIDE_L[2], bias=0.12)
     cv.add_outline()
     return cv.to_image()
 
 
 def make_storehouse():
-    """Broad timber storehouse on fieldstone base, cedar shingle roof, open doors, amphorae & crates."""
-    cv = IsoCanvas(92, 82, ox=46, oy=52)
-    # Broad rectangular storehouse body (longer along u)
-    cv.box(-18, 18, -13, 13, 0, 22,
-           plank_wall(WOOD_L, z_stone=4.5, door=(0.24, 0.56, 1, 17)),
-           plank_wall(WOOD_R, z_stone=4.5, st_pal=STONE_R, window=[(0.32, 0.68, 12, 17)]),
+    """Broad timber storehouse on fieldstone footing, well.png warm cedar shingle roof, porch & terracotta amphorae."""
+    cv = IsoCanvas(98, 86, ox=49, oy=55)
+    cv.box(-20, 20, -14, 14, 0, 24,
+           plank_wall(WOOD_L, z_stone=5.0, door=(0.24, 0.56, 1, 19)),
+           plank_wall(WOOD_R, z_stone=5.0, st_pal=STONE_R, window=[(0.32, 0.68, 13, 19)], shaded=True),
            None, bias=0.1)
-    # Gable triangle on SE wall (ridge along u, matching cottage.png!)
-    cv.gable_wall_v(18, -13, 13, 22, 22, 36, plank_wall(WOOD_R, post_edges=False), bias=0.12)
-    # Shingled pitched roof (broad sunlit slope facing SW)
-    cv.gable_roof_along_u(-18, 18, -13, 13, 21, 38,
-                          shingle_roof(SHINGLE_L), shingle_roof(SHINGLE_R),
-                          ridge_col=WOOD_T[1], overhang=2.8, bias=0.5)
-    # Front timber lean-to overhang posts by the doorway
-    cv.post(-10, 18, 0, 17, r=1.1, bias=0.8)
-    cv.post(2, 18, 0, 17, r=1.1, bias=0.8)
-    cv.line_iso((-10, 18, 17), (2, 18, 17), WOOD_L[2], thick=2, bias=0.85)
-    # Terracotta storage pots & baskets clustered by the front-right door
-    cv.pot(8, 17.5, 0, rad=2.8, h=6.2, bias=0.9)
-    cv.pot(13.5, 16.5, 0, rad=2.3, h=5.0, bias=0.95)
-    cv.pot(10.5, 20.5, 0, rad=2.0, h=4.2, bias=1.0)
+    cv.gable_wall_v(20, -14, 14, 24, 24, 40, plank_wall(WOOD_R, post_edges=False, vertical=True, shaded=True), bias=0.12)
+    cv.gable_roof_along_u(-20, 20, -14, 14, 23, 42,
+                          shingle_roof(SHINGLE_L, SEAM_R), shingle_roof(SHINGLE_R, INK),
+                          ridge_col=WOOD_T[0], overhang=3.0, trim_col=SEAM_R, bias=0.5)
+    cv.post(-11, 19.5, 0, 19, r=1.3, bias=0.8)
+    cv.post(2, 19.5, 0, 19, r=1.3, bias=0.8)
+    cv.line_iso((-11, 19.5, 19), (2, 19.5, 19), WOOD_L[2], thick=2, bias=0.85)
+    cv.pot(9, 19, 0, rad=3.1, h=6.6, bias=0.9)
+    cv.pot(15, 18, 0, rad=2.5, h=5.4, bias=0.95)
+    cv.pot(12, 22, 0, rad=2.1, h=4.5, bias=1.0)
     cv.add_outline()
     return cv.to_image()
 
 
 def make_kiln():
-    """Isometric terracotta beehive pottery kiln on stone plinth, glowing fire mouth, chimney & cooling pots."""
-    cv = IsoCanvas(76, 74, ox=38, oy=48)
-    # Packed earth & stone apron base
-    cv.cylinder(0, 0, 16.5, 0, 4.0,
-                lambda lit, tz, a, u, v, z: STONE_L[0] if lit > 0.25 else (STONE_L[1] if lit > -0.2 else STONE_R[1]),
-                lambda rr, a, u, v, z: STONE_T[1] if rr > 0.7 else EARTH[1], bias=0.0)
-    # Clay beehive dome with hand-plastered terracotta mottling & soot near top vent
+    """Brick-coursed terracotta beehive kiln on well.png cobbled stone plinth, glowing hearth mouth & cooling amphorae."""
+    cv = IsoCanvas(72, 68, ox=36, oy=44)
+    # Cobbled fieldstone plinth matching well.png!
+    def plinth_sh(lit, tz, a, u, v, z):
+        row = int(z // 2.5)
+        col = int(a * 6.5 + (row & 1) * 0.5)
+        if int(z) % 3 == 0 or (a * 6.5 + (row & 1) * 0.5) % 1.0 < 0.14:
+            return STONE_R[3]
+        if lit > 0.25:
+            return STONE_L[col % 2]
+        if lit > -0.2:
+            return STONE_L[1 + (col % 2)]
+        return STONE_R[1 + (col % 2)]
+    cv.cylinder(0, 0, 16.5, 0, 5.2, plinth_sh,
+                lambda rr, a, u, v, z: STONE_T[1] if rr > 0.72 else EARTH[1], bias=0.0)
+    # Hand-laid brick-coursed clay dome (matches cottage.png brick/chimney craft!)
     def dome_sh(lit, tz, a, u, v, z):
-        n = hhash(int(u * 0.9), int(z * 0.9), 27)
-        band = int(tz * 9) % 3 == 0 and n < 0.65
-        if tz > 0.84 and n < 0.75:
-            return CLAY_R[3]  # dark firing soot near chimney
+        row = int(tz * 8.0)
+        rf = (tz * 8.0) - row
+        col = int(a * 6.0 + (row & 1) * 0.5)
+        cf = (a * 6.0 + (row & 1) * 0.5) - col
+        if tz > 0.86:
+            return CLAY_R[3]
+        if rf > 0.80 or (cf < 0.12 and tz < 0.78):
+            return CLAY_R[2] if lit > 0.0 else CLAY_R[3]
         if lit > 0.32:
-            return CLAY_L[1] if (band or n > 0.72) else CLAY_L[0]
+            return CLAY_L[0] if (col + row) % 2 == 0 else CLAY_L[1]
         if lit > -0.05:
-            return CLAY_L[2] if (band or n > 0.75) else CLAY_L[1]
+            return CLAY_L[1] if (col + row) % 3 != 0 else CLAY_L[2]
         if lit > -0.45:
-            return CLAY_R[1] if (band or n > 0.72) else CLAY_R[0]
-        return CLAY_R[3] if (band or n > 0.65) else CLAY_R[2]
-    cv.dome(0, 0, 13.5, 3.5, 22.0, dome_sh, bias=0.15)
-    # Flue / chimney top collar with dark soot mouth
-    cv.cylinder(0, 0, 4.2, 23.5, 29.0,
-                lambda lit, tz, a, u, v, z: CLAY_R[2] if lit > 0 else CREASE,
-                lambda rr, a, u, v, z: DOOR_DARK if rr < 0.65 else CLAY_R[3], bias=0.4)
-    # Protruding arched stoking tunnel on sunlit SW face (v > 0) with warm glowing embers & soot above arch!
-    cv.box(-5.5, 5.5, 8, 16.5, 2, 12.5,
+            return CLAY_R[0] if (col + row) % 2 == 0 else CLAY_R[1]
+        return CLAY_R[2]
+    cv.dome(0, 0, 14.0, 4.8, 22.5, dome_sh, bias=0.15)
+    # Cobbled stone-rimmed flue chimney cap
+    cv.cylinder(0, 0, 4.5, 24.5, 30.2,
+                lambda lit, tz, a, u, v, z: STONE_L[1] if lit > 0.1 else STONE_R[2],
+                lambda rr, a, u, v, z: DOOR_DARK if rr < 0.65 else STONE_T[1], bias=0.4)
+    cv.box(-6.0, 6.0, 8, 17.0, 2, 13.0,
            lambda tu, tz, u, v, z: (
-               GLOW[0] if (0.34 < tu < 0.66 and tz < 0.40) else
+               GLOW[0] if (0.34 < tu < 0.66 and tz < 0.38) else
                GLOW[2] if (0.24 < tu < 0.76 and tz < 0.58) else
                DOOR_DARK if (0.20 < tu < 0.80 and tz < 0.74) else
-               CLAY_R[3] if (0.22 < tu < 0.78 and 0.74 <= tz < 0.86) else
+               CLAY_R[3] if (0.20 < tu < 0.80 and 0.74 <= tz < 0.86) else
                CLAY_L[1] if tu < 0.5 else CLAY_L[2]
            ),
            lambda tv, tz, u, v, z: CLAY_R[1] if tz < 0.8 else CLAY_R[0],
            lambda tu, tv, u, v, z: CLAY_L[0], bias=0.55)
-    # Stacked firewood logs on left + freshly fired pots cooling on right
     for k in range(3):
         cv.line_iso((-16, 8 + k * 2.2, 2), (-10, 12 + k * 2.2, 2), RAW_LOG[k % 2], thick=2, bias=0.6)
-    cv.pot(13, 12, 0, rad=2.8, h=6.0, bias=0.7)
-    cv.pot(17.5, 9, 0, rad=2.2, h=4.8, bias=0.75)
-    cv.pot(14, 16.5, 0, rad=2.0, h=4.2, bias=0.8)
+    cv.pot(13.5, 12.5, 0, rad=2.9, h=6.2, bias=0.7)
+    cv.pot(18, 9.5, 0, rad=2.3, h=5.0, bias=0.75)
+    cv.pot(14.5, 17, 0, rad=2.1, h=4.4, bias=0.8)
     cv.add_outline()
     return cv.to_image()
 
 
 def make_workshop():
-    """Open-sided timber wheelwright & woodworker shed with workbench, crisp spoked cartwheel, and stacked logs."""
-    cv = IsoCanvas(94, 82, ox=46, oy=52)
-    cv.quad_top(-18, 18, -13, 14, 0,
-                lambda tu, tv, u, v, z: EARTH[1] if hhash(int(u), int(v), 3) < 0.6 else EARTH[2], bias=-0.2)
-    cv.quad_u(-17, 17, -12, 0, 24, plank_wall(WOOD_L), bias=0.0)
-    cv.quad_v(17, -12, 12, 0, 21, plank_wall(WOOD_R, window=[(0.3, 0.7, 10, 16)]), bias=0.1)
-    for pu, pv, ph in ((-17, -12, 25), (17, -12, 25), (-17, 12, 19), (0, 12, 19), (17, 12, 19)):
-        cv.post(pu, pv, 0, ph, r=1.4, bias=0.35)
-    cv.line_iso((-17, 12, 18), (17, 12, 18), WOOD_L[1], thick=2, bias=0.4)
-    cv.line_iso((-17, 12, 13), (-13, 12, 18), WOOD_L[2], thick=1, bias=0.4)
-    cv.line_iso((17, 12, 13), (13, 12, 18), WOOD_L[2], thick=1, bias=0.4)
-    # Carpenter's workbench inside the open shed
-    cv.box(-12, 6, -4, 4, 6, 8.5,
-           lambda tu, tz, u, v, z: WOOD_L[1], lambda tv, tz, u, v, z: WOOD_R[1],
-           lambda tu, tv, u, v, z: WOOD_T[0] if tu < 0.6 else WOOD_T[1], bias=0.2)
-    for lu, lv in ((-11, -3), (5, -3), (-11, 3), (5, 3)):
-        cv.post(lu, lv, 0, 6.5, r=0.9, bias=0.18)
-    cv.shed_roof(-17, 17, -12, 12, 27, 18.5, shingle_roof(SHINGLE_L), overhang=2.8, bias=0.65)
-    # Crisp high-contrast spoked wooden cartwheel leaning cleanly against the front-right side!
-    wu, wv, wz = 19.5, 13.5, 7.2
-    rad = 6.5
+    """Open-sided timber wheelwright shed with sunlit interior workbench, well.png cedar shingle roof & spoked cartwheel."""
+    cv = IsoCanvas(96, 84, ox=48, oy=54)
+    cv.quad_top(-19, 19, -14, 15, 0,
+                lambda tu, tv, u, v, z: EARTH[1] if (int(u + v) % 4 != 0) else EARTH[2], bias=-0.2)
+    # Warm shaded interior timber back wall & side wall
+    cv.quad_u(-18, 18, -13, 0, 26, plank_wall(WOOD_R, shaded=True), bias=0.0)
+    cv.quad_v(18, -13, 13, 0, 22, plank_wall(WOOD_R, window=[(0.3, 0.7, 10, 17)], shaded=True), bias=0.1)
+    for pu, pv, ph in ((-18, -13, 29), (18, -13, 29), (-18, 13, 22), (0, 13, 22), (18, 13, 22)):
+        cv.post(pu, pv, 0, ph, r=1.5, bias=0.35)
+    cv.line_iso((-18, 13, 21.5), (18, 13, 21.5), WOOD_L[1], thick=2, bias=0.4)
+    cv.line_iso((-18, 13, 16), (-13.5, 13, 21.5), WOOD_L[2], thick=1, bias=0.4)
+    cv.line_iso((18, 13, 16), (13.5, 13, 21.5), WOOD_L[2], thick=1, bias=0.4)
+    cv.box(-14, 5, -3, 5, 6.5, 9.5,
+           lambda tu, tz, u, v, z: WOOD_L[0], lambda tv, tz, u, v, z: WOOD_R[1],
+           lambda tu, tv, u, v, z: WOOD_T[0] if tu < 0.6 else WOOD_T[1], bias=0.22)
+    for lu, lv in ((-13, -2), (4, -2), (-13, 4), (4, 4)):
+        cv.post(lu, lv, 0, 7.0, r=1.0, bias=0.18)
+    cv.shed_roof(-18, 18, -13, 13, 30.5, 22.0, shingle_roof(SHINGLE_L, SEAM_R), overhang=2.8, trim_col=SEAM_R, bias=0.65)
+    # Crisp spoked wooden wheel leaning against front-right side
+    wu, wv, wz = 20.5, 14.5, 7.8
+    rad = 7.0
     for ia in range(44):
         ang = (ia / 44.0) * math.tau
-        cv.put_iso(wu + math.cos(ang) * 1.4, wv + math.cos(ang) * rad * 0.78, wz + math.sin(ang) * rad, CREASE, bias=0.94)
-        cv.put_iso(wu + math.cos(ang) * 1.2, wv + math.cos(ang) * (rad - 1.1) * 0.78, wz + math.sin(ang) * (rad - 1.1), WOOD_T[0], bias=0.98)
+        cv.put_iso(wu + math.cos(ang) * 1.4, wv + math.cos(ang) * rad * 0.78, wz + math.sin(ang) * rad, INK, bias=0.94)
+        cv.put_iso(wu + math.cos(ang) * 1.2, wv + math.cos(ang) * (rad - 1.2) * 0.78, wz + math.sin(ang) * (rad - 1.2), WOOD_T[0], bias=0.98)
     for sp in range(4):
         ang = sp * math.pi * 0.25
         cv.line_iso((wu - math.cos(ang) * 1.0, wv - math.cos(ang) * rad * 0.68, wz - math.sin(ang) * rad * 0.85),
                     (wu + math.cos(ang) * 1.0, wv + math.cos(ang) * rad * 0.68, wz + math.sin(ang) * rad * 0.85), WOOD_T[1], thick=1, bias=0.96)
-    cv.put_iso(wu, wv, wz, CREASE, bias=1.02)
-    # Stacked timber planks out left
+    cv.put_iso(wu, wv, wz, INK, bias=1.02)
     for k in range(3):
-        cv.line_iso((-16, 15 + k * 2, 1.5), (-6, 15 + k * 2, 1.5), RAW_LOG[k % 2], thick=2, bias=0.85)
+        cv.line_iso((-17, 16 + k * 2.2, 1.5), (-6, 16 + k * 2.2, 1.5), RAW_LOG[k % 2], thick=2, bias=0.85)
     cv.add_outline()
     return cv.to_image()
 
 
 def make_pen():
-    """Isometric split-rail livestock pen with corner posts, open gate, hay-shelter rack & water trough."""
-    cv = IsoCanvas(96, 68, ox=48, oy=36)
-    U, V = 21, 18
+    """Isometric split-rail livestock pen with plump hut.png thatched hay-shelter & dugout water trough."""
+    cv = IsoCanvas(102, 72, ox=51, oy=38)
+    U, V = 23, 19
     cv.quad_top(-U + 2, U - 2, -V + 2, V - 2, 0,
-                lambda tu, tv, u, v, z: THATCH_L[2] if hhash(int(u), int(v), 5) < 0.16 else (EARTH[1] if hhash(int(u), int(v), 6) < 0.55 else EARTH[2]), bias=-0.3)
-    segs = [
-        ((-U, -V), (U, -V)),
-        ((U, -V), (U, V)),
-        ((-U, -V), (-U, V)),
-        ((-U, V), (-6, V)),
-        ((7, V), (U, V)),
-    ]
+                lambda tu, tv, u, v, z: EARTH[1] if (abs(u) + abs(v) < 22) else EARTH[2], bias=-0.3)
+    segs = [((-U, -V), (U, -V)), ((U, -V), (U, V)), ((-U, -V), (-U, V)), ((-U, V), (-7, V)), ((7, V), (U, V))]
     for (u0, v0), (u1, v1) in segs:
-        for rz in (5.0, 9.5):
+        for rz in (5.2, 10.2):
             cv.line_iso((u0, v0, rz), (u1, v1, rz), WOOD_L[1] if v0 == V or u0 == -U else WOOD_R[1], thick=2, bias=0.25)
-    posts = [(-U, -V), (0, -V), (U, -V), (U, 0), (U, V), (-U, 0), (-U, V), (-6, V), (7, V)]
+    posts = [(-U, -V), (0, -V), (U, -V), (U, 0), (U, V), (-U, 0), (-U, V), (-7, V), (7, V)]
     for pu, pv in posts:
-        cv.post(pu, pv, 0, 13.5 if (pu in (-6, 7) and pv == V) else 12.0, r=1.2, bias=0.35)
-    cv.post(-16, -14, 0, 17, r=1.1, bias=0.2)
-    cv.post(-2, -14, 0, 17, r=1.1, bias=0.2)
-    cv.post(-16, -4, 0, 13, r=1.1, bias=0.25)
-    cv.post(-2, -4, 0, 13, r=1.1, bias=0.25)
-    cv.dome(-9, -9, 5.5, 0, 7.5, lambda lit, tz, a, u, v, z: THATCH_L[0] if lit > 0.2 else THATCH_L[2], bias=0.22)
-    cv.shed_roof(-16, -2, -14, -4, 18, 13.5, thatch_roof(THATCH_L), overhang=1.8, bias=0.45)
-    cv.box(5, 15, -3, 2, 0, 4.5,
+        cv.post(pu, pv, 0, 14.5 if (pu in (-7, 7) and pv == V) else 13.0, r=1.3, bias=0.35)
+    cv.post(-17, -15, 0, 18, r=1.2, bias=0.2)
+    cv.post(-2, -15, 0, 18, r=1.2, bias=0.2)
+    cv.post(-17, -4, 0, 14, r=1.2, bias=0.25)
+    cv.post(-2, -4, 0, 14, r=1.2, bias=0.25)
+    cv.dome(-9.5, -9.5, 6.0, 0, 8.0, lambda lit, tz, a, u, v, z: THATCH_L[0] if lit > 0.2 else THATCH_L[2], bias=0.22)
+    cv.shed_roof(-17, -2, -15, -4, 19.5, 14.5, thatch_roof(THATCH_L), overhang=2.2, plump=True, bias=0.45)
+    cv.box(5, 16, -3, 2.5, 0, 5.0,
            lambda tu, tz, u, v, z: WOOD_L[2], lambda tv, tz, u, v, z: WOOD_R[2],
            lambda tu, tv, u, v, z: WATER_D[0] if (0.12 < tu < 0.88 and 0.22 < tv < 0.78) else WOOD_T[1], bias=0.3)
     cv.add_outline()
@@ -703,90 +786,90 @@ def make_pen():
 
 
 def make_healerhouse():
-    """Cozy wattle-and-daub healer's cottage with thatched roof, drying herb bundles & fenced herb garden."""
-    cv = IsoCanvas(92, 82, ox=42, oy=52)
-    cv.box(-17, 9, -15, 7, 0, 20,
-           daub_wall(DAUB_L, WOOD_L, z_stone=3.5, door=(0.28, 0.60, 1, 15)),
-           daub_wall(DAUB_R, WOOD_R, z_stone=3.5, st_pal=STONE_R, window=[(0.30, 0.70, 9, 15)], lit_win=False),
+    """Warm oatmeal wattle-and-daub healer's cottage with plump hut.png golden thatch, drying herbs & fenced herb bed."""
+    cv = IsoCanvas(96, 86, ox=44, oy=56)
+    cv.box(-18, 10, -16, 8, 0, 22,
+           daub_wall(DAUB_L, WOOD_L, z_stone=4.0, door=(0.28, 0.62, 1, 16)),
+           daub_wall(DAUB_R, WOOD_R, z_stone=4.0, st_pal=STONE_R, window=[(0.30, 0.70, 10, 16)], shaded=True),
            None, bias=0.1)
-    cv.gable_wall_u(-17, 9, 7, 20, 20, 35, daub_wall(DAUB_L, WOOD_L, z_stone=0), bias=0.12)
-    cv.gable_roof_along_v(-17, 9, -15, 7, 19, 37,
+    cv.gable_wall_u(-18, 10, 8, 22, 22, 38, daub_wall(DAUB_L, WOOD_L, z_stone=0), bias=0.12)
+    cv.gable_roof_along_v(-18, 10, -16, 8, 21, 40,
                           thatch_roof(THATCH_L), thatch_roof(THATCH_R),
-                          ridge_col=THATCH_L[0], overhang=2.8, shaggy=True, bias=0.5)
-    for hu in (-13, 4):
-        cv.line_iso((hu, 8.5, 19), (hu, 8.5, 13), GRASS_H[0], thick=2, bias=0.6)
-        cv.put_iso(hu, 8.5, 13.5, rgb("#b874d8"), bias=0.65)
-    cv.quad_top(11, 23, -3, 10, 0.5,
+                          ridge_col=THATCH_L[0], overhang=3.0, plump=True, bias=0.5)
+    for hu in (-13.5, 4.5):
+        cv.line_iso((hu, 9.5, 20), (hu, 9.5, 13.5), GRASS_H[0], thick=2, bias=0.6)
+        cv.put_iso(hu, 9.5, 14.0, rgb("#c284cc"), bias=0.65)
+    # Neat fenced herb garden bed out front-right
+    cv.quad_top(12, 25, -3, 11, 0.5,
                 lambda tu, tv, u, v, z: EARTH[2] if ((int(u) % 3) == 0) else EARTH[1], bias=0.05)
-    HERB_COLS = [rgb("#f2eedc"), rgb("#7896e0"), rgb("#e8c84a"), rgb("#d878a8")]
-    for iu in range(12, 23, 2):
-        for iv in range(-2, 10, 2):
+    HERB_COLS = [rgb("#efe6c8"), rgb("#6e8ad0"), rgb("#e4be4c"), rgb("#cc749c")]
+    for iu in range(13, 24, 3):
+        for iv in range(-2, 10, 3):
             hc = HERB_COLS[(iu + iv) % len(HERB_COLS)]
             cv.put_iso(iu, iv, 1.5, GRASS_H[0], bias=0.2)
-            cv.put_iso(iu, iv, 2.5, GRASS_H[1], bias=0.22)
-            if hhash(iu, iv, 31) < 0.65:
-                cv.put_iso(iu, iv, 3.6, hc, bias=0.25)
-    for (u0, v0), (u1, v1) in (((10, 11), (24, 11)), ((24, -4), (24, 11)), ((10, -4), (24, -4))):
-        cv.line_iso((u0, v0, 3.0), (u1, v1, 3.0), WOOD_L[2], thick=1, bias=0.35)
+            cv.put_iso(iu, iv, 2.6, GRASS_H[1], bias=0.22)
+            cv.put_iso(iu, iv, 3.8, hc, bias=0.25)
+    for (u0, v0), (u1, v1) in (((11, 12), (26, 12)), ((26, -4), (26, 12)), ((11, -4), (26, -4))):
+        cv.line_iso((u0, v0, 3.2), (u1, v1, 3.2), WOOD_L[2], thick=1, bias=0.35)
         cv.line_iso((u0, v0, 1.5), (u1, v1, 1.5), WOOD_L[3], thick=1, bias=0.35)
-    for pu, pv in ((10, 11), (17, 11), (24, 11), (24, 3), (24, -4)):
-        cv.post(pu, pv, 0, 5.0, r=0.8, bias=0.4)
+    for pu, pv in ((11, 12), (18, 12), (26, 12), (26, 4), (26, -4)):
+        cv.post(pu, pv, 0, 5.2, r=0.9, bias=0.4)
     cv.add_outline()
     return cv.to_image()
 
 
 def make_tallyhouse():
-    """Timber scribe's lodge with shingled porch, notched wooden tally-posts, and token table."""
-    cv = IsoCanvas(86, 82, ox=42, oy=52)
-    cv.box(-14, 12, -13, 9, 0, 21,
-           plank_wall(WOOD_L, z_stone=3.5, door=(0.28, 0.64, 1, 16)),
-           plank_wall(WOOD_R, z_stone=3.5, st_pal=STONE_R, window=[(0.30, 0.70, 10, 16)]),
+    """Timber scribe's lodge with cottage.png teal-slate shingle porch roof, notched tally-posts & token pot."""
+    cv = IsoCanvas(90, 86, ox=44, oy=55)
+    cv.box(-15, 13, -14, 10, 0, 23,
+           plank_wall(WOOD_L, z_stone=4.0, door=(0.28, 0.64, 1, 17)),
+           plank_wall(WOOD_R, z_stone=4.0, st_pal=STONE_R, window=[(0.30, 0.70, 11, 17)], shaded=True),
            None, bias=0.1)
-    cv.gable_wall_v(12, -13, 9, 21, 21, 35, plank_wall(WOOD_R, post_edges=False), bias=0.12)
-    cv.gable_roof_along_u(-14, 12, -13, 14, 20, 37,
-                          shingle_roof(SHINGLE_L), shingle_roof(SHINGLE_R),
-                          ridge_col=WOOD_T[1], overhang=2.4, bias=0.5)
-    cv.post(-13, 14, 0, 19, r=1.1, bias=0.65)
-    cv.post(11, 14, 0, 19, r=1.1, bias=0.65)
-    cv.box(2, 10, 10, 14, 4, 6.2,
+    cv.gable_wall_v(13, -14, 10, 23, 23, 38, plank_wall(WOOD_R, post_edges=False, vertical=True, shaded=True), bias=0.12)
+    cv.gable_roof_along_u(-15, 13, -14, 15, 22, 40,
+                          shingle_roof(TEAL_L, TEAL_LINE), shingle_roof(TEAL_R, TEAL_LINE),
+                          ridge_col=TEAL_L[1], overhang=2.6, trim_col=TEAL_LINE, bias=0.5)
+    cv.post(-14, 15, 0, 21, r=1.2, bias=0.65)
+    cv.post(12, 15, 0, 21, r=1.2, bias=0.65)
+    cv.box(2, 11, 11, 15, 4.5, 6.8,
            lambda tu, tz, u, v, z: WOOD_L[1], lambda tv, tz, u, v, z: WOOD_R[1],
            lambda tu, tv, u, v, z: DAUB_L[0] if (0.2 < tu < 0.8 and 0.2 < tv < 0.8) else WOOD_T[1], bias=0.6)
-    cv.post(16, 12, 0, 29, r=1.6, bias=0.8)
-    for nz in range(6, 27, 3):
-        cv.line_iso((14.4, 13.6, nz), (17.2, 13.6, nz), DAUB_L[0], thick=1, bias=0.95)
-    cv.post(19, 8, 0, 20, r=1.3, bias=0.75)
-    for nz in range(5, 18, 3):
-        cv.line_iso((17.8, 9.3, nz), (20.2, 9.3, nz), DAUB_L[0], thick=1, bias=0.9)
-    cv.pot(15, 16, 0, rad=2.1, h=4.4, bias=0.95)
+    cv.post(17.5, 13, 0, 31, r=1.7, bias=0.8)
+    for nz in range(6, 29, 3):
+        cv.line_iso((15.8, 14.7, nz), (18.8, 14.7, nz), DAUB_L[0], thick=1, bias=0.95)
+    cv.post(20.5, 8.5, 0, 21, r=1.4, bias=0.75)
+    for nz in range(5, 19, 3):
+        cv.line_iso((19.2, 9.9, nz), (21.8, 9.9, nz), DAUB_L[0], thick=1, bias=0.9)
+    cv.pot(16.5, 17.5, 0, rad=2.3, h=4.8, bias=0.95)
     cv.add_outline()
     return cv.to_image()
 
 
 def make_dairy():
-    """Cool whitewashed dairy cottage on thick stone plinth, steep thatch, butter churn, milk pails & cheese rack."""
-    cv = IsoCanvas(86, 80, ox=42, oy=52)
-    cv.box(-14, 12, -12, 10, 0, 21,
-           daub_wall(DAUB_L, WOOD_L, z_stone=5.5, door=(0.24, 0.56, 1, 16)),
-           daub_wall(DAUB_R, WOOD_R, z_stone=5.5, st_pal=STONE_R, window=[(0.30, 0.68, 11, 16)]),
+    """Cool oatmeal-daub dairy cottage on cobbled stone plinth, plump hut.png golden thatch, churn, pail & cheese shelf."""
+    cv = IsoCanvas(90, 84, ox=44, oy=54)
+    cv.box(-15, 13, -13, 11, 0, 23,
+           daub_wall(DAUB_L, WOOD_L, z_stone=6.0, door=(0.24, 0.56, 1, 17)),
+           daub_wall(DAUB_R, WOOD_R, z_stone=6.0, st_pal=STONE_R, window=[(0.30, 0.68, 12, 17)], shaded=True),
            None, bias=0.1)
-    cv.gable_wall_u(-14, 12, 10, 21, 21, 36, daub_wall(DAUB_L, WOOD_L, z_stone=0), bias=0.12)
-    cv.gable_roof_along_v(-14, 12, -12, 10, 20, 38,
+    cv.gable_wall_u(-15, 13, 11, 23, 23, 39, daub_wall(DAUB_L, WOOD_L, z_stone=0), bias=0.12)
+    cv.gable_roof_along_v(-15, 13, -13, 11, 22, 41,
                           thatch_roof(THATCH_L), thatch_roof(THATCH_R),
-                          ridge_col=THATCH_L[0], overhang=2.8, shaggy=True, bias=0.5)
-    cv.cylinder(16, 9, 2.8, 0, 9.5,
-                lambda lit, tz, a, u, v, z: WOOD_L[3] if (int(tz * 8) in (2, 6)) else (WOOD_L[0] if lit > 0.2 else WOOD_R[1]),
+                          ridge_col=THATCH_L[0], overhang=3.0, plump=True, bias=0.5)
+    cv.cylinder(17, 10, 3.0, 0, 10.5,
+                lambda lit, tz, a, u, v, z: INK if (int(tz * 8) in (2, 6)) else (WOOD_L[0] if lit > 0.2 else WOOD_R[1]),
                 lambda rr, a, u, v, z: WOOD_T[1], bias=0.75)
-    cv.line_iso((16, 9, 9.5), (16, 9, 15.5), WOOD_L[0], thick=1, bias=0.8)
-    cv.cylinder(12, 14.5, 2.2, 0, 4.5,
+    cv.line_iso((17, 10, 10.5), (17, 10, 16.5), WOOD_L[0], thick=1, bias=0.8)
+    cv.cylinder(13, 15.5, 2.4, 0, 5.0,
                 lambda lit, tz, a, u, v, z: WOOD_L[1] if lit > 0 else WOOD_R[1],
-                lambda rr, a, u, v, z: rgb("#faf8f0") if rr < 0.78 else WOOD_T[2], bias=0.85)
-    cv.box(14, 21, -5, 3, 5, 6.5,
+                lambda rr, a, u, v, z: rgb("#f0eadc") if rr < 0.78 else WOOD_T[2], bias=0.85)
+    cv.box(15, 22, -5, 3, 5.5, 7.2,
            lambda tu, tz, u, v, z: WOOD_L[2], lambda tv, tz, u, v, z: WOOD_R[2],
            lambda tu, tv, u, v, z: WOOD_T[1], bias=0.6)
-    for pu, pv in ((15, -4), (20, -4), (15, 2), (20, 2)):
-        cv.post(pu, pv, 0, 5.5, r=0.8, bias=0.55)
-    for cu, cvv in ((17, -2), (18, 1)):
-        cv.cylinder(cu, cvv, 2.0, 6.5, 8.8,
+    for pu, pv in ((16, -4), (21, -4), (16, 2), (21, 2)):
+        cv.post(pu, pv, 0, 6.0, r=0.9, bias=0.55)
+    for cu, cvv in ((18, -2), (19, 1.5)):
+        cv.cylinder(cu, cvv, 2.2, 7.2, 9.6,
                     lambda lit, tz, a, u, v, z: THATCH_L[0] if lit > 0 else THATCH_L[2],
                     lambda rr, a, u, v, z: THATCH_L[0], bias=0.7)
     cv.add_outline()
@@ -794,64 +877,76 @@ def make_dairy():
 
 
 def make_hall():
-    """Grand Wood Age Council Longhouse: stone footing, timber arcade, soaring shingled roof with crossed finials, bell frame."""
-    cv = IsoCanvas(116, 98, ox=58, oy=62)
-    cv.box(-24, 22, -15, 15, 0, 26,
-           plank_wall(WOOD_L, z_stone=5.5, door=(0.36, 0.64, 1, 20), window=[(0.12, 0.27, 11, 18), (0.73, 0.88, 11, 18)]),
-           plank_wall(WOOD_R, z_stone=5.5, st_pal=STONE_R, window=[(0.26, 0.44, 11, 18), (0.56, 0.74, 11, 18)]),
+    """Grand Wood Age Council Longhouse matching cottage.png & lakehouse.png: cobbled stone footing, chestnut logs, teal-slate shingle roof, stone chimney, timber porch & bell frame."""
+    cv = IsoCanvas(128, 114, ox=64, oy=72)
+    cv.box(-27, 25, -17, 17, 0, 29,
+           plank_wall(WOOD_L, z_stone=6.0, door=(0.36, 0.64, 1, 22), window=[(0.12, 0.27, 12, 20), (0.73, 0.88, 12, 20)]),
+           plank_wall(WOOD_R, z_stone=6.0, st_pal=STONE_R, window=[(0.26, 0.44, 12, 20), (0.56, 0.74, 12, 20)], shaded=True),
            None, bias=0.1)
-    cv.gable_wall_v(22, -15, 15, 26, 26, 46, daub_wall(DAUB_R, WOOD_R, z_stone=0), bias=0.12)
-    cv.gable_roof_along_u(-24, 22, -15, 15, 24, 48,
-                          shingle_roof(SHINGLE_L), shingle_roof(SHINGLE_R),
-                          ridge_col=THATCH_L[1], overhang=3.4, bias=0.5)
-    for fu in (-26.5, 24.5):
-        cv.line_iso((fu, -2.5, 45), (fu, 3.0, 54), WOOD_L[0], thick=2, bias=0.9)
-        cv.line_iso((fu, 2.5, 45), (fu, -3.0, 54), WOOD_L[1], thick=2, bias=0.9)
-    cv.quad_top(-9, 9, 15, 20, 1.5, lambda tu, tv, u, v, z: STONE_T[0] if tv < 0.7 else STONE_L[2], bias=0.4)
-    cv.post(-9, 19.5, 1.5, 23, r=1.5, bias=0.75)
-    cv.post(9, 19.5, 1.5, 23, r=1.5, bias=0.75)
-    cv.line_iso((-9, 19.5, 22), (9, 19.5, 22), WOOD_L[0], thick=2, bias=0.8)
-    cv.post(26, 12, 0, 26, r=1.4, bias=0.8)
-    cv.post(26, 4, 0, 26, r=1.4, bias=0.75)
-    cv.line_iso((26, 3, 25), (26, 13, 25), WOOD_L[1], thick=2, bias=0.85)
-    cv.dome(26, 8, 2.8, 17, 5.5, lambda lit, tz, a, u, v, z: THATCH_L[0] if lit > 0.1 else THATCH_L[2], bias=0.82)
+    # Vertical timber gable boarding (matches lakehouse.png & hut.png!)
+    cv.gable_wall_v(25, -17, 17, 29, 29, 52, plank_wall(WOOD_R, post_edges=False, vertical=True, shaded=True), bias=0.12)
+    # Signature Eden teal-slate shingle roof (literal cottage.png / lakehouse.png palette!)
+    cv.gable_roof_along_u(-27, 25, -17, 17, 27, 54,
+                          shingle_roof(TEAL_L, TEAL_LINE), shingle_roof(TEAL_R, TEAL_LINE),
+                          ridge_col=TEAL_L[1], overhang=3.8, trim_col=TEAL_LINE, bias=0.5)
+    # Cobbled fieldstone chimney rising from the ridge (literal cottage.png & lakehouse.png chimney!)
+    cv.chimney(10, -4, 46, 65, r=3.2, bias=0.75)
+    # Carved wooden gable-end finials
+    for fu in (-29.5, 27.5):
+        cv.line_iso((fu, -2.6, 50), (fu, 3.0, 59), WOOD_L[0], thick=2, bias=0.9)
+        cv.line_iso((fu, 2.6, 50), (fu, -3.0, 59), WOOD_L[1], thick=2, bias=0.9)
+    # Raised porch deck & railings (literal cottage.png & lakehouse.png porch!)
+    cv.quad_top(-12, 12, 17, 23, 1.8, lambda tu, tv, u, v, z: STONE_T[0] if tv < 0.7 else STONE_L[2], bias=0.4)
+    cv.post(-11, 22, 1.8, 25.5, r=1.5, bias=0.75)
+    cv.post(11, 22, 1.8, 25.5, r=1.5, bias=0.75)
+    cv.line_iso((-11, 22, 24.5), (11, 22, 24.5), WOOD_L[0], thick=2, bias=0.8)
+    # Low porch railings flanking the steps
+    for su0, su1 in ((-11, -5), (5, 11)):
+        cv.line_iso((su0, 22, 8.5), (su1, 22, 8.5), WOOD_L[1], thick=1, bias=0.78)
+        cv.line_iso((su0, 22, 5.0), (su1, 22, 5.0), WOOD_L[2], thick=1, bias=0.78)
+    # Assembly bell frame beside the hall
+    cv.post(29, 13, 0, 29, r=1.5, bias=0.8)
+    cv.post(29, 4, 0, 29, r=1.5, bias=0.75)
+    cv.line_iso((29, 3, 28), (29, 14, 28), WOOD_L[1], thick=2, bias=0.85)
+    cv.dome(29, 8.5, 3.2, 19, 6.2, lambda lit, tz, a, u, v, z: THATCH_L[0] if lit > 0.1 else THATCH_L[2], bias=0.82)
     cv.add_outline()
     return cv.to_image()
 
 
 def make_shrine():
-    """Sacred Wood Age rough-hewn megalithic stone circle around a carved ancestor totem & glowing offering hearth."""
-    cv = IsoCanvas(80, 74, ox=40, oy=44)
-    cv.cylinder(0, 0, 18.5, 0, 1.2,
+    """Sacred Wood Age rough-hewn megalithic stone circle (well.png stone craft) around carved totem & hearth."""
+    cv = IsoCanvas(80, 74, ox=40, oy=45)
+    cv.cylinder(0, 0, 19.5, 0, 1.2,
                 lambda lit, tz, a, u, v, z: EARTH[2],
                 lambda rr, a, u, v, z: STONE_T[1] if (rr > 0.82 and int(a * 6) % 2 == 0) else EARTH[1], bias=-0.2)
-    # 6 rough-hewn tapered standing megaliths (natural angled tops, not flat cylinders!)
     stones = [
-        (-13, -10, 16, 3.6, 0.3),
-        (-3, -15, 21, 4.0, -0.2),
-        (10, -12, 18, 3.8, 0.25),
-        (15, 1, 14, 3.4, -0.3),
-        (-15, 4, 13, 3.4, 0.2),
-        (8, 13, 11, 3.2, -0.2),
+        (-13.5, -10.5, 17, 3.8, 0.3),
+        (-3, -16, 22, 4.2, -0.2),
+        (10.5, -12.5, 19, 4.0, 0.25),
+        (16, 1, 15, 3.6, -0.3),
+        (-16, 4.5, 14, 3.6, 0.2),
+        (8.5, 13.5, 12, 3.4, -0.2),
     ]
     for si, (su, sv, sh, sr, lean) in enumerate(stones):
         steps_z = int(sh * 2.5)
         for iz in range(steps_z + 1):
             tz = iz / steps_z
             z = sh * tz
-            # Organic taper toward a rough hewn peak at the top
-            rad = sr * (1.0 - 0.15 * tz) * (1.0 if tz < 0.78 else max(0.25, 1.0 - (tz - 0.78) * 3.2))
+            rad = sr * (1.0 - 0.14 * tz) * (1.0 if tz < 0.78 else max(0.28, 1.0 - (tz - 0.78) * 3.0))
             for ia in range(22):
                 ang = (ia / 22.0) * math.tau
-                wob = 0.85 + 0.3 * hhash(si * 7 + int(ang * 3), int(tz * 5), 43)
-                u = su + lean * tz * 2.0 + math.cos(ang) * rad * wob
-                v = sv + math.sin(ang) * rad * wob
-                lit = -(math.cos(ang) - math.sin(ang)) / 1.414 + tz * 0.25
-                if tz < 0.24 and hhash(int(u), int(v), 41) < 0.42:
+                u = su + lean * tz * 2.0 + math.cos(ang) * rad
+                v = sv + math.sin(ang) * rad
+                lit = -(math.cos(ang) - math.sin(ang)) / 1.414 + tz * 0.22
+                # Faceted cobbled rock cracks & lichen matching well.png
+                crack = (int(z) % 6 == 0 and int(ang * 3) == (si % 3))
+                if tz < 0.22 and (si + int(ang * 2)) % 3 == 0:
                     c = GRASS_H[1]
-                elif tz > 0.85 and lit > 0.0:
+                elif crack:
+                    c = STONE_R[3]
+                elif tz > 0.86 and lit > 0.0:
                     c = STONE_T[0]
-                elif lit > 0.32:
+                elif lit > 0.30:
                     c = STONE_L[0]
                 elif lit > -0.05:
                     c = STONE_L[1]
@@ -860,45 +955,43 @@ def make_shrine():
                 else:
                     c = STONE_R[3]
                 cv.put_iso(u, v, z, c, bias=0.1)
-    # Carved wooden ancestor totem pole at the center-back
-    cv.post(-1, -4, 0, 31, r=2.0, bias=0.45)
-    cv.line_iso((-6, -4, 24), (4, -4, 24), WOOD_L[0], thick=2, bias=0.5)
-    for bz in (12, 18, 26):
-        cv.line_iso((-2.5, -2.0, bz), (0.8, -2.0, bz), DAUB_L[0], thick=1, bias=0.55)
-    cv.cylinder(1, 5, 5.2, 0, 2.5,
+    cv.post(-1, -4, 0, 33, r=2.1, bias=0.45)
+    cv.line_iso((-6.5, -4, 25.5), (4.5, -4, 25.5), WOOD_L[0], thick=2, bias=0.5)
+    for bz in (13, 19.5, 27.5):
+        cv.line_iso((-2.6, -1.9, bz), (0.8, -1.9, bz), DAUB_L[0], thick=1, bias=0.55)
+    cv.cylinder(1, 5.5, 5.5, 0, 2.5,
                 lambda lit, tz, a, u, v, z: STONE_L[1] if lit > 0 else STONE_R[2],
                 lambda rr, a, u, v, z: GLOW[0] if rr < 0.35 else (GLOW[2] if rr < 0.65 else STONE_T[2]), bias=0.55)
-    for fu, fv, fc in ((-5, 8, rgb("#e8c84a")), (-3, 10, rgb("#f2eedc")), (6, 9, rgb("#d878a8"))):
+    for fu, fv, fc in ((-5.5, 8.5, rgb("#e4be4c")), (-3, 10.5, rgb("#efe6c8")), (6.5, 9.5, rgb("#cc749c"))):
         cv.put_iso(fu, fv, 1.5, GRASS_H[0], bias=0.6)
-        cv.put_iso(fu, fv, 2.5, fc, bias=0.65)
+        cv.put_iso(fu, fv, 2.6, fc, bias=0.65)
     cv.add_outline()
     return cv.to_image()
 
 
 # ==============================================================================
-# PART 2: NEW HUT VARIANTS (wattle-and-daub hut & cedar-bark hut)
+# PART 2: NEW HUT VARIANTS (exact ~66x62 scale matching hut.png!)
 # ==============================================================================
 def make_hut_variant(style="daub"):
-    """True 2:1 isometric hut variants (matching hut.png ~66x62 scale!) for Wood Age variety."""
-    cv = IsoCanvas(72, 68, ox=36, oy=44)
+    cv = IsoCanvas(72, 68, ox=36, oy=45)
     if style == "daub":
-        cv.box(-13, 13, -11, 11, 0, 16,
-               daub_wall(DAUB_L, WOOD_L, z_stone=2.5, door=(0.30, 0.68, 1, 13)),
-               daub_wall(DAUB_R, WOOD_R, z_stone=2.5, st_pal=STONE_R, window=[(0.35, 0.68, 7, 12)]),
+        cv.box(-14, 14, -12, 12, 0, 17,
+               daub_wall(DAUB_L, WOOD_L, z_stone=3.0, door=(0.30, 0.68, 1, 14)),
+               daub_wall(DAUB_R, WOOD_R, z_stone=3.0, st_pal=STONE_R, window=[(0.35, 0.68, 8, 13)], shaded=True),
                None, bias=0.1)
-        cv.gable_wall_u(-13, 13, 11, 16, 16, 30, daub_wall(DAUB_L, WOOD_L, z_stone=0), bias=0.12)
-        cv.gable_roof_along_v(-13, 13, -11, 11, 15, 32,
+        cv.gable_wall_u(-14, 14, 12, 17, 17, 32, daub_wall(DAUB_L, WOOD_L, z_stone=0), bias=0.12)
+        cv.gable_roof_along_v(-14, 14, -12, 12, 16, 34,
                               thatch_roof(THATCH_L), thatch_roof(THATCH_R),
-                              ridge_col=THATCH_L[0], overhang=2.8, shaggy=True, bias=0.5)
+                              ridge_col=THATCH_L[0], overhang=3.0, plump=True, bias=0.5)
     else:
-        cv.box(-13, 13, -11, 11, 0, 16,
-               plank_wall(WOOD_L, door=(0.30, 0.68, 1, 13)),
-               plank_wall(WOOD_R, window=[(0.35, 0.68, 7, 12)]),
+        cv.box(-14, 14, -12, 12, 0, 17,
+               plank_wall(WOOD_L, door=(0.30, 0.68, 1, 14)),
+               plank_wall(WOOD_R, window=[(0.35, 0.68, 8, 13)], shaded=True),
                None, bias=0.1)
-        cv.gable_wall_u(-13, 13, 11, 16, 16, 30, plank_wall(WOOD_L, post_edges=False), bias=0.12)
-        cv.gable_roof_along_v(-13, 13, -11, 11, 15, 32,
-                              shingle_roof(BARK_L), shingle_roof(BARK_R),
-                              ridge_col=WOOD_T[2], overhang=2.8, bias=0.5)
+        cv.gable_wall_u(-14, 14, 12, 17, 17, 32, plank_wall(WOOD_L, post_edges=False, vertical=True), bias=0.12)
+        cv.gable_roof_along_v(-14, 14, -12, 12, 16, 34,
+                              shingle_roof(SHINGLE_L, SEAM_R), shingle_roof(SHINGLE_R, INK),
+                              ridge_col=WOOD_T[0], overhang=3.0, trim_col=SEAM_R, bias=0.5)
     cv.add_outline()
     return cv.to_image()
 
@@ -907,14 +1000,13 @@ def make_hut_variant(style="daub"):
 # PART 3: 5 NEW CAUSAL WOOD AGE VILLAGE STRUCTURES
 # ==============================================================================
 def make_midden():
-    """Wood Age midden pit: sunken timber-curbed compost & refuse pit at the village edge."""
     cv = IsoCanvas(64, 46, ox=32, oy=24)
     cv.quad_top(-12, 12, -10, 10, 0,
                 lambda tu, tv, u, v, z: EARTH[3] if (0.15 < tu < 0.85 and 0.15 < tv < 0.85) else EARTH[1], bias=-0.1)
     cv.dome(0, 0, 8.5, 0, 4.5,
             lambda lit, tz, a, u, v, z: (
-                rgb("#e8e2d0") if hhash(int(u * 2), int(v * 2), 51) < 0.08 else
-                CLAY_R[1] if hhash(int(u * 2), int(v * 2), 53) < 0.12 else
+                DAUB_L[0] if hhash(int(u * 2), int(v * 2), 51) < 0.07 else
+                CLAY_R[0] if hhash(int(u * 2), int(v * 2), 53) < 0.10 else
                 EARTH[2] if lit > 0 else EARTH[3]
             ), bias=0.1)
     for (u0, v0), (u1, v1) in (((-12, -10), (12, -10)), ((12, -10), (12, 10)), ((-12, -10), (-12, 10)), ((-12, 10), (12, 10))):
@@ -926,7 +1018,6 @@ def make_midden():
 
 
 def make_smoke_rack():
-    """Timber A-frame meat & fish smoking rack over a smoldering wood fire."""
     cv = IsoCanvas(60, 58, ox=30, oy=38)
     cv.cylinder(0, 0, 5.5, 0, 1.5,
                 lambda lit, tz, a, u, v, z: STONE_R[1],
@@ -938,33 +1029,31 @@ def make_smoke_rack():
     cv.line_iso((-10, 3, 14), (10, 3, 14), WOOD_L[2], thick=1, bias=0.35)
     for k, hu in enumerate((-6, -2, 2, 6)):
         is_fish = (k % 2 == 0)
-        col_top = rgb("#9eb6c4") if is_fish else rgb("#b8543e")
-        col_bot = rgb("#728c9c") if is_fish else rgb("#8a3628")
+        col_top = rgb("#8ea4b0") if is_fish else rgb("#a8503c")
+        col_bot = rgb("#647a88") if is_fish else rgb("#7c3428")
         cv.line_iso((hu, 0.5, 19), (hu, 0.5, 12.5), lambda t, u, v, z, ct=col_top, cb=col_bot: ct if t < 0.5 else cb, thick=2, bias=0.45)
     cv.add_outline()
     return cv.to_image()
 
 
 def make_pier():
-    """Wood Age fishing pier: timber pilings, weathered plank jetty, mooring post & wicker fish basket."""
-    cv = IsoCanvas(72, 56, ox=36, oy=30)
-    for pu, pv in ((-14, -5), (0, -5), (14, -5), (-14, 5), (0, 5), (14, 5)):
-        cv.post(pu, pv, -4, 7 if (pu == 14 and pv == 5) else 4, r=1.2, bias=0.1)
-    cv.quad_top(-16, 16, -6, 6, 4.0,
-                lambda tu, tv, u, v, z: CREASE if (int(u) % 4 == 0) else (WOOD_T[0] if hhash(int(u) // 4, 1) < 0.45 else WOOD_T[1]), bias=0.3)
-    cv.quad_u(-16, 16, 6, 2.2, 4.0, lambda tu, tz, u, v, z: WOOD_L[2], bias=0.25)
-    cv.quad_v(16, -6, 6, 2.2, 4.0, lambda tv, tz, u, v, z: WOOD_R[2], bias=0.25)
-    cv.post(14, 5, 4, 13, r=1.4, bias=0.5)
-    cv.cylinder(14, 5, 1.9, 6.5, 8.5, lambda lit, tz, a, u, v, z: THATCH_L[1], None, bias=0.55)
-    cv.cylinder(6, -1, 2.6, 4, 8.5,
+    cv = IsoCanvas(76, 58, ox=38, oy=31)
+    for pu, pv in ((-15, -5.5), (0, -5.5), (15, -5.5), (-15, 5.5), (0, 5.5), (15, 5.5)):
+        cv.post(pu, pv, -4.5, 7.5 if (pu == 15 and pv == 5.5) else 4.5, r=1.3, bias=0.1)
+    cv.quad_top(-17, 17, -6.5, 6.5, 4.5,
+                lambda tu, tv, u, v, z: SEAM_L if (int(u) % 4 == 0) else (WOOD_T[0] if (int(u) // 4) % 2 == 0 else WOOD_T[1]), bias=0.3)
+    cv.quad_u(-17, 17, 6.5, 2.5, 4.5, lambda tu, tz, u, v, z: WOOD_L[2], bias=0.25)
+    cv.quad_v(17, -6.5, 6.5, 2.5, 4.5, lambda tv, tz, u, v, z: WOOD_R[2], bias=0.25)
+    cv.post(15, 5.5, 4.5, 14, r=1.5, bias=0.5)
+    cv.cylinder(15, 5.5, 2.0, 7.0, 9.0, lambda lit, tz, a, u, v, z: THATCH_L[1], None, bias=0.55)
+    cv.cylinder(6, -1, 2.8, 4.5, 9.2,
                 lambda lit, tz, a, u, v, z: THATCH_L[1] if lit > 0 else THATCH_R[1],
-                lambda rr, a, u, v, z: rgb("#6f9db8") if rr < 0.65 else THATCH_L[2], bias=0.5)
+                lambda rr, a, u, v, z: WATER_D[0] if rr < 0.65 else THATCH_L[2], bias=0.5)
     cv.add_outline()
     return cv.to_image()
 
 
 def make_watch_fire():
-    """Raised timber watch-beacon / wolf-ward brazier on lashed tripod legs with licking pixel flame."""
     cv = IsoCanvas(56, 66, ox=28, oy=46)
     for lu, lv in ((-8, -8), (8, -8), (8, 8), (-8, 8)):
         cv.line_iso((lu, lv, 0), (lu * 0.45, lv * 0.45, 21), WOOD_L[1] if lv > 0 else WOOD_R[1], thick=2, bias=0.2)
@@ -973,10 +1062,8 @@ def make_watch_fire():
     cv.box(-6, 6, -6, 6, 20, 23.5,
            lambda tu, tz, u, v, z: WOOD_L[2], lambda tv, tz, u, v, z: WOOD_R[2],
            lambda tu, tv, u, v, z: STONE_T[1], bias=0.45)
-    # Crossed charred logs in the brazier
-    cv.line_iso((-4, -3, 24), (4, 3, 24), CREASE, thick=2, bias=0.55)
-    cv.line_iso((-4, 3, 24), (4, -3, 24), CREASE, thick=2, bias=0.56)
-    # Dynamic pointed tongues of pixel fire (matching Eden's campfire!)
+    cv.line_iso((-4, -3, 24), (4, 3, 24), INK, thick=2, bias=0.55)
+    cv.line_iso((-4, 3, 24), (4, -3, 24), INK, thick=2, bias=0.56)
     for tu, tv, zh, r0 in ((0, 0, 12, 3.0), (-2.2, 1.0, 8, 2.0), (2.2, -0.8, 9, 2.0)):
         for iz in range(int(zh * 2) + 1):
             tz = iz / (zh * 2)
@@ -991,7 +1078,6 @@ def make_watch_fire():
 
 
 def make_log_yard():
-    """Woodcutter's timber trestle / hewing yard with debarked log & neatly stacked split timber."""
     cv = IsoCanvas(68, 50, ox=34, oy=30)
     for tu in (-9, 7):
         cv.line_iso((tu, -6, 0), (tu, -1, 9), WOOD_L[2], thick=2, bias=0.2)
@@ -1007,106 +1093,103 @@ def make_log_yard():
 
 
 # ==============================================================================
-# PART 4: MULTI-STAGE ISOMETRIC CONSTRUCTION PHASES (6 archetypes x 3 phases!)
+# PART 4: MULTI-STAGE ISOMETRIC CONSTRUCTION PHASES (unified master palette!)
 # ==============================================================================
 def make_build_house(phase):
-    """Rectangular stone-footed timber building construction."""
-    cv = IsoCanvas(86, 82, ox=43, oy=54)
-    U, V = 16, 13
+    cv = IsoCanvas(90, 86, ox=45, oy=56)
+    U, V = 17, 14
     cv.quad_top(-U - 2, U + 2, -V - 2, V + 2, 0,
                 lambda tu, tv, u, v, z: EARTH[2] if (tu < 0.08 or tu > 0.92 or tv < 0.08 or tv > 0.92) else EARTH[1], bias=-0.3)
     if phase == 0:
         for (u0, v0), (u1, v1) in (((-U, -V), (U, -V)), ((U, -V), (U, V)), ((-U, -V), (-U, V)), ((-U, V), (U, V))):
             cv.line_iso((u0, v0, 3.5), (u1, v1, 3.5), DAUB_L[1], thick=1, bias=0.35)
-        cv.box(-U, U, -V, -V + 2.5, 0, 3.2, stone_shader(STONE_L), stone_shader(STONE_R), lambda tu, tv, u, v, z: STONE_T[0], bias=0.1)
-        cv.box(U - 2.5, U, -V, V, 0, 3.2, stone_shader(STONE_L), stone_shader(STONE_R), lambda tu, tv, u, v, z: STONE_T[1], bias=0.15)
-        cv.box(-U, -U + 2.5, -V, V, 0, 3.2, stone_shader(STONE_L), stone_shader(STONE_R), lambda tu, tv, u, v, z: STONE_T[0], bias=0.12)
-        cv.box(-U, -4, V - 2.5, V, 0, 3.2, stone_shader(STONE_L), stone_shader(STONE_R), lambda tu, tv, u, v, z: STONE_T[0], bias=0.2)
-        cv.box(5, U, V - 2.5, V, 0, 3.2, stone_shader(STONE_L), stone_shader(STONE_R), lambda tu, tv, u, v, z: STONE_T[0], bias=0.2)
+        cv.box(-U, U, -V, -V + 2.5, 0, 3.5, stone_shader(STONE_L), stone_shader(STONE_R), lambda tu, tv, u, v, z: STONE_T[0], bias=0.1, corner_ink=False)
+        cv.box(U - 2.5, U, -V, V, 0, 3.5, stone_shader(STONE_L), stone_shader(STONE_R), lambda tu, tv, u, v, z: STONE_T[1], bias=0.15, corner_ink=False)
+        cv.box(-U, -U + 2.5, -V, V, 0, 3.5, stone_shader(STONE_L), stone_shader(STONE_R), lambda tu, tv, u, v, z: STONE_T[0], bias=0.12, corner_ink=False)
+        cv.box(-U, -4, V - 2.5, V, 0, 3.5, stone_shader(STONE_L), stone_shader(STONE_R), lambda tu, tv, u, v, z: STONE_T[0], bias=0.2, corner_ink=False)
+        cv.box(5, U, V - 2.5, V, 0, 3.5, stone_shader(STONE_L), stone_shader(STONE_R), lambda tu, tv, u, v, z: STONE_T[0], bias=0.2, corner_ink=False)
         for pu, pv in ((-U - 1, -V - 1), (U + 1, -V - 1), (U + 1, V + 1), (-U - 1, V + 1)):
-            cv.post(pu, pv, 0, 6.5, r=1.0, bias=0.4)
+            cv.post(pu, pv, 0, 6.8, r=1.1, bias=0.4)
     elif phase == 1:
-        cv.box(-U, U, -V, V, 0, 4.0, stone_shader(STONE_L), stone_shader(STONE_R), lambda tu, tv, u, v, z: EARTH[1], bias=0.0)
+        cv.box(-U, U, -V, V, 0, 4.2, stone_shader(STONE_L), stone_shader(STONE_R), lambda tu, tv, u, v, z: EARTH[1], bias=0.0)
         for pu, pv in ((-U, -V), (0, -V), (U, -V), (-U, V), (-5, V), (5, V), (U, V), (-U, 0), (U, 0)):
-            cv.post(pu, pv, 3.5, 22, r=1.2, bias=0.25)
+            cv.post(pu, pv, 3.8, 23, r=1.3, bias=0.25)
         for (u0, v0), (u1, v1) in (((-U, -V), (U, -V)), ((U, -V), (U, V)), ((-U, -V), (-U, V)), ((-U, V), (U, V))):
-            cv.line_iso((u0, v0, 21.5), (u1, v1, 21.5), WOOD_L[1], thick=2, bias=0.35)
-        cv.line_iso((-U, V, 15), (-U + 6, V, 21.5), WOOD_L[2], thick=1, bias=0.35)
-        cv.line_iso((U, V, 15), (U - 6, V, 21.5), WOOD_L[2], thick=1, bias=0.35)
+            cv.line_iso((u0, v0, 22.5), (u1, v1, 22.5), WOOD_L[1], thick=2, bias=0.35)
+        cv.line_iso((-U, V, 16), (-U + 6, V, 22.5), WOOD_L[2], thick=1, bias=0.35)
+        cv.line_iso((U, V, 16), (U - 6, V, 22.5), WOOD_L[2], thick=1, bias=0.35)
         for tu in (-U, -5, 5, U):
-            cv.line_iso((tu, -V, 21.5), (tu, 0, 35.5), WOOD_R[1], thick=2, bias=0.45)
-            cv.line_iso((tu, V, 21.5), (tu, 0, 35.5), WOOD_L[0], thick=2, bias=0.5)
-        cv.line_iso((-U - 1, 0, 35.5), (U + 1, 0, 35.5), WOOD_L[0], thick=2, bias=0.55)
-        cv.post(-12, V + 5, 0, 17, r=0.9, bias=0.7)
-        cv.post(12, V + 5, 0, 17, r=0.9, bias=0.7)
-        cv.line_iso((-13, V + 5, 11), (13, V + 5, 11), WOOD_T[0], thick=2, bias=0.75)
+            cv.line_iso((tu, -V, 22.5), (tu, 0, 37.5), WOOD_R[1], thick=2, bias=0.45)
+            cv.line_iso((tu, V, 22.5), (tu, 0, 37.5), WOOD_L[0], thick=2, bias=0.5)
+        cv.line_iso((-U - 1, 0, 37.5), (U + 1, 0, 37.5), WOOD_L[0], thick=2, bias=0.55)
+        cv.post(-13, V + 5, 0, 18, r=1.0, bias=0.7)
+        cv.post(13, V + 5, 0, 18, r=1.0, bias=0.7)
+        cv.line_iso((-14, V + 5, 11.5), (14, V + 5, 11.5), WOOD_T[0], thick=2, bias=0.75)
     else:
-        cv.box(-U, U, -V, V, 0, 22,
-               plank_wall(WOOD_L, z_stone=4.0, door=(0.32, 0.62, 1, 16)),
-               plank_wall(WOOD_R, z_stone=4.0, st_pal=STONE_R, window=[(0.32, 0.68, 10, 16)]),
+        cv.box(-U, U, -V, V, 0, 23,
+               plank_wall(WOOD_L, z_stone=4.2, door=(0.32, 0.62, 1, 17)),
+               plank_wall(WOOD_R, z_stone=4.2, st_pal=STONE_R, window=[(0.32, 0.68, 11, 17)], shaded=True),
                None, bias=0.1)
-        cv.gable_wall_v(U, -V, V, 22, 22, 35, plank_wall(WOOD_R, post_edges=False), bias=0.12)
+        cv.gable_wall_v(U, -V, V, 23, 23, 37, plank_wall(WOOD_R, post_edges=False, vertical=True, shaded=True), bias=0.12)
         for tu in (-U, -8, 0, 8, U):
-            cv.line_iso((tu, -V - 1, 21), (tu, 0, 36), WOOD_R[1], thick=2, bias=0.45)
-            cv.line_iso((tu, V + 1, 21), (tu, 0, 36), WOOD_L[1], thick=2, bias=0.5)
-        cv.line_iso((-U - 1, 0, 36), (U + 1, 0, 36), WOOD_L[0], thick=2, bias=0.55)
-        cv.gable_roof_along_u(-U, 2, -V, V, 21, 36.5,
-                              shingle_roof(SHINGLE_L), shingle_roof(SHINGLE_R),
-                              ridge_col=WOOD_T[1], overhang=2.0, bias=0.6)
+            cv.line_iso((tu, -V - 1, 22), (tu, 0, 38), WOOD_R[1], thick=2, bias=0.45)
+            cv.line_iso((tu, V + 1, 22), (tu, 0, 38), WOOD_L[1], thick=2, bias=0.5)
+        cv.line_iso((-U - 1, 0, 38), (U + 1, 0, 38), WOOD_L[0], thick=2, bias=0.55)
+        cv.gable_roof_along_u(-U, 2, -V, V, 22, 38.5,
+                              shingle_roof(TEAL_L, TEAL_LINE), shingle_roof(TEAL_R, TEAL_LINE),
+                              ridge_col=TEAL_L[1], overhang=2.2, trim_col=TEAL_LINE, bias=0.6)
         for lu in (6, 11):
-            cv.line_iso((lu, V + 7, 0), (lu, V + 1, 22), WOOD_L[2], thick=1, bias=0.85)
-        for rz in range(3, 21, 3):
-            t = rz / 22.0
+            cv.line_iso((lu, V + 7, 0), (lu, V + 1, 23), WOOD_L[2], thick=1, bias=0.85)
+        for rz in range(3, 22, 3):
+            t = rz / 23.0
             cv.line_iso((6, V + 7 - 6 * t, rz), (11, V + 7 - 6 * t, rz), WOOD_L[0], thick=1, bias=0.9)
     cv.add_outline()
     return cv.to_image()
 
 
 def make_build_hut(phase):
-    """Timber-and-thatch hut construction phases."""
-    cv = IsoCanvas(74, 70, ox=37, oy=46)
-    U, V = 13, 11
+    cv = IsoCanvas(76, 72, ox=38, oy=48)
+    U, V = 14, 12
     cv.quad_top(-U - 2, U + 2, -V - 2, V + 2, 0,
                 lambda tu, tv, u, v, z: EARTH[2] if (tu < 0.1 or tu > 0.9 or tv < 0.1 or tv > 0.9) else EARTH[1], bias=-0.3)
     if phase == 0:
         for (u0, v0), (u1, v1) in (((-U, -V), (U, -V)), ((U, -V), (U, V)), ((-U, -V), (-U, V)), ((-U, V), (U, V))):
             cv.line_iso((u0, v0, 2.5), (u1, v1, 2.5), DAUB_L[1], thick=1, bias=0.2)
         for pu, pv in ((-U, -V), (U, -V), (U, V), (-U, V), (0, -V), (0, V)):
-            cv.post(pu, pv, 0, 7.0, r=1.0, bias=0.3)
+            cv.post(pu, pv, 0, 7.2, r=1.1, bias=0.3)
         cv.line_iso((-U, -V, 1.5), (U, -V, 1.5), RAW_LOG[1], thick=2, bias=0.25)
         cv.line_iso((U, -V, 1.5), (U, V, 1.5), RAW_LOG[2], thick=2, bias=0.25)
     elif phase == 1:
         for pu, pv in ((-U, -V), (0, -V), (U, -V), (-U, V), (-4, V), (4, V), (U, V)):
-            cv.post(pu, pv, 0, 16, r=1.1, bias=0.25)
+            cv.post(pu, pv, 0, 17, r=1.2, bias=0.25)
         for (u0, v0), (u1, v1) in (((-U, -V), (U, -V)), ((U, -V), (U, V)), ((-U, -V), (-U, V)), ((-U, V), (U, V))):
-            cv.line_iso((u0, v0, 15.5), (u1, v1, 15.5), WOOD_L[1], thick=2, bias=0.35)
+            cv.line_iso((u0, v0, 16.5), (u1, v1, 16.5), WOOD_L[1], thick=2, bias=0.35)
         for tv in (-V, 0, V):
-            cv.line_iso((-U, tv, 15.5), (0, tv, 30), WOOD_L[0], thick=2, bias=0.45)
-            cv.line_iso((U, tv, 15.5), (0, tv, 30), WOOD_R[1], thick=2, bias=0.42)
-        cv.line_iso((0, -V - 1, 30), (0, V + 1, 30), WOOD_L[0], thick=2, bias=0.5)
+            cv.line_iso((-U, tv, 16.5), (0, tv, 32), WOOD_L[0], thick=2, bias=0.45)
+            cv.line_iso((U, tv, 16.5), (0, tv, 32), WOOD_R[1], thick=2, bias=0.42)
+        cv.line_iso((0, -V - 1, 32), (0, V + 1, 32), WOOD_L[0], thick=2, bias=0.5)
     else:
-        cv.box(-U, U, -V, V, 0, 16,
-               plank_wall(WOOD_L, door=(0.30, 0.68, 1, 13)),
-               plank_wall(WOOD_R),
+        cv.box(-U, U, -V, V, 0, 17,
+               plank_wall(WOOD_L, door=(0.30, 0.68, 1, 14)),
+               plank_wall(WOOD_R, shaded=True),
                None, bias=0.1)
-        cv.gable_wall_u(-U, U, V, 16, 16, 29, plank_wall(WOOD_L, post_edges=False), bias=0.12)
+        cv.gable_wall_u(-U, U, V, 17, 17, 31, plank_wall(WOOD_L, post_edges=False, vertical=True), bias=0.12)
         for tv in (-V, -4, 4, V):
-            cv.line_iso((-U - 1, tv, 15), (0, tv, 30.5), WOOD_L[1], thick=2, bias=0.45)
-            cv.line_iso((U + 1, tv, 15), (0, tv, 30.5), WOOD_R[1], thick=2, bias=0.42)
-        cv.gable_roof_along_v(-U, U, -V, 2, 15, 31,
+            cv.line_iso((-U - 1, tv, 16), (0, tv, 32.5), WOOD_L[1], thick=2, bias=0.45)
+            cv.line_iso((U + 1, tv, 16), (0, tv, 32.5), WOOD_R[1], thick=2, bias=0.42)
+        cv.gable_roof_along_v(-U, U, -V, 2, 16, 33,
                               thatch_roof(THATCH_L), thatch_roof(THATCH_R),
-                              ridge_col=THATCH_L[0], overhang=2.2, shaggy=True, bias=0.6)
-        for lu in (5, 9):
-            cv.line_iso((lu, V + 6, 0), (lu, V + 1, 17), WOOD_L[2], thick=1, bias=0.85)
-        for rz in range(3, 16, 3):
-            t = rz / 17.0
-            cv.line_iso((5, V + 6 - 5 * t, rz), (9, V + 6 - 5 * t, rz), WOOD_L[0], thick=1, bias=0.9)
+                              ridge_col=THATCH_L[0], overhang=2.4, plump=True, bias=0.6)
+        for lu in (5, 9.5):
+            cv.line_iso((lu, V + 6, 0), (lu, V + 1, 18), WOOD_L[2], thick=1, bias=0.85)
+        for rz in range(3, 17, 3):
+            t = rz / 18.0
+            cv.line_iso((5, V + 6 - 5 * t, rz), (9.5, V + 6 - 5 * t, rz), WOOD_L[0], thick=1, bias=0.9)
     cv.add_outline()
     return cv.to_image()
 
 
 def make_build_tent(phase):
-    """Hide tent construction phases: cleared ring + pegs -> open lashed bare pole skeleton -> half-draped hides."""
     cv = IsoCanvas(58, 62, ox=29, oy=44)
     cv.cylinder(0, 0, 13, 0, 0.8, lambda lit, tz, a, u, v, z: EARTH[2], lambda rr, a, u, v, z: EARTH[1], bias=-0.2)
     poles = [(-12, -5), (12, -5), (10, 8), (-10, 8), (0, -12)]
@@ -1115,12 +1198,10 @@ def make_build_tent(phase):
             cv.post(pu, pv, 0, 4.5, r=0.8, bias=0.2)
         cv.line_iso((-6, 4, 2), (5, 2, 2), HIDE_L[0], thick=3, bias=0.3)
     elif phase == 1:
-        # Open airy bare teepee pole skeleton (spaced thin poles with visible sky between them!)
         for pu, pv in poles:
             cv.line_iso((pu, pv, 0), (-pu * 0.25, -pv * 0.25, 34), WOOD_L[1] if pv > 0 else WOOD_R[1], thick=1, bias=0.3)
         cv.cylinder(0, 0, 1.8, 26.5, 28.5, lambda lit, tz, a, u, v, z: DAUB_L[0], None, bias=0.45)
     else:
-        # Poles with bright stitched hide panels draped across the left/back side (right half clearly open!)
         for pu, pv in poles:
             cv.line_iso((pu, pv, 0), (-pu * 0.25, -pv * 0.25, 34), WOOD_L[1] if pv > 0 else WOOD_R[1], thick=1, bias=0.3)
         for iz in range(27):
@@ -1128,87 +1209,80 @@ def make_build_tent(phase):
             r = 11.5 * (1.0 - tz * 0.80)
             for ia in range(32):
                 ang = (ia / 32.0) * math.tau
-                # Cover back-left (~110..290 deg), leave front-right wide open so poles show!
                 if ang < 1.85 or ang > 5.2:
                     continue
                 u, v = math.cos(ang) * r, math.sin(ang) * r
                 lit = -(math.cos(ang) - math.sin(ang)) / 1.414
                 seam = (iz % 9 == 0)
-                c = WOOD_L[3] if seam else (HIDE_L[0] if lit > 0.15 else (HIDE_L[1] if lit > -0.25 else HIDE_R[1]))
+                c = INK if seam else (HIDE_L[0] if lit > 0.15 else (HIDE_L[1] if lit > -0.25 else HIDE_R[1]))
                 cv.put_iso(u, v, iz, c, bias=0.42)
     cv.add_outline()
     return cv.to_image()
 
 
 def make_build_granary(phase):
-    """Raised granary construction phases: staddle footings -> raised platform -> framed bin + half thatch + ladder."""
-    cv = IsoCanvas(80, 82, ox=40, oy=54)
+    cv = IsoCanvas(82, 88, ox=41, oy=56)
     cv.quad_top(-16, 16, -14, 14, 0, lambda tu, tv, u, v, z: EARTH[1], bias=-0.3)
-    posts = ((-13, -11), (13, -11), (-13, 11), (13, 11))
+    posts = ((-14, -12), (14, -12), (-14, 12), (14, 12))
     if phase == 0:
         for pu, pv in posts:
-            cv.cylinder(pu, pv, 3.0, 0, 3.0,
+            cv.cylinder(pu, pv, 3.2, 0, 3.2,
                         lambda lit, tz, a, u, v, z: STONE_L[0] if lit > 0 else STONE_R[1],
                         lambda rr, a, u, v, z: STONE_T[0], bias=0.2)
-            cv.post(pu, pv, 2.5, 8.5, r=1.3, bias=0.25)
+            cv.post(pu, pv, 2.5, 9.0, r=1.4, bias=0.25)
     elif phase == 1:
         for pu, pv in posts:
-            cv.post(pu, pv, 0, 11, r=1.5, bias=0.1)
-            cv.cylinder(pu, pv, 3.2, 10, 12.5,
+            cv.post(pu, pv, 0, 12, r=1.6, bias=0.1)
+            cv.cylinder(pu, pv, 3.5, 11, 13.5,
                         lambda lit, tz, a, u, v, z: STONE_L[0] if lit > 0 else STONE_R[1],
                         lambda rr, a, u, v, z: STONE_T[0], bias=0.2)
-        cv.box(-15, 15, -13, 13, 12.5, 15,
+        cv.box(-16, 16, -14, 14, 13.5, 16,
                lambda tu, tz, u, v, z: WOOD_L[2], lambda tv, tz, u, v, z: WOOD_R[2],
-               lambda tu, tv, u, v, z: CREASE if (int(u) % 4 == 0) else WOOD_T[0], bias=0.3)
+               lambda tu, tv, u, v, z: INK if (int(u) % 4 == 0) else WOOD_T[0], bias=0.3)
         for pu, pv in posts:
-            cv.post(pu, pv, 15, 29, r=1.1, bias=0.4)
+            cv.post(pu, pv, 16, 31, r=1.2, bias=0.4)
     else:
         for pu, pv in posts:
-            cv.post(pu, pv, 0, 11, r=1.5, bias=0.1)
-            cv.cylinder(pu, pv, 3.2, 10, 12.5,
+            cv.post(pu, pv, 0, 12, r=1.6, bias=0.1)
+            cv.cylinder(pu, pv, 3.5, 11, 13.5,
                         lambda lit, tz, a, u, v, z: STONE_L[0] if lit > 0 else STONE_R[1],
                         lambda rr, a, u, v, z: STONE_T[0], bias=0.2)
-        cv.box(-14, 14, -12, 12, 14, 32,
-               plank_wall(WOOD_L, door=(0.32, 0.68, 16, 29)),
+        cv.box(-15, 15, -13, 13, 15, 34,
+               plank_wall(WOOD_L, door=(0.30, 0.70, 17, 31)),
                plank_wall(WOOD_R), None, bias=0.25)
-        for tv in (-12, -4, 4, 12):
-            cv.line_iso((-14, tv, 32), (0, tv, 49), WOOD_L[0], thick=2, bias=0.5)
-            cv.line_iso((14, tv, 32), (0, tv, 49), WOOD_R[1], thick=2, bias=0.48)
-        cv.line_iso((0, -13, 49), (0, 13, 49), WOOD_L[0], thick=2, bias=0.55)
-        # Half-laid golden thatch roof over back half of the granary rafters!
-        cv.gable_roof_along_v(-14, 14, -12, 1, 31.5, 49.5,
+        for tv in (-13, -4, 4, 13):
+            cv.line_iso((-15, tv, 34), (0, tv, 52), WOOD_L[0], thick=2, bias=0.5)
+            cv.line_iso((15, tv, 34), (0, tv, 52), WOOD_R[1], thick=2, bias=0.48)
+        cv.line_iso((0, -14, 52), (0, 14, 52), WOOD_L[0], thick=2, bias=0.55)
+        cv.gable_roof_along_v(-15, 15, -13, 1, 33.5, 53,
                               thatch_roof(THATCH_L), thatch_roof(THATCH_R),
-                              ridge_col=THATCH_L[0], overhang=2.4, shaggy=True, bias=0.65)
-        for lu in (-3, 3):
-            cv.line_iso((lu, 19, 0), (lu, 12.5, 15.5), WOOD_L[2], thick=2, bias=0.8)
+                              ridge_col=THATCH_L[0], overhang=2.6, plump=True, bias=0.65)
+        for lu in (-3.2, 3.2):
+            cv.line_iso((lu, 20, 0), (lu, 13.5, 16.5), WOOD_L[2], thick=2, bias=0.8)
     cv.add_outline()
     return cv.to_image()
 
 
 def make_build_round(phase):
-    """Circular stone/clay structure construction (well, kiln, shrine): circular dig/stones -> stone ring -> upper frame."""
     cv = IsoCanvas(66, 60, ox=33, oy=38)
     cv.cylinder(0, 0, 14, 0, 0.8, lambda lit, tz, a, u, v, z: EARTH[2], lambda rr, a, u, v, z: EARTH[1], bias=-0.2)
     if phase == 0:
-        # Staked circular outline + first course of foundation stones
-        cv.cylinder(0, 0, 11.5, 0, 3.0,
+        cv.cylinder(0, 0, 11.5, 0, 3.2,
                     lambda lit, tz, a, u, v, z: STONE_L[0] if lit > 0.2 else STONE_R[1],
                     lambda rr, a, u, v, z: DOOR_DARK if rr < 0.62 else STONE_T[0], bias=0.1)
         for ia in range(4):
             a = ia * math.pi * 0.5 + 0.4
             cv.post(math.cos(a) * 13, math.sin(a) * 13, 0, 5.5, r=0.8, bias=0.3)
     elif phase == 1:
-        # Half-height mortared stone ring
-        cv.cylinder(0, 0, 11.5, 0, 9.5,
+        cv.cylinder(0, 0, 11.5, 0, 10.0,
                     lambda lit, tz, a, u, v, z: STONE_L[0] if lit > 0.25 else (STONE_L[1] if lit > -0.2 else STONE_R[2]),
                     lambda rr, a, u, v, z: DOOR_DARK if rr < 0.65 else STONE_T[0], bias=0.15)
     else:
-        # Stone base + two upright timber posts & roof ridge frame waiting for shingles/dome
-        cv.cylinder(0, 0, 11.5, 0, 11.0,
+        cv.cylinder(0, 0, 11.5, 0, 11.5,
                     lambda lit, tz, a, u, v, z: STONE_L[0] if lit > 0.25 else (STONE_L[1] if lit > -0.2 else STONE_R[2]),
                     lambda rr, a, u, v, z: DOOR_DARK if rr < 0.65 else STONE_T[0], bias=0.15)
-        cv.post(-8, 0, 10, 26, r=1.3, bias=0.4)
-        cv.post(8, 0, 10, 26, r=1.3, bias=0.4)
+        cv.post(-8, 0, 10.5, 26, r=1.3, bias=0.4)
+        cv.post(8, 0, 10.5, 26, r=1.3, bias=0.4)
         cv.line_iso((-9, 0, 26), (9, 0, 26), WOOD_L[0], thick=2, bias=0.5)
         cv.line_iso((-8, -7, 21), (-8, 0, 26), WOOD_L[1], thick=1, bias=0.45)
         cv.line_iso((-8, 7, 21), (-8, 0, 26), WOOD_L[1], thick=1, bias=0.45)
@@ -1219,39 +1293,35 @@ def make_build_round(phase):
 
 
 def make_build_pen(phase):
-    """Livestock pen construction phases: corner stakes & cord -> perimeter posts -> rails half-lashed."""
-    cv = IsoCanvas(90, 62, ox=45, oy=34)
-    U, V = 20, 17
+    cv = IsoCanvas(100, 68, ox=50, oy=37)
+    U, V = 22, 18
     cv.quad_top(-U, U, -V, V, 0, lambda tu, tv, u, v, z: EARTH[1], bias=-0.3)
-    posts = [(-U, -V), (0, -V), (U, -V), (U, 0), (U, V), (-U, 0), (-U, V), (-6, V), (7, V)]
+    posts = [(-U, -V), (0, -V), (U, -V), (U, 0), (U, V), (-U, 0), (-U, V), (-7, V), (7, V)]
     if phase == 0:
         for pu, pv in ((-U, -V), (U, -V), (U, V), (-U, V)):
-            cv.post(pu, pv, 0, 6.0, r=1.0, bias=0.2)
+            cv.post(pu, pv, 0, 6.2, r=1.1, bias=0.2)
         for (u0, v0), (u1, v1) in (((-U, -V), (U, -V)), ((U, -V), (U, V)), ((-U, -V), (-U, V)), ((-U, V), (U, V))):
-            cv.line_iso((u0, v0, 3.0), (u1, v1, 3.0), DAUB_L[1], thick=1, bias=0.25)
+            cv.line_iso((u0, v0, 3.2), (u1, v1, 3.2), DAUB_L[1], thick=1, bias=0.25)
     elif phase == 1:
         for pu, pv in posts:
-            cv.post(pu, pv, 0, 12.0, r=1.2, bias=0.3)
+            cv.post(pu, pv, 0, 12.5, r=1.3, bias=0.3)
         cv.line_iso((-U, -V, 6), (U, -V, 6), WOOD_R[1], thick=2, bias=0.25)
         cv.line_iso((-U, -V, 6), (-U, V, 6), WOOD_L[1], thick=2, bias=0.25)
     else:
         for pu, pv in posts:
-            cv.post(pu, pv, 0, 12.0, r=1.2, bias=0.3)
-        for (u0, v0), (u1, v1) in (((-U, -V), (U, -V)), ((U, -V), (U, V)), ((-U, -V), (-U, V)), ((-U, V), (-6, V)), ((7, V), (U, V))):
+            cv.post(pu, pv, 0, 12.5, r=1.3, bias=0.3)
+        for (u0, v0), (u1, v1) in (((-U, -V), (U, -V)), ((U, -V), (U, V)), ((-U, -V), (-U, V)), ((-U, V), (-7, V)), ((7, V), (U, V))):
             cv.line_iso((u0, v0, 5.5), (u1, v1, 5.5), WOOD_L[1], thick=2, bias=0.25)
             if v0 != V:
-                cv.line_iso((u0, v0, 9.5), (u1, v1, 9.5), WOOD_L[2], thick=2, bias=0.25)
-        cv.box(5, 15, -3, 2, 0, 4.5, lambda tu, tz, u, v, z: WOOD_L[2], lambda tv, tz, u, v, z: WOOD_R[2], lambda tu, tv, u, v, z: WOOD_T[1], bias=0.35)
+                cv.line_iso((u0, v0, 10.0), (u1, v1, 10.0), WOOD_L[2], thick=2, bias=0.25)
+        cv.box(5, 16, -3, 2.5, 0, 5.0, lambda tu, tz, u, v, z: WOOD_L[2], lambda tv, tz, u, v, z: WOOD_R[2], lambda tu, tv, u, v, z: WOOD_T[1], bias=0.35)
     cv.add_outline()
     return cv.to_image()
 
 
-# ==============================================================================
-# Review Sheet Builder
-# ==============================================================================
-def make_review_sheet(saved_keys):
+def make_review_sheet():
     Z = 2
-    existing = ["tent", "hut", "hut_daub", "hut_bark", "cottage", "well"]
+    existing = ["tent", "hut", "hut_daub", "hut_bark", "cottage", "lakehouse", "well"]
     wood_blds = ["granary", "storehouse", "kiln", "workshop", "pen", "healerhouse", "tallyhouse", "dairy", "hall", "shrine"]
     new_objs = ["midden", "smoke_rack", "pier", "watch_fire", "log_yard"]
     phases = [
@@ -1263,7 +1333,7 @@ def make_review_sheet(saved_keys):
         ("pen phases", ["build_pen_0", "build_pen_1", "build_pen_2", "pen"]),
     ]
 
-    W, H = 1600, 1780
+    W, H = 1660, 1920
     sheet = Image.new("RGBA", (W, H), (104, 134, 82, 255))
     dr = ImageDraw.Draw(sheet)
 
@@ -1278,11 +1348,11 @@ def make_review_sheet(saved_keys):
             big = im.resize((im.width * Z, im.height * Z), Image.NEAREST)
             sheet.alpha_composite(big, (x, y + max_h - big.height))
             dr.text((x, y + max_h + 3), k, fill=(255, 250, 235, 255))
-            x += max(big.width + 20, 120)
+            x += max(big.width + 20, 110)
         return y + max_h + 26
 
     y = 10
-    y = draw_row("Dwellings & Variants (existing tent/hut/cottage/well + new hut_daub, hut_bark)", existing, y)
+    y = draw_row("Dwellings & Variants (unified directly to hut.png, cottage.png, lakehouse.png, well.png)", existing, y)
     y = draw_row("Wood Age Buildings — Part 1 (granary, storehouse, kiln, workshop, pen)", wood_blds[:5], y)
     y = draw_row("Wood Age Buildings — Part 2 (healerhouse, tallyhouse, dairy, hall, shrine)", wood_blds[5:], y)
     y = draw_row("New Causal Wood Age Village Structures (midden, smoke_rack, pier, watch_fire, log_yard)", new_objs, y)
@@ -1290,23 +1360,22 @@ def make_review_sheet(saved_keys):
     dr.rectangle([(0, y), (W, y + 22)], fill=(43, 58, 45, 255))
     dr.text((12, y + 5), "Multi-Stage Isometric Construction Phases (Phase 0 -> Phase 1 -> Phase 2 -> Completed)", fill=(255, 247, 220, 255))
     y += 28
-    # Draw 2 columns of 3 phase progressions
     for idx, (label, keys) in enumerate(phases):
         col = idx % 2
         row = idx // 2
-        bx = 16 + col * 790
-        by = y + row * 185
+        bx = 16 + col * 810
+        by = y + row * 190
         dr.text((bx, by), label, fill=(255, 247, 220, 255))
         imgs = [Image.open(os.path.join(SPRITES, k + ".png")).convert("RGBA") for k in keys]
         x = bx
-        base = by + 168
+        base = by + 172
         for im in imgs:
-            sc = 1.6 if im.height > 85 else 1.8
+            sc = 1.5 if im.height > 85 else 1.7
             big = im.resize((int(im.width * sc), int(im.height * sc)), Image.NEAREST)
             sheet.alpha_composite(big, (x, base - big.height))
             x += big.width + 18
 
-    sheet = sheet.crop((0, 0, W, min(H, y + 3 * 185 + 20)))
+    sheet = sheet.crop((0, 0, W, min(H, y + 3 * 190 + 20)))
     dst = os.path.join(OUT, "buildings_review.png")
     sheet.save(dst)
     print("Saved review sheet:", dst, sheet.size)
@@ -1317,7 +1386,6 @@ def main():
     manifest = json.load(open(manifest_path))
 
     generators = {
-        # 10 upgraded Wood Age buildings
         "granary": make_granary,
         "storehouse": make_storehouse,
         "kiln": make_kiln,
@@ -1328,17 +1396,14 @@ def main():
         "dairy": make_dairy,
         "hall": make_hall,
         "shrine": make_shrine,
-        # 2 new hut variants
         "hut_daub": lambda: make_hut_variant("daub"),
         "hut_bark": lambda: make_hut_variant("bark"),
-        # 5 new causal Wood Age structures
         "midden": make_midden,
         "smoke_rack": make_smoke_rack,
         "pier": make_pier,
         "watch_fire": make_watch_fire,
         "log_yard": make_log_yard,
     }
-    # 6 construction phase archetypes x 3 phases
     for ph in (0, 1, 2):
         generators[f"build_house_{ph}"] = lambda p=ph: make_build_house(p)
         generators[f"build_hut_{ph}"] = lambda p=ph: make_build_hut(p)
@@ -1357,7 +1422,7 @@ def main():
     with open(manifest_path, "w") as f:
         json.dump(manifest, f, indent=1)
     print("Updated manifest.json with", len(manifest), "entries.")
-    make_review_sheet(list(generators.keys()))
+    make_review_sheet()
 
 
 if __name__ == "__main__":
