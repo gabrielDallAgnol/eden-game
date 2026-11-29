@@ -736,5 +736,155 @@
   "frames": 1,
   "w": 89,
   "h": 58
+ },
+ "yar_pine_a": {
+  "file": "yar_pine_a.png",
+  "frames": 1,
+  "w": 46,
+  "h": 95
+ },
+ "yar_pine_b": {
+  "file": "yar_pine_b.png",
+  "frames": 1,
+  "w": 43,
+  "h": 71
+ },
+ "yar_tall_a": {
+  "file": "yar_tall_a.png",
+  "frames": 1,
+  "w": 61,
+  "h": 139
+ },
+ "yar_tall_a_bare": {
+  "file": "yar_tall_a_bare.png",
+  "frames": 1,
+  "w": 57,
+  "h": 133
+ },
+ "yar_tall_b": {
+  "file": "yar_tall_b.png",
+  "frames": 1,
+  "w": 48,
+  "h": 106
+ },
+ "yar_tall_b_bare": {
+  "file": "yar_tall_b_bare.png",
+  "frames": 1,
+  "w": 37,
+  "h": 103
+ },
+ "yar_oak": {
+  "file": "yar_oak.png",
+  "frames": 1,
+  "w": 172,
+  "h": 145
+ },
+ "yar_oak_bare": {
+  "file": "yar_oak_bare.png",
+  "frames": 1,
+  "w": 142,
+  "h": 113
+ },
+ "yar_log_a": {
+  "file": "yar_log_a.png",
+  "frames": 1,
+  "w": 38,
+  "h": 23
+ },
+ "yar_log_b": {
+  "file": "yar_log_b.png",
+  "frames": 1,
+  "w": 41,
+  "h": 22
+ },
+ "yar_bush_d": {
+  "file": "yar_bush_d.png",
+  "frames": 1,
+  "w": 56,
+  "h": 43
+ },
+ "yar_bush_e": {
+  "file": "yar_bush_e.png",
+  "frames": 1,
+  "w": 57,
+  "h": 48
+ },
+ "yar_rock_d": {
+  "file": "yar_rock_d.png",
+  "frames": 1,
+  "w": 38,
+  "h": 33
+ },
+ "yar_rock_e": {
+  "file": "yar_rock_e.png",
+  "frames": 1,
+  "w": 53,
+  "h": 52
+ },
+ "yar_rock_f": {
+  "file": "yar_rock_f.png",
+  "frames": 1,
+  "w": 53,
+  "h": 49
+ },
+ "reeds_a": {
+  "file": "reeds_a.png",
+  "frames": 1,
+  "w": 25,
+  "h": 25
+ },
+ "reeds_b": {
+  "file": "reeds_b.png",
+  "frames": 1,
+  "w": 27,
+  "h": 23
+ },
+ "lily_a": {
+  "file": "lily_a.png",
+  "frames": 1,
+  "w": 18,
+  "h": 10
+ },
+ "lily_b": {
+  "file": "lily_b.png",
+  "frames": 1,
+  "w": 18,
+  "h": 9
+ },
+ "fern_a": {
+  "file": "fern_a.png",
+  "frames": 1,
+  "w": 20,
+  "h": 15
+ },
+ "fern_b": {
+  "file": "fern_b.png",
+  "frames": 1,
+  "w": 20,
+  "h": 13
+ },
+ "grain_0": {
+  "file": "grain_0.png",
+  "frames": 1,
+  "w": 27,
+  "h": 17
+ },
+ "grain_1": {
+  "file": "grain_1.png",
+  "frames": 1,
+  "w": 23,
+  "h": 19
+ },
+ "grain_2": {
+  "file": "grain_2.png",
+  "frames": 1,
+  "w": 23,
+  "h": 21
+ },
+ "grain_3": {
+  "file": "grain_3.png",
+  "frames": 1,
+  "w": 26,
+  "h": 24
  }
 }

@@ -142,14 +142,16 @@ const C = {
   ash: rgb('#3a3432'), ash2: rgb('#5a5350'), ember: rgb('#c9552c'), floodA: rgb('#6aa3b0'), floodB: rgb('#7bb2bb'),
   path1: rgb('#b49a6c'), path2: rgb('#a3875a'), pathEdge: rgb('#9a9a55'),
   kerb: rgb('#7d776c'), mortar: rgb('#6f6a60'), cob1: rgb('#b3aea2'), cob2: rgb('#a09b90'), cob3: rgb('#c2bdb1'), grav1: rgb('#bdb39a'), grav2: rgb('#a89e86'), grav3: rgb('#cfc6ae'),
-  cl1: rgb('#8a6444'), cl2: rgb('#765338'), cl3: rgb('#5f412c'), cl4: rgb('#4a3222'), clEdge: rgb('#3a2619'), clGrass: rgb('#5f8a3c')
+  cl1: rgb('#8a6444'), cl2: rgb('#765338'), cl3: rgb('#5f412c'), cl4: rgb('#4a3222'), clEdge: rgb('#3a2619'), clGrass: rgb('#5f8a3c'),
+  sandPeb: rgb('#dfd2a2'), sandWet2: rgb('#9c8456'), stone1: rgb('#9c988a'), stone2: rgb('#878376'), stone3: rgb('#b0aca0'),
+  leafG: rgb('#cf9c3e'), leafR: rgb('#b25e34')
 };
 /* THE NEW LOOK'S GROUND (the look test, 2026-11-28): calm colours after Land & Liege. Bare earth and ways a soft grey-brown, water a
    dull teal with a thin pale edge in place of the white foam, snow white with a little blue, the flowers in the sward quieter */
 if (NEWLOOK) Object.assign(C, {
   deep: rgb('#2f5759'), mid: rgb('#355e5f'), shal: rgb('#3f6967'), foam: rgb('#7f9f97'), glint: rgb('#4c7875'),
   ice: rgb('#c4d0d8'), ice2: rgb('#d9e1e7'), iceCrack: rgb('#9fb2c0'),
-  bankLine: rgb('#3c4632'), sand: rgb('#8c8a6a'), sandWet: rgb('#7a785e'),
+  bankLine: rgb('#3c4632'), sand: rgb('#8c8a6a'), sandWet: rgb('#7a785e'), sandPeb: rgb('#9e9c7c'), sandWet2: rgb('#696750'),
   dry1: rgb('#8e8166'), dry2: rgb('#837760'), earth1: rgb('#85785f'), earth2: rgb('#796d58'), wet1: rgb('#6f6553'), wet2: rgb('#655c4c'), mud: rgb('#5a5245'), puddle: rgb('#55706f'), puddle2: rgb('#62797a'),
   flowerW: rgb('#e4e0cf'), flowerY: rgb('#d2bb62'), flowerP: rgb('#c09aa8'), flowerR: rgb('#ad634f'),
   snow: rgb('#eef2f7'), snow2: rgb('#dfe5ee'), snow3: rgb('#cad3e0'), frost: rgb('#cfd8cf'),
@@ -157,7 +159,8 @@ if (NEWLOOK) Object.assign(C, {
   floodA: rgb('#4f7a7c'), floodB: rgb('#5a8586'),
   path1: rgb('#958871'), path2: rgb('#877b67'), pathEdge: rgb('#7c7b5e'),
   grav1: rgb('#aaa391'), grav2: rgb('#999282'), grav3: rgb('#b7b09e'),
-  stone1: rgb('#8b887c'), stone2: rgb('#7b786e'), stone3: rgb('#9c998d'), earthA: rgb('#857862'), earthB: rgb('#776b58')
+  stone1: rgb('#8b887c'), stone2: rgb('#7b786e'), stone3: rgb('#9c998d'), earthA: rgb('#857862'), earthB: rgb('#776b58'),
+  leafG: rgb('#b89242'), leafR: rgb('#9e5834')
 });
 /* the new look's sward: one olive meadow, its tone nudged by how wet the ground is (dry olive-gold to lush), how grazed (a browner olive),
    the season (green; turning a dull straw as the days shorten and cool, and still so in a cold spring, in three steps; grey-green under
@@ -189,7 +192,7 @@ const BN = N * 8, CB = 16 * 8,
   bHt = mkB(),
   roadF = new Float32Array(N * N);
 /* the new look's stony ground, smoothed like the rest */
-const bRk = NEWLOOK ? mkB() : null;
+const bRk = mkB();
 const knownF = new Float32Array(N * N);
 /* the ground a building takes: its whole lot is a trodden yard, the floor under the roof bare earth (1 = yard, 2 = floor) */
 const lotMask = new Uint8Array(N * N);
@@ -219,7 +222,7 @@ function chunkFields(ch) {
   cbx = ch.i * CB; cby = ch.j * CB; cbFor = ch;
   for (let i = 0; i < N * N; i++) knownF[i] = W.known[i];
   for (const [src, dst] of [[W.height, bHt], [knownF, bKn], [waterF, bWt], [W.fert, bFe], [roadF, bRd], [W.grass, bG], [W.snow, bS], [W.soil, bM], [W.flood, bF], [W.tree, bT], [trail, bTr], [scar, bSc]]) blur(src, dst);
-  if (NEWLOOK && W.rock) blur(W.rock, bRk);
+  if (W.rock) blur(W.rock, bRk);
 }
 let gRipe = 0, gWarm = false, campOn = true, gPhase = 0;
 /* the new look: how far the grass has turned (0 green to 3 straw) at a warmth, as the days shorten (from 13 degrees down to 6) or in a
@@ -379,7 +382,7 @@ function colorAt0(pxx, py) {
   if (w > WBANK) return C.bankLine;
   const m = bM[b] + jn * 0.18, g = bG[b];
   col = NEWLOOK ? meadowAt(p, pxx, py, b, g, m, T, n, n2, jn) : m < 0.28 ? (n2 > 215 ? C.dry2 : C.dry1) : m < 0.78 ? (n2 > 215 ? C.earth2 : C.earth1) : m < 1.08 ? (n2 > 215 ? C.wet2 : C.wet1) : (n2 > 150 ? C.puddle2 : C.puddle);
-  if (w > WSAND) col = m > 0.85 ? C.sandWet : C.sand;
+  if (w > WSAND) col = m > 0.85 ? (n2 < 36 ? C.sandWet2 : C.sandWet) : (n2 > 228 ? C.sandPeb : n2 < 24 ? C.sandWet : C.sand);
   else if (T0.ditch && T0.ditch[ci] && (((pxx + py * 2) >> 2) & 3) === 1) col = n2 > 160 ? C.puddle2 : C.puddle;   /* a ditch, water running in its cut (F7) */
   else if (W.field[ci]) {
     if (NEWLOOK) col = fieldCol(pxx, py, fx, fy, ci, g, n, n2, jn);
@@ -394,8 +397,12 @@ function colorAt0(pxx, py) {
     /* tone in soft patches, then tufts: a lit blade or two with the dark at their foot */
     { const bl = blot[((py >> 1) & (NT - 1)) * NT | (pxx >> 1) & (NT - 1)], tf = tuft[p]; if (bl > 168) col = mulc(col, 1.05); else if (bl < 88) col = mulc(col, 0.95);
       if (tf === 1) col = T < 0 ? C.frost : mulc(col, 1.17); else if (tf === 2) col = mulc(col, 0.84); }
+    /* Phase 3: subtle hillside stone-scree flecks where rock is exposed, grounding boulders into the slope */
+    { const rk = bRk[b]; if (rk > 0.26) { const q = Math.min(0.62, (rk - 0.26) * 1.45); const st = n < 85 ? C.stone2 : n > 195 ? C.stone3 : C.stone1; col = (0xff000000 | ((((col >>> 16) & 255) * (1 - q) + ((st >>> 16) & 255) * q) << 16) | ((((col >>> 8) & 255) * (1 - q) + ((st >>> 8) & 255) * q) << 8) | ((col & 255) * (1 - q) + (st & 255) * q)) >>> 0; } }
     if (gWarm && g > 0.5 && m > 0.35 && n2 === 7) col = n < 64 ? C.flowerW : n < 128 ? C.flowerY : n < 192 ? C.flowerP : C.flowerR;
   }
+  /* Phase 3: warm fallen-leaf litter under deciduous woods during autumn */
+  if (gFall && !W.field[ci] && w <= WSAND && bT[b] > 0.36 && bFe[b] >= 0.63 && T > 0 && T < 13 && (n2 === 19 || n2 === 73 || (T < 9 && n2 === 141))) col = n < 150 ? C.leafG : C.leafR;
   /* a quarry pit: stepped terraces down to its floor, deeper the more stone has been taken */
   { const pd = W.pit ? W.pit[ci] : 0;
     if (pd > 0.04) { const e = Math.max(Math.abs(fx % 1 - 0.5), Math.abs(fy % 1 - 0.5)) * 2, inner = 1 - e; if (inner < 0.12 + 0.5 * pd) { const lv = Math.floor(inner / 0.12); col = e > 0.92 ? C.pitRim : lv <= 0 ? C.pitRim : lv === 1 ? C.pit1 : lv === 2 ? C.pit2 : pd > 0.7 && lv >= 4 ? C.pitFloor : C.pit3; } } }
@@ -434,7 +441,7 @@ let paint = null, groundWanted = true;
 let waterSeen = 0;
 /* what a chunk's picture depends on, coarsely: if none of it has moved since the chunk was last painted, it is left alone */
 function chunkSig(ch) {
-  let h = (gRipe * 8 | 0) * 7 + (gWarm ? 3 : 0) + (campOn ? 5 : 0) + T0.pave * 11 + (NEWLOOK ? gPhase * 17 : 0);
+  let h = (gRipe * 8 | 0) * 7 + (gWarm ? 3 : 0) + (campOn ? 5 : 0) + T0.pave * 11 + (gFall ? 19 : 0) + (NEWLOOK ? gPhase * 17 : 0);
   if (NEWLOOK) h = h * 31 + gTurn * 3 + (gFall ? 1 : 0);   /* the new look's grass turns with the season */
   /* what grows and lies on the ground: the chunk's average of each, in steps of 1/24; things that are or are not there
      (ways, fields, pits, water): tile by tile */
@@ -458,7 +465,7 @@ function startPaint() {
   syncLots(); if (NEWLOOK) syncFieldDir();
   cbFor = null;   /* the smoothed fields are taken afresh, chunk by chunk, as each is painted */
   for (let i = 0; i < N * N; i++) cellT[i] = W.tempAt(i);
-  groundState(); if (NEWLOOK) { gFall = !W.daysLengthen(); gTurn = seasonStep(S.air, 0); beyondCheck(); }
+  groundState(); gFall = !W.daysLengthen(); if (NEWLOOK) { gTurn = seasonStep(S.air, 0); beyondCheck(); }
   for (const ch of chunks) { const sig = chunkSig(ch); if (!ch.painted || sig !== ch.sig) { ch.stale = true; ch.sig = sig; chunkRepaints++; } else chunkSkips++; }
   paint = { ch: null, row: 0 };
   groundWanted = false;
@@ -678,10 +685,10 @@ function stageImg(src, stage) {
 function treeLook(i, T, awake, snowy, falling) {
   const h1 = hash(i, 11), pine = W.fert[i] < 0.63;
   if (pine) {
-    const P = A.pines[(h1 * 3) | 0].big;
-    return { base: 'p' + ((h1 * 3) | 0), state: scar[i] > 0.6 ? 'burnt' : snowy ? 'snow' : 'green', img: scar[i] > 0.6 ? P.burnt : snowy ? P.snow : P.green };
+    const pi = (h1 * A.pines.length) | 0, P = A.pines[pi].big;
+    return { base: 'p' + pi, state: scar[i] > 0.6 ? 'burnt' : snowy ? 'snow' : 'green', img: scar[i] > 0.6 ? P.burnt : snowy ? P.snow : P.green };
   }
-  const L = A.trees[(h1 * 4) | 0].big, fr = W.fruit[i] > 0.12 && hash(i, 12) < 0.7; let st;
+  const ti = (h1 * A.trees.length) | 0, L = A.trees[ti].big, fr = W.fruit[i] > 0.12 && hash(i, 12) < 0.7; let st;
   if (scar[i] > 0.6) st = 'burnt';
   /* the new look: only about one leafy tree in five is of a kind that flowers, and it is in flower for a shorter spell of warmth */
   else if (awake) st = fr ? 'fruit' : W.soil[i] < 0.26 ? 'dry' : L.blossom && (NEWLOOK ? W.warmSum[i] < 0.6 && hash(i, 14) < 0.22 : W.warmSum[i] < 1.2) ? 'blossom' : 'green';   // in flower between waking and setting fruit
@@ -690,7 +697,7 @@ function treeLook(i, T, awake, snowy, falling) {
   else st = snowy ? 'bareSnow' : 'bare';
   /* the new look: as the days shorten and cool below 14 degrees, more and more of the leafy trees turn, each at its own point, all by 4 */
   if (NEWLOOK && (st === 'green' || st === 'fruit') && falling && hash(i, 15) < (14 - T) / 10) st = st === 'fruit' ? 'goldFruit' : hash(i, 13) < 0.4 ? 'red' : 'gold';
-  return { base: 'l' + ((h1 * 4) | 0), state: st, img: L[st] };
+  return { base: 'l' + ti, state: st, img: L[st] };
 }
 /* the season of a leafy plant that is not a tree (bush, tall grass), read from the same causes as treeLook: awake after warmth, dry
    soil, cold with the days shortening, frost */
@@ -755,7 +762,15 @@ function wantProps() {
   /* only the land in view (and a margin round it) is given its trees, bushes and stones; seen from far off, the small things are left out */
   const B = propBox = viewTiles(8), small = cam.z / dpr >= 0.55, treesToo = cam.z / dpr >= 0.3; propSmall = small; propTrees = treesToo;
   for (let y = B.y0; y <= B.y1; y++) for (let x = B.x0; x <= B.x1; x++) {
-    const i = y * N + x; if (W.water[i]) continue;
+    const i = y * N + x;
+    if (W.water[i]) {
+      /* Phase 3: floating water lilies on calm warm shallow river/pond edges */
+      if (small && A.lily && W.tempAt(i) > 8 && W.snow[i] < 0.04 && hash(i, 41) < 0.11) {
+        const edge = (x > 0 && !W.water[i - 1]) || (x < N - 1 && !W.water[i + 1]) || (y > 0 && !W.water[i - N]) || (y < N - 1 && !W.water[i + N]);
+        if (edge) want.set('ly' + i, { kind: 'lily', i, x: x + 0.35 + hash(i, 42) * 0.3, y: y + 0.35 + hash(i, 43) * 0.3, base: 'ly' + (i & 1), img: A.lily[(hash(i, 44) * A.lily.length) | 0], dy: 2 });
+      }
+      continue;
+    }
     const tr = W.tree[i], h0 = hash(i, 1), jx = (hash(i, 2) - 0.5) * 0.5, jy = (hash(i, 3) - 0.5) * 0.5, T = W.tempAt(i), snowy = W.snow[i] > 0.08;
     const inCamp = campOn && Math.hypot(x + 0.5 - camp.x, y + 0.5 - camp.y) < cR, px = x + 0.5 + jx, py = y + 0.5 + jy;
     const lag = hash(i, 9) * 0.1;                                          // each spot sprouts and fills out at its own pace
@@ -788,7 +803,22 @@ function wantProps() {
       const Rk = A.rock[(hash(i, 6) * A.rock.length) | 0], st = snowy ? 'snow' : (nearWater[i] || W.soil[i] > 0.9) && Rk.wet ? 'wet' : 'plain';
       want.set('r' + i, { kind: 'rock', i, x: px, y: py, base: 'r' + st, img: NEWLOOK ? shrunkPic(Rk[st], 0.6) : Rk[st], dy: NEWLOOK ? 2 : 4 });
     }
-    else if (nearWater[i] && h0 > 0.4 && h0 < 0.62 && T > -3) want.set('d' + i, { kind: 'reeds', i, x: x + 0.5 + jx * 0.6, y: y + 0.5, base: 'd', img: A.reeds, dy: 2 });
+    else if (nearWater[i] && h0 > 0.38 && h0 < 0.64 && T > -4) {
+      if (A.reedSet) {
+        const R = A.reedSet[(hash(i, 45) * A.reedSet.length) | 0], rs = snowy ? 'snow' : T < 1 ? 'frost' : (falling && T < 13) ? 'gold' : 'plain';
+        want.set('d' + i, { kind: 'reeds', i, x: x + 0.5 + jx * 0.6, y: y + 0.5, base: 'd' + rs, img: R[rs] || R.plain, dy: 4 });
+      } else want.set('d' + i, { kind: 'reeds', i, x: x + 0.5 + jx * 0.6, y: y + 0.5, base: 'd', img: A.reeds, dy: 2 });
+    }
+    /* Phase 3: fallen mossy logs in mature woodland interiors */
+    else if (A.logs && !crowded && tr > 0.34 && hash(i, 46) < 0.055) {
+      const L = A.logs[(hash(i, 47) * A.logs.length) | 0], st = snowy ? 'snow' : 'plain';
+      want.set('lg' + i, { kind: 'log', i, x: px, y: py, base: 'lg' + st, img: L[st], dy: 3 });
+    }
+    /* Phase 3: shaded woodland ferns on moist forest floors */
+    else if (A.fern && !crowded && !snowy && T > 1 && tr > 0.10 && W.soil[i] > 0.42 && hash(i, 48) < 0.16) {
+      const F = A.fern[(hash(i, 49) * A.fern.length) | 0], st = leafState(i, T, falling);
+      want.set('fn' + i, { kind: 'fern', i, x: px, y: py, base: 'fn' + st, img: F[st] || F.plain, dy: 3 });
+    }
     /* tall grass where the grass has grown long and nothing has grazed it down */
     else if (A.tuft && !crowded && W.grass[i] > 0.6 && hash(i, 8) < (W.grass[i] - 0.6) * 0.8) {
       const G = A.tuft[(hash(i, 10) * A.tuft.length) | 0], st = snowy ? 'snow' : leafState(i, T, falling);
@@ -928,7 +958,7 @@ function wantProps() {
   if (campOn && T0.carts && A.cart && ![...actors.values()].some(q => q.step && q.step.cart)) setNear('cart', { kind: 'cart', x: store.x - 0.7, y: store.y + 0.8, base: 'cart', img: A.cart, dy: 3 });
   if (campOn && T0.skills.fire) want.set('ring', { kind: 'ring', x: fire.x, y: fire.y, base: 'ring', img: A.ring, dy: 4 });
   /* nothing wild is drawn where something made has been set down */
-  { const WILD = { bush: 1, rock: 1, reeds: 1, grass: 1, flower: 1 }, busy = new Set(); for (const o of want.values()) if (!WILD[o.kind] && o.kind !== 'tree' && o.kind !== 'crop') busy.add(Math.floor(o.y) * N + Math.floor(o.x));
+  { const WILD = { bush: 1, rock: 1, reeds: 1, grass: 1, flower: 1, fern: 1, log: 1, lily: 1 }, busy = new Set(); for (const o of want.values()) if (!WILD[o.kind] && o.kind !== 'tree' && o.kind !== 'crop') busy.add(Math.floor(o.y) * N + Math.floor(o.x));
     for (const [k, o] of want) if (WILD[o.kind] && busy.has(o.i)) want.delete(k); }
   return want;
 }

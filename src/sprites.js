@@ -319,24 +319,30 @@ S.apply = function (A, h) {
   A.prop = {};
   for (const k in S.meta) if (k.startsWith('prop_')) { const n = k.slice(5), c = one(k); A.prop[n] = sized(c, (PROP_H[n] || 24) / c.height); }
   if (S.meta.cart) { A.cart = sized(one('cart'), 0.66); A.cartL = flip(A.cart); }
-  yarProps(A, one, sized, mk, snowOn, hash);
+  yarProps(A, one, sized, shrink, flip, mk, snowOn, hash, recolour, dark, dots, snowCap, cl);
 };
 
-// ---------------------------------------------------------------- rocks, bushes and tall grass from Yar's tileset (CC-BY 3.0, art/third_party)
+// ---------------------------------------------------------------- rocks, bushes, trees and vegetation from Yar's tileset (CC-BY 3.0) + Phase 3 pixel art
 // Only the drawing is borrowed: each pixel keeps how light or dark it is and takes the matching shade from one of Eden's
-// own ramps (the LEAF colours in art.js), then gets Eden's 1 px outline. One drawing so gives every season.
+// own ramps (the LEAF colours in art.js), then gets Eden's 1 px selective outline. One drawing so gives every season.
 const RAMP = {
   spring: ['#b8d86e', '#8cbf52', '#62983f', '#3c6b33', '#1f3a26'], plain: ['#a4c964', '#78a84a', '#55863c', '#356030', '#1f3a26'],
   dry: ['#c2c063', '#9a9a48', '#74783a', '#4f552c', '#2c3020'], gold: ['#f2cf5e', '#dba23a', '#b3742b', '#7c4b22', '#4a2a1c'],
   red: ['#ee9a50', '#cf6a34', '#a2452a', '#6f2c22', '#4a2a1c'], frost: ['#c9d6c0', '#a3b39a', '#7d8f78', '#56665a', '#2c3530'],
-  rock: ['#c9c6b8', '#a39f90', '#7d796d', '#56534c', '#2c2a28'], wet: ['#b4b8b0', '#8e938c', '#6c716c', '#4a4f4c', '#26292a']
+  rock: ['#c9c6b8', '#a39f90', '#7d796d', '#56534c', '#2c2a28'], wet: ['#b4b8b0', '#8e938c', '#6c716c', '#4a4f4c', '#26292a'],
+  pine: ['#609866', '#457850', '#2e573e', '#1d3a2c', '#14261f'],
+  tree: ['#9ac758', '#6da042', '#487634', '#2c4f28', '#1d3422'],
+  bark: ['#9c6e4c', '#7d523a', '#5e3a2c', '#402620', '#2b1a16'],
+  blossom: ['#fbe4e8', '#f0bec8', '#d48ea0', '#a06074', '#4a2836']
 };
-/* the new look: the bushes, tall grass and stones quieter, to sit in the olive meadow */
+/* the new look: the bushes, tall grass, trees, pines and stones quieter, to sit in the olive meadow */
 if (root.EDEN_LOOK === 'new') Object.assign(RAMP, {
   spring: ['#97ad66', '#76914f', '#57733f', '#3b5430', '#1f3324'], plain: ['#879c5c', '#687f48', '#4d653a', '#354a2d', '#1f3324'],
   dry: ['#aca262', '#8a844c', '#6a683c', '#4c4d30', '#2c3020'], gold: ['#d8b85a', '#bf913a', '#9a682c', '#6c4424', '#4a2a1c'],
   red: ['#d48a4e', '#b45e34', '#8e432b', '#632d23', '#4a2a1c'], frost: ['#bcc6b6', '#98a590', '#768470', '#525e52', '#2c3530'],
-  rock: ['#b6b3a8', '#96938a', '#78756d', '#58564f', '#2e2c2a'], wet: ['#a7aba3', '#858a83', '#666b66', '#474c49', '#26292a']
+  rock: ['#b6b3a8', '#96938a', '#78756d', '#58564f', '#2e2c2a'], wet: ['#a7aba3', '#858a83', '#666b66', '#474c49', '#26292a'],
+  pine: ['#5a7652', '#435d40', '#304731', '#1f3124', '#16221a'],
+  tree: ['#758c52', '#587140', '#3f5732', '#293e25', '#1b2c1e']
 });
 const hexRGB = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16));
 function gradientMap(src, ramp, mk) {
@@ -361,23 +367,152 @@ function gradientMap(src, ramp, mk) {
   }
   x.putImageData(d, 0, 0); return c;
 }
-function yarProps(A, one, sized, mk, snowOn, hash) {
+/* Dual-ramp mapper for Yar trees/pines: green foliage maps onto leafRamp, wood/trunk onto barkRamp, with material-aware selout */
+function dualTreeMap(src, leafRamp, barkRamp, mk) {
+  const w = src.width, h = src.height, sx = src.getContext('2d').getImageData(0, 0, w, h).data, c = mk(w + 2, h + 2), x = c.getContext('2d'), d = x.createImageData(w + 2, h + 2), p = d.data;
+  const lum = new Float32Array(w * h), kind = new Uint8Array(w * h), on = new Uint8Array((w + 2) * (h + 2)), lSeen = [], bSeen = [];
+  for (let i = 0; i < w * h; i++) {
+    if (!sx[i * 4 + 3]) continue;
+    const r = sx[i * 4], g = sx[i * 4 + 1], b = sx[i * 4 + 2], L = r * 0.299 + g * 0.587 + b * 0.114;
+    lum[i] = L;
+    const isLeaf = leafRamp && g > r + 4 && g >= b - 8;
+    kind[i] = isLeaf ? 1 : 2;
+    (isLeaf ? lSeen : bSeen).push(L);
+  }
+  lSeen.sort((a, b) => a - b); bSeen.sort((a, b) => a - b);
+  const rng = s => s.length ? [s[Math.floor(s.length * 0.04)], s[Math.floor(s.length * 0.96)]] : [0, 255];
+  const [lLo, lHi] = rng(lSeen), [bLo, bHi] = rng(bSeen);
+  const lStops = leafRamp ? leafRamp.slice(0, 4).map(hexRGB) : null, lOut = leafRamp ? hexRGB(leafRamp[4]) : null;
+  const bStops = barkRamp.slice(0, 4).map(hexRGB), bOut = hexRGB(barkRamp[4]);
+  for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) {
+    const i = y * w + xx; if (!kind[i]) continue;
+    const isL = kind[i] === 1, lo = isL ? lLo : bLo, hi = isL ? lHi : bHi, stops = isL ? lStops : bStops;
+    let t = Math.min(1, Math.max(0, (hi - lum[i]) / Math.max(1, hi - lo))); t = Math.round(t * 5) / 5;
+    const k = t * 3, j = Math.min(2, k | 0), f = k - j, o = ((y + 1) * (w + 2) + xx + 1) * 4;
+    for (let ch = 0; ch < 3; ch++) p[o + ch] = stops[j][ch] * (1 - f) + stops[j + 1][ch] * f;
+    p[o + 3] = 255; on[(y + 1) * (w + 2) + xx + 1] = kind[i];
+  }
+  for (let y = 0; y < h + 2; y++) for (let xx = 0; xx < w + 2; xx++) {
+    const i = y * (w + 2) + xx; if (on[i]) continue;
+    let k = 0;
+    if (y < h + 1 && on[i + w + 2]) k = on[i + w + 2];
+    else if (xx > 0 && on[i - 1]) k = on[i - 1];
+    else if (xx < w + 1 && on[i + 1]) k = on[i + 1];
+    else if (y > 0 && on[i - w - 2]) k = on[i - w - 2];
+    if (k) { const out = k === 1 && lOut ? lOut : bOut; p[i * 4] = out[0]; p[i * 4 + 1] = out[1]; p[i * 4 + 2] = out[2]; p[i * 4 + 3] = 255; }
+  }
+  x.putImageData(d, 0, 0); return c;
+}
+function yarProps(A, one, sized, shrink, flip, mk, snowOn, hash, recolour, dark, dots, snowCap, cl) {
   if (!S.meta.yar_bush_a) return;
-  const raw = (k, f) => sized(one(k), f), g = (src, r) => gradientMap(src, RAMP[r], mk);
+  const raw = (k, f) => sized(one(k), f), g = (src, r) => gradientMap(src, RAMP[r], mk), newLook = root.EDEN_LOOK === 'new';
   /* berries: a few red pixels on the upper leaves */
   const berries = src => { const c = mk(src.width, src.height), x = c.getContext('2d'); x.drawImage(src, 0, 0); const d = x.getImageData(0, 0, c.width, c.height), p = d.data;
     for (let y = 2; y < c.height * 0.75; y++) for (let xx = 1; xx < c.width - 1; xx++) { const i = (y * c.width + xx) * 4; if (p[i + 3] && p[i + 1] > 90 && hash(xx * 7, y * 13) < 0.05) { p[i] = 200; p[i + 1] = 58; p[i + 2] = 44; } }
     x.putImageData(d, 0, 0); return c; };
   /* the leafy things: every state the valley can put them in */
   const leafy = src => { const o = { spring: g(src, 'spring'), plain: g(src, 'plain'), dry: g(src, 'dry'), gold: g(src, 'gold'), red: g(src, 'red'), frost: g(src, 'frost') }; o.berry = berries(o.plain); o.goldBerry = berries(o.gold); o.redBerry = berries(o.red); o.snow = snowOn(o.frost); return o; };
-  /* the leafiest of the three is what people sow: wild bushes keep the other two drawings, so a field is told apart at a glance */
+  /* wild bushes: 4 distinct seasonal shapes (yar_bush_a stays reserved for sown fields) */
   A.bush = [leafy(raw('yar_bush_b', 1)), leafy(raw('yar_bush_c', 1))];
+  if (S.meta.yar_bush_d) A.bush.push(leafy(raw('yar_bush_d', 0.66)));
+  if (S.meta.yar_bush_e) A.bush.push(leafy(raw('yar_bush_e', 0.66)));
   /* a crop as it grows: a sprout in spring green, a plant, a full plant, and ripe, gold and hung with fruit */
   { const st = (f, r, fruit) => { const c = g(raw('yar_bush_a', f), r); return fruit ? berries(c) : c; };
     A.crop = [st(0.2, 'spring'), st(0.28, 'spring'), st(0.36, 'plain'), st(0.42, 'gold', true)]; A.cropDry = st(0.36, 'dry'); }
   A.tuft = [leafy(raw('yar_grass_a', 0.8)), leafy(raw('yar_grass_b', 0.8))];
   const stone = src => { const plain = g(src, 'rock'); return { plain, wet: g(src, 'wet'), snow: snowOn(plain) }; };
   A.rock = [stone(raw('yar_rock_a', 1)), stone(raw('yar_rock_b', 1)), stone(raw('yar_rock_c', 0.66))];
+  if (S.meta.yar_rock_d) A.rock.push(stone(raw('yar_rock_d', 0.68)));
+  if (S.meta.yar_rock_e) A.rock.push(stone(raw('yar_rock_e', 0.56)));
+  if (S.meta.yar_rock_f) A.rock.push(stone(raw('yar_rock_f', 0.56)));
+
+  /* Phase 3: hand-drawn Yar conifer pines replacing flat procedural pineTree */
+  if (S.meta.yar_pine_a && S.meta.yar_pine_b) {
+    const mkPine = (src, fl) => {
+      let base = dualTreeMap(src, RAMP.pine, RAMP.bark, mk);
+      if (fl) base = flip(base);
+      const snow = snowCap(base), burnt = recolour(base, (r, g2, b) => { const l = (r + g2 + b) / 3 * 0.38; return [l + 8, l + 5, l + 5]; });
+      return { big: { green: base, snow, burnt }, small: { green: shrink(base, 0.55), snow: shrink(snow, 0.55), burnt: shrink(burnt, 0.55) } };
+    };
+    A.pines = [mkPine(one('yar_pine_a'), false), mkPine(one('yar_pine_b'), false), mkPine(one('yar_pine_a'), true)];
+  }
+
+  /* Phase 3: additional deciduous woodland silhouettes (tall poplar/birch + spreading oak) in every Eden season */
+  if (S.meta.yar_tall_a && S.meta.yar_oak && S.meta.yar_tall_b) {
+    const mkLeafTree = (fullKey, bareKey, sc) => {
+      const fSrc = raw(fullKey, sc), bSrc = raw(bareKey, sc);
+      const gr = dualTreeMap(fSrc, RAMP.tree, RAMP.bark, mk);
+      const dry = dualTreeMap(fSrc, RAMP.dry, RAMP.bark, mk);
+      const gold = dualTreeMap(fSrc, RAMP.gold, RAMP.bark, mk);
+      const red = dualTreeMap(fSrc, RAMP.red, RAMP.bark, mk);
+      const bare = dualTreeMap(bSrc, null, RAMP.bark, mk);
+      const bareSnow = snowCap(bare);
+      const fruitCol = newLook ? [[178, 64, 48], [214, 118, 90]] : [[200, 58, 44], [238, 120, 90]];
+      const blossom = newLook
+        ? recolour(gr, (r, g2, b, x, y) => (g2 > r + 4 && y < gr.height * 0.65 && hash(x >> 1, y >> 1) < 0.22 && (x & 1) === 0) ? [226, 212, 214] : null)
+        : dualTreeMap(fSrc, RAMP.blossom, RAMP.bark, mk);
+      const st = {
+        green: gr, fruit: dots(gr, fruitCol[0], fruitCol[1], 0.07), dry, gold,
+        goldFruit: dots(gold, fruitCol[0], fruitCol[1], 0.06), red, snow: snowCap(gr),
+        bare, bareSnow, blossom,
+        burnt: recolour(bare, (r, g2, b) => { const l = (r + g2 + b) / 3 * 0.42; return [l + 8, l + 4, l + 4]; })
+      };
+      const small = {}; for (const k in st) small[k] = shrink(st[k], 0.55);
+      return { big: st, small };
+    };
+    const orig0 = A.trees[0], orig1 = A.trees[1], origSmall = A.trees[2];
+    A.trees = [
+      orig0,
+      mkLeafTree('yar_tall_a', 'yar_tall_a_bare', 0.74),
+      orig1,
+      mkLeafTree('yar_oak', 'yar_oak_bare', 0.72),
+      mkLeafTree('yar_tall_b', 'yar_tall_b_bare', 0.90),
+      origSmall
+    ];
+  }
+
+  /* Phase 3: fallen mossy forest logs */
+  if (S.meta.yar_log_a && S.meta.yar_log_b) {
+    const mkLog = key => {
+      const base = gradientMap(one(key), RAMP.bark, mk);
+      const mossy = recolour(base, (r, g2, b, x, y, al) => !dark(r, g2, b) && !al(x, y - 2) && hash(x >> 1, y) < 0.35 ? (newLook ? [102, 124, 72] : [118, 152, 74]) : null);
+      return { plain: mossy, snow: snowOn(base) };
+    };
+    A.logs = [mkLog('yar_log_a'), mkLog('yar_log_b')];
+  }
+
+  /* Phase 3: upgraded riverbank reeds & cattails (seasonal plain/gold/frost/snow) */
+  const calmNew = (src, sat, val) => !newLook ? src : recolour(src, (r, g2, b) => {
+    if (dark(r, g2, b)) return null;
+    const l = r * 0.299 + g2 * 0.587 + b * 0.114;
+    return [cl((l + (r - l) * sat) * val), cl((l + (g2 - l) * sat) * val), cl((l + (b - l) * sat) * val)];
+  });
+  if (S.meta.reeds_a && S.meta.reeds_b) {
+    const mkReed = key => {
+      const base = calmNew(one(key), 0.78, 0.90);
+      const isBlade = (r, g2, b) => !dark(r, g2, b) && g2 > r;
+      const gold = recolour(base, (r, g2, b) => isBlade(r, g2, b) ? [cl(g2 * 1.15 + 24), cl(g2 * 0.95 + 10), cl(b * 0.72)] : null);
+      const frost = recolour(base, (r, g2, b) => isBlade(r, g2, b) ? [cl(g2 * 0.78 + 46), cl(g2 * 0.84 + 48), cl(g2 * 0.76 + 44)] : null);
+      return { plain: base, gold, frost, snow: snowOn(frost) };
+    };
+    A.reedSet = [mkReed('reeds_a'), mkReed('reeds_b')];
+    A.reeds = A.reedSet[0].plain;
+  }
+
+  /* Phase 3: floating shallow-water lilies */
+  if (S.meta.lily_a && S.meta.lily_b) {
+    A.lily = [calmNew(one('lily_a'), 0.80, 0.92), calmNew(one('lily_b'), 0.80, 0.92)];
+  }
+
+  /* Phase 3: shaded woodland ferns (seasonal spring/plain/dry/gold/frost/snow) */
+  if (S.meta.fern_a && S.meta.fern_b) {
+    A.fern = [leafy(one('fern_a')), leafy(one('fern_b'))];
+  }
+
+  /* Phase 3: upgraded 4-stage isometric wheat/barley grain stalks */
+  if (S.meta.grain_0 && S.meta.grain_3) {
+    A.grainCrop = [0, 1, 2, 3].map(k => calmNew(one('grain_' + k), 0.82, 0.94));
+  }
 }
 
 root.EdenSprites = S;
