@@ -41,7 +41,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#2b3a2d;font-family:ui
 .card i{display:block;height:4px;margin-top:4px;background:rgba(59,43,31,.18);border-radius:2px;overflow:hidden}.card i b{display:block;height:100%;background:#b8453a}
 .card.ready{border-color:#d8402f}.card.ready i b{background:#d8402f}.card.done{opacity:.55}.card.sel{background:var(--gold);transform:translateY(-3px)}
 .card:active{transform:translateY(1px)}#bSound.off{opacity:.6;text-decoration:line-through 2px}
-@media (max-width:400px){#side{gap:4px}#side .btn{padding:5px 6px;min-width:30px}}#dStat{font-size:11.5px;opacity:.8;margin-top:auto;font-variant-numeric:tabular-nums}
+@media (max-width:480px){#when{font-size:11.5px;white-space:nowrap;padding:5px 6px}#side{gap:4px}#side .btn{padding:5px 6px;min-width:30px}}@media (max-width:400px){#side{gap:4px}#side .btn{padding:5px 6px;min-width:30px}}#dStat{font-size:11.5px;opacity:.8;margin-top:auto;font-variant-numeric:tabular-nums}
 @media (orientation:landscape){#deck.slim #dMsg{min-height:1.3em;max-height:1.3em}}
 #news.first{background:var(--paper);color:var(--ink);border:2px solid var(--line);border-left:6px solid var(--gold);font-weight:600}body.knowOpen #news{opacity:0!important}
 body.intro #side,body.intro #news,body.intro #deck{visibility:hidden}#intro{transition:opacity .3s}#begin:disabled{font-weight:400;animation:wait 1.1s ease-in-out infinite alternate}@keyframes wait{from{opacity:.75}to{opacity:.4}}
@@ -68,9 +68,11 @@ body.intro #side,body.intro #news,body.intro #deck{visibility:hidden}#intro{tran
 <ul><li><b>Drag</b> to look around, pinch or scroll to zoom. <b>Tap</b> a person to see who they are.</li>
 <li><b>Your hand is your only power.</b> Press on a thing and <b>hold still</b> until the ring closes to take hold of it; move, then let go to set it down: a person, a beast, a tree, a stone, fire, a handful of water, a house.</li>
 <li>What follows is the world's doing. A stone set on stone strikes a spark. Fire burns what will burn. Water puts it out.</li>
+<li><b>A quick tap helps.</b> Tap a house going up to put your strength to it (set logs or stone on it first if it wants them), tap fruit to pick it for them, a ripe field to reap it, a cow to milk her, a wild beast to send it running. You only do what they would do themselves, sooner.</li>
 <li><b>In the guided game they begin knowing nothing:</b> not fire, not shelter, not fishing. Everything they learn, you show them.</li>
 <li><b>Show them what they lack.</b> The panel (below, or at the right on a wide screen) lists what they feel and what they have. Tap a want, then a thing. If the pair fits and the want is strong enough, someone works it out: wood for the cold, a hut. A full red bar means the want is strong enough for at least one answer.</li>
-<li>People see what you do. Help them and they come to trust whoever is there; hurt them and they fear it. In time one of them may ask your name.</li></ul>
+<li>What you show them is seen in the fire, and one who does not fear you goes out to begin it the same day.</li>
+<li>People see what you do. Help them and they come to trust whoever is there; hurt them and they fear it. In time one of them may ask your name, and those who believe will come to the fire to ask for help: the flame button at the top shows who is asking, and what work is waiting for a hand.</li></ul>
 <p>Days pass slowly and nights fall; a year takes about a quarter of an hour. The button at the top right speeds time up (4x, 16x, 48x: a year in twenty seconds) or pauses it.</p>
 <p style="margin-bottom:4px"><b>The land</b> (choosing one starts a new valley):</p><div id="lands"></div>
 <button id="begin" disabled>Making the valley&hellip;</button><button id="cont" style="display:none">Continue the saved valley</button>

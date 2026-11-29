@@ -73,3 +73,60 @@ How it runs:
 - **Children who wander.** In the simulation everyone is at their own door by dusk unless water cuts them off, so a child is "lost" only when stranded (a flood over a ford, a burned bridge, or set down across the water by the hand). Children wandering off on their own would be a change to how people move.
 - **A thing someone uses every day and has run out of**, beyond food and firewood: tools and pots are held by the place, not by a person, so nobody can yet ask for their own.
 - The words of an ask are in English only.
+
+## Step 3. What the fire shows, and the first one built at once
+
+The gap this closes: an idea was taught, a line went into the chronicle, and nothing was seen to happen.
+
+Code: `showVision`, `visionBegin`, `visionStep`, `visionWhat` in `src/sim.js` (called from `combine`, `person`, `plotFor`); the `vision`, `begun` and `visionDone` events and `visionFx` in `src/view.js`.
+
+1. **The fire shows it.** When a pair of cards teaches an idea, the view goes to the fire, the flames swell, and the thing itself stands in them for a few moments (the building's own picture; a knack's picture for an idea that is not built). Those by the fire look up.
+2. **The one who saw it goes to begin it.** Where the idea is a thing that is built, the learner takes ground for it and starts the same day (at first light if it is night), before any other work except eating. The view follows them to the plot.
+   - A better roof: their own is rebuilt first; with no roof, they take a lot; otherwise the coldest roof of the kind before it is rebuilt.
+   - A well, granary, storehouse, kiln, pen, workshop, healer's house, tally house, dairy, hall or shrine: a lot is chosen as it always is.
+   - A bridge: laid at the most-waded ford within 40 tiles. A fence: the ring is planned at once.
+3. **Others join.** The learner's kin and friends, and anyone whose trust in the hand is above 0.3, put this building first when they turn to building.
+4. **It is told when it stands**, with how many days it took from the showing.
+5. **One thing at a time.** Something shown while an earlier showing is still going up is begun when that one stands (`T.visionQ`). With no free lot in reach the search widens a little each step, as for any plot. A showing that finds no ground or means in 20 days is let go.
+
+What decides whether they act: **only one the hand has harmed holds back** (trust at or below -0.25 before the showing). They still learn the idea; it is built later, when the usual cause comes. So helping people is what makes a village act on what it is shown.
+
+Nothing is given: the building needs its timber and stone carried to it like any other, and a place with no timber in reach gets no further than the plot (then the learner may ask at the fire for help with it, the `build` ask of step 2).
+
+**The planned rule.** This first building does not wait for the usual cause of its kind (food to spare, pots wanted, a beast to pen, a house to store for). That is on purpose: what is taught should be seen to be tried. A pen built this way stands empty, and its keeper asks for a beast.
+
+Measured (days from the showing to the first one standing, before -> after, the game's own start, 96 tiles):
+
+| World | Hut | Well |
+|---|---|---|
+| valley 1 | 2.25 -> 0.75 | 1.25 -> 1.25 |
+| forest 1 | 5.25 -> 0.75 | 1.75 -> 1.25 |
+| plains 2 | 1.25 -> 1 | 5.75 -> 5.75 |
+| lakeland 1 | 1 -> 0.75 | 24.75 -> 2.75 |
+| valley 2 | (not taught: no tent yet) | 1.75 -> 2 |
+
+Under a player who shows everything as soon as it can be shown, for 40 years (valley 2, forest 2, lakeland 2): 38 to 41 ideas shown, 11 of them things to build, and 11 of 11 came to stand in each world (hut, house, storehouse or workshop, well, fence, shrine, bridge, granary, tally house, hall, healer's house).
+
+In most worlds a small band already began within a day; the long waits (forest 1, lakeland 1) are the ones that went. The larger change is that it is now shown.
+
+Ideas that are not built (cord, nets, the spear, keeping the fire at night, farming) show in the fire and are learned; there is no "first one" to follow yet.
+
+## Step 4. Time away
+
+The valley goes on a little while the game is shut, so there is something to come back to.
+
+- The game is saved once a game year, as before, and now also whenever the page is hidden or closed, with the hour.
+- On "Continue", for each hour away two days pass (`AWAY_PER_HOUR` 8 steps), from half an hour on, and never more than twelve days (`AWAY_CAP` 48 steps) however long the absence. Twelve days is about one turn of the seasons and two years of a life.
+- A card says what passed (days, births, deaths, new roofs, the firsts of the chronicle), who is asking at the fire, and what is waiting for the hand, each with "Show me".
+
+The same list, **work a hand could do**, is in the fire panel at any time: buildings going up, a bridge being laid, a crop nearly ripe, fruit hanging within 16 tiles of the fire, cows not milked today, a beast of prey near the houses, fire burning near the houses. It is read from the world; nothing is made up to fill it.
+
+These numbers are mine (the owner asked for something to come back to and left the rate open). While watched at 1x a day passes in 80 seconds, so time away runs about 22 times slower than play.
+
+## Not done
+
+- A first act for ideas that are not built (the first cheese hung up, the first burial).
+- The fire as the only place to teach: the cards are still in the panel; the fire is where the teaching is seen and where the asks and the waiting work are listed.
+- Fish traps, eggs and other things to gather; a touch that tends the fire.
+- Faith as something spent on powers: left out on purpose (see the conversation of 2026-11-29). Trust is what the hand earns, and it buys a village that acts on what it is shown and asks for help.
+- The lines of the chronicle and the words of asks in Portuguese.

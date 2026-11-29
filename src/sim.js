@@ -463,7 +463,7 @@ function create(seed, opt) {
       plenty: 1, pave: 1, stoneWork: 0, floodSeen: false, got: { fish: 0, gather: 0, hunt: 0, farm: 0 }, eff: { fish: 0, gather: 0, hunt: 0, farm: 0 },
       rate: {}, wall: null, fence: null, streets: null, road: new Uint8Array(N * N), sites: [], skills: {}, dead: 0, born: 0,
       well: false, roofT: 0, trades: {}, party: null, kidsHungry: false, watchDay: -1, watcher: 0, noHunt: 0, hunts: 0, fireT: -9, fuel: 0, lit: -1, gaveTold: false,
-      sown: false, resting: false, cropWarm: 0, lastCampT: -1e9, fields: 0, lastHarvest: 0, seenGrow: 0, lastGrowT: -9, waterAt: null, waterDist: null, pondTold: false, lotAcross: null, lotReach: 8, roadGen: 0, pleas: [], vision: null };
+      sown: false, resting: false, cropWarm: 0, lastCampT: -1e9, fields: 0, lastHarvest: 0, seenGrow: 0, lastGrowT: -9, waterAt: null, waterDist: null, pondTold: false, lotAcross: null, lotReach: 8, roadGen: 0, pleas: [], vision: null, visionQ: [] };
     for (const k in SKILLS) T.skills[k] = SKILLS[k].known;
     for (const k in TECHS) T.skills[k] = false;
     if (bare) for (const k in SKILLS) T.skills[k] = false; for (const k of opt.startWith || []) T.skills[k] = true;   /* what the founders bring with them (the game's people come knowing fire, as every band of our kind did) */
@@ -1646,6 +1646,8 @@ function create(seed, opt) {
     if (able && a.e > 0.5 && CRAFT_AT[a.job] && !a.trip) { const q = standing(CRAFT_AT[a.job]); if (q && startHaul(a, 'craft', I(q.x, q.y), doorOf(a))) { practise(a, 'build'); return; } }
     /* a farmer who knows irrigation and has the well to draw on digs the ditch on a tile further toward the household's dry fields */
     if (able && a.e > 0.6 && (a.job === 'farmer' || !a.job) && T.skills.irrigation && !a.trip && rnd() < 0.4) { const j = ditchNext(a); if (j >= 0 && startHaul(a, 'dig', j, doorOf(a))) return; }
+    /* the one the fire showed something to goes to begin it, and keeps at it, before any other work (the hungry eat first, as ever) */
+    if (T.vision && T.vision.id === a.id && grown && a.age <= 60 && !a.trip && a.e > 0.45) {   /* whoever could learn it can begin it, the old among them */ if (!T.vision.begun) visionBegin(a); if (T.vision && T.vision.begun && construct(a)) { practise(a, 'build'); return; } }
     /* a builder who has begun putting up a stage goes back to it the next step, until it stands */
     if (a.buildOn) { const q = T.sites.find(q => q.id === a.buildOn); if (able && a.e > 0.6 && !a.trip && q && !raised(q) && construct(a)) { practise(a, 'build'); return; } if (!q || raised(q)) a.buildOn = 0; }
     if (able && a.e > 0.6 && rnd() < 1 - Math.pow(1 - pBuild, away) && construct(a)) { practise(a, 'build'); return; }   /* building, felling and hauling take the day */
@@ -2017,6 +2019,9 @@ function create(seed, opt) {
     /* finish what is begun: a friend's or kinsman's house first (G1), else the first begun */
     /* a plot that could not be supplied today is left for today: other work goes on meanwhile */
     const today0 = Math.floor(S.tickNo / (DAY || 1)), can = open.filter(q => q.haulFail !== today0);
+    if (a && T.vision && T.vision.begun) { const V = T.vision, v = S.byId.get(V.id), joins = a.id === V.id || (v && v.alive && (friend(a, v) || kin(a, v))) || (a.trust || 0) > 0.3;
+      if (joins) { if (V.what === 'bridge') { if (T.bridge && !T.bridge.done) return T.bridge; } else if (V.what === 'fence') { if (T.wall && !T.wall.done) return T.wall; }
+        else { const vs = can.find(q => q.id === V.site); if (vs) return vs; } } }
     let s = a ? can.find(q => folk().some(b => b.house === q.id && b !== a && (friend(a, b) || kin(a, b)))) : null; if (!s) s = can[0]; if (s) return s;          // finish what is begun
     const homes = T.sites.filter(isHome);
     if (homes.length < households() && best()) {                                                  // a household without a roof
@@ -2598,6 +2603,58 @@ function create(seed, opt) {
     const haves = Object.keys(HAVES).filter(k => has[k]).map(k => ({ k, word: HAVES[k].card || HAVES[k].word, group: HAVE_GROUP[k] || 'land', open: RECIPES.filter(r => r.have === k && !T.skills[r.k] && !BEYOND[r.k]).map(r => r.k).filter((x, i, a) => a.indexOf(x) === i).length }));
     return { needs, haves, mode: opt.invent === 'hand' ? 'hand' : 'idle' };
   }
+  /* WHAT THE FIRE SHOWS. An idea the hand teaches is seen in the fire by the one who learns it. Where the idea is a thing that is built (a roof, a
+     well, a granary, a bridge, a fence), one who does not fear the hand goes out to begin the first of it at once (by day; at first light if it
+     is night): they take a lot as anyone would, and it is built from timber and stone carried to it, by them, their kin and friends, and those
+     who trust the hand. Nothing is given: a place with no timber in reach gets no further than the plot. One who fears the hand learns the idea all
+     the same and does nothing about it sooner than they would have. This first building does not wait for the usual cause of its kind (food to
+     spare, pots wanted, a beast to pen): planned on purpose, the owner's design: what is taught should be seen to be tried */
+  const VISION_WAIT = 20, VISION_WORD = { healerhouse: "healer's house", tallyhouse: 'tally house', fence: 'fence of stakes', tent: 'shelter' };
+  const visionWord = w => VISION_WORD[w] || w;
+  function visionWhat(k) {
+    const T = S.tribe; if (k === 'bridge') return 'bridge'; if (k === 'palisade') return 'fence';
+    for (const b in BUILDINGS) { const K = BUILDINGS[b]; if (b === 'fence' || K.needsIdea !== k) continue; if (K.room || !T.sites.some(q => q.kind === b)) return b; }
+    return '';
+  }
+  function showVision(k, who) {
+    const T = S.tribe, what = visionWhat(k), acts = !!what && (who.trust || 0) > -0.25;   /* weighed before the gift of the idea itself: only one the hand has harmed holds back */
+    S.fx.push({ kind: 'vision', k, id: who.id, x: T.x, y: T.y, what, acts }); S.stat.visions = (S.stat.visions || 0) + 1;
+    if (!what) return '';   /* an idea that is not a thing to build: seen in the fire, and nothing to begin. Whatever is being built goes on */
+    if (!acts) return ' ' + who.name + ' saw it in the fire, and fears what showed it. It will be tried when it is wanted badly enough.';
+    /* one thing at a time: shown while an earlier showing is still going up, it is begun when that one stands */
+    const v = { k, id: who.id, name: who.name, since: S.tickNo, what, site: 0, begun: 0 }; S.stat.visionsToBuild = (S.stat.visionsToBuild || 0) + 1;
+    if (T.vision) { if (!T.visionQ) T.visionQ = []; T.visionQ.push(v); return ' ' + who.name + ' saw it in the fire, and will try it as soon as the ' + visionWord(T.vision.what) + ' is up.'; }
+    T.vision = v; return ' ' + who.name + ' saw it in the fire, and will not wait to try it.';
+  }
+  /* the one who saw it takes ground for it and begins. Returns true once there is something to build */
+  function visionBegin(a) {
+    const T = S.tribe, V = T.vision; if (!V || V.id !== a.id || V.begun) return false; let s = null;
+    if (V.what === 'bridge') {
+      if (!(T.bridge && !T.bridge.done)) { let bf = null, bu = -1e9; for (const f of fords) { if (T.bridged[f.key]) continue; const d = Math.hypot(f.ax - T.x, f.ay - T.y); if (d > 40) continue; const u = (T.fordUse[f.key] || 0) - d * 0.02; if (u > bu) { bu = u; bf = f; } }
+        if (!bf) return false; const near = mass[I(bf.ax, bf.ay)] === mass[I(T.x, T.y)], ax = near ? bf.ax : bf.bx, ay = near ? bf.ay : bf.by;
+        T.bridge = { key: bf.key, ax, ay, bx: near ? bf.bx : bf.ax, by: near ? bf.by : bf.ay, horiz: bf.horiz, tiles: bf.tiles.slice(), need: 3 * bf.w, wood: 0, done: false }; }
+      V.begun = S.tickNo; V.x = T.bridge.ax; V.y = T.bridge.ay;
+    } else if (V.what === 'fence') { if (!T.wall || T.wall.done) planWall(); if (!T.wall || T.wall.done) return false; V.begun = S.tickNo; V.x = T.x; V.y = T.y; }
+    else { const K = BUILDINGS[V.what]; if (!K) { T.vision = null; return false; }
+      if (K.room) { /* a better roof: their own is rebuilt first; with none of their own to rebuild, a plot is taken; else the coldest roof of the kind before it */
+        const own = homeSite(a), fits = q => q && isHome(q) && !q.upon && raised(q) && NEXT[q.kind] === V.what;
+        const old = fits(own) ? own : own ? T.sites.filter(fits).sort((p, q) => (q.cold || 0) - (p.cold || 0))[0] : null;
+        if (old) { s = old; s.was = s.kind; s.kind = NEXT[s.kind]; s.stage = 0; s.wood *= RUBBLE_WOOD; s.stone *= RUBBLE_STONE; s.qtrips = 0; s.lake = T.floodSeen && bank[I(s.x, s.y)] > 0.5; hsArr = null; }
+        else if (!own) s = choosePlot(V.what, a); }
+      else s = choosePlot(V.what, null);
+      if (!s) { if (!K.room || !homeSite(a)) T.lotReach = Math.min(N, T.lotReach + PITCH / 4); return false; }   /* no lot in reach: look further next time, as for any plot */ V.site = s.id; V.begun = S.tickNo; V.x = s.x; V.y = s.y; a.buildOn = s.id; }
+    tell(a.name + ' has gone out to begin the ' + visionWord(V.what) + ' the fire showed.'); S.fx.push({ kind: 'begun', id: a.id, site: V.site, x: V.x, y: V.y, what: V.what });
+    return true;
+  }
+  /* each step: a vision built is told and let go; one that found no ground or means in time is let go quietly */
+  function visionStep() {
+    const T = S.tribe; if (!T.vision && T.visionQ && T.visionQ.length) { T.vision = T.visionQ.shift(); T.vision.since = S.tickNo; }
+    const V = T.vision; if (!V) return; const a = S.byId.get(V.id), s = V.site ? T.sites.find(q => q.id === V.site) : null;
+    const done = V.begun && (V.what === 'bridge' ? !!T.bridged && Object.keys(T.bridged).length > 0 && (!T.bridge || T.bridge.done) : V.what === 'fence' ? !!(T.wall && T.wall.done) : !!s && raised(s));
+    if (done) { S.stat.visionsBuilt = (S.stat.visionsBuilt || 0) + 1; tellFirst('The ' + visionWord(V.what) + ' the fire showed to ' + V.name + ' stands, ' + (d => d <= 1 ? 'a day' : d + ' days')(Math.max(1, Math.round((S.tickNo - V.since) / (DAY || 4)))) + ' after the showing.');
+      if (a && a.alive) a.joy = Math.min(1, joyOf(a) + 0.2); S.fx.push({ kind: 'visionDone', id: V.id, site: V.site, x: V.x, y: V.y, what: V.what }); T.vision = null; return; }
+    if (!a || !a.alive || (a.band || 0) !== (T.band || 0) || (V.site && !s) || (!V.begun && S.tickNo - V.since > VISION_WAIT * (DAY || 4))) T.vision = null;
+  }
   /* the player puts a want and a thing together. Returns what came of it: ok and the idea, or a word on why not */
   function combine(need, have) {
     const T = S.tribe, H = HAVES[have], nw = NEED_WORD[need];
@@ -2615,12 +2672,12 @@ function create(seed, opt) {
         /* not felt yet: taught ahead only to one who trusts the hand enough to learn what nobody needs yet */
         const b = believer();
         if (!b) return { ok: false, weak: true, say: 'They do not feel ' + nw + ' yet, and nobody trusts you enough to learn what they do not need. Help them more, and the most trusting will listen.' };
-        const said = (r.say || IDEAS[r.k].say) + ' Nobody felt the want yet: ' + b.name + ' took it on trust.';
+        const said = (r.say || IDEAS[r.k].say) + ' Nobody felt the want yet: ' + b.name + ' took it on trust.' + showVision(r.k, b);
         learn(r.k, b, need, true); S.stat.foreseen = (S.stat.foreseen || 0) + 1; tellFirst(said); handSeen(b.x, b.y, a => a === b ? 'gift' : '', a => a === b);
         return { ok: true, k: r.k, who: b.name, id: b.id, x: b.x, y: b.y, say: said, ahead: true };
       }
       const who = curiousMind(); if (!who) return { ok: false, say: 'There is no grown mind to show it to.' };
-      const said = (r.say || IDEAS[r.k].say) + learn(r.k, who, need, true);
+      const said = (r.say || IDEAS[r.k].say) + learn(r.k, who, need, true) + showVision(r.k, who);
       tellFirst(said); handSeen(who.x, who.y, a => a === who ? 'gift' : '', a => a === who);
       return { ok: true, k: r.k, who: who.name, id: who.id, x: who.x, y: who.y, say: said };
     }
@@ -3150,7 +3207,7 @@ function create(seed, opt) {
       S.fx.push({ kind: 'birth', sp: b[0], x: c.x, y: c.y, id: c.id, mom: b[4] });
       if (SP[b[0]].people) T.born++;
     }
-    pleaStep();
+    pleaStep(); visionStep();
     if (S.fx.length > 200) S.fx.splice(0, S.fx.length - 200);
     if (!world) return;
     // an empty valley does not stay empty of people for ever: after a few years, strangers find it

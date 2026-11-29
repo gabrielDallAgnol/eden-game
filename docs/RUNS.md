@@ -2035,3 +2035,73 @@ What changed (owner's request, as a non-native English speaker): every want and 
 - **Checked.** At phone size in both languages: no console errors; the first guide, the cards, a pair tapped and its reply, the year chip and Town button read in the chosen language. 17 of 17 unit checks pass.
 - **Not done.** The chronicle and the Town panel's long text in Portuguese; pixel-art icons in the game's style to replace the emoji (a good job for the artist).
 - **No table.** The simulation is unchanged.
+
+## The helping hand, asks at the fire, what the fire shows, time away (2026-11-29)
+
+Owner's design, worked out in conversation; the note is `docs/HELPING.md`. Three commits.
+
+What changed:
+
+- **The touch that helps.** A quick touch does at that place what a villager would do, sooner: one step of building work on a plot that has its timber, the fruit of one tile, one lot of a crop at least seven tenths ripe, a cow's milk once a day, a wild beast sent running, a burning tile beaten out. Timber, stone or a whole tree set on a plot goes into the build; meat or logs at a door go to that household; a deer or cow set at a standing pen is kept.
+- **Asks at the fire.** Believers who do not fear the hand ask for help with troubles read from their own lives (8 kinds, at most 3 open in a band). A flame button and a touch on the fire list them, with the work a hand could do just now.
+- **What the fire shows.** An idea taught is seen in the fire; where it is a thing that is built, a learner the hand has not harmed begins the first of it the same day, and kin, friends and those who trust the hand join. The view follows.
+- **Time away.** Two days pass for each hour the game is shut, at most twelve, with a card on return.
+
+Checked, and how:
+
+- **Tests.** `tests.html`: 560 passed, 0 failed, 1 warning (plains 1 "people never died out", an old soft expectation), 69 unit checks, 593 s. After the first commit 557 passed, after the second 559, 0 failed both times. Seven new unit checks in `tests/helping.js`.
+- **Untouched worlds are unchanged.** Log hash, log length and people equal before and after on five worlds (valley 1 and forest 2 at 60 years, plains 2 and a guided lakeland 3 at the game's size, a two-band wide land at 25 years), and on three more as a standing unit check. The idle table below has the same numbers as a run of the commit before (year 100 mean 162.1, peak 163.1, dwellings 42, hunger deaths 4.6).
+- **In a browser (headless Chromium, 900 x 700 and 420 x 800), no console errors:** a plot touched until its hut stood (cleared, "wants 2 logs", logs set on it, a stage, then standing); the fire panel with two asks, faces, words and "Show me"; cold and wood tapped on the cards, the hut standing in the flames, the view arriving exactly on the plot 5 s after it was begun, the finishing told; a saved game carried on 3 hours later (24 steps, the card shown), 10 minutes later (0 steps) and 400 hours later (48 steps); the same in Portuguese.
+- **Days from a showing to the first one standing**, before -> after: hut 2.25 -> 0.75 (valley 1), 5.25 -> 0.75 (forest 1), 1.25 -> 1 (plains 2), 1 -> 0.75 (lakeland 1); well 1.25 -> 1.25, 1.75 -> 1.25, 5.75 -> 5.75, 24.75 -> 2.75. Most small bands already began within a day; the long waits are what went.
+
+Idle (`/table.html`), after. Two columns added: showings in the fire, and asks (all zero: nobody believes in a world the hand never touches).
+
+| land | seed | y25 | y50 | y100 | peak | dwellings | hunger deaths | left | resettled | ideas | shown | animals | food trip | timber trip | stone trip | wood trip | hungry by full | starved out/avg | lots refused | pit trips | pit dist | quarry/new | quarry/flooded | days: food/hunt/wood/build/home % | known % | reach | lot reach | bridges | homes across water | shown in the fire / of them things to build / built | asks: all/answered/unheard | ideas y5/y10 | ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| valley | 1 | 13 | 18 | 131 | 131 | 33 | 4 | 0 | 0 | 13 | 0 | 15/180/0 | 2.4 | 15.4 | 14.7 | 6 | 8 | 1.4 | 1791 | 86 | 14.1 | 3.5 |  | 68/0/0/2/23 | 38 | 3 | 17 | 5 | 0 | 0/0/0 | 0/0/0 | 2/3 | 23773 |
+| valley | 2 | 24 | 63 | 475 | 475 | 129 | 3 | 0 | 0 | 14 | 0 | 8/43/16 | 2.5 | 24.4 | 24.9 | 7.7 | 22 | 1.5 | 4712 | 323 | 26.6 | 3.7 | 22 (2) | 71/0/0/4/21 | 63 | 3.2 | 33 | 2 | 0 | 0/0/0 | 0/0/0 | 3/6 | 43655 |
+| plains | 1 | 11 | 33 | 136 | 136 | 23 | 2 | 0 | 0 | 16 | 0 | 4/127/10 | 3.9 | 23.8 | 18.5 | 14.3 | 4 | 2.1 | 613 | 12 | 28.9 | 7.9 |  | 63/1/0/3/27 | 69 | 7.6 | 17 | 1 | 0 | 0/0/0 | 0/0/0 | 2/4 | 27068 |
+| plains | 2 | 19 | 25 | 220 | 220 | 55 | 2 | 0 | 0 | 13 | 0 | 7/194/5 | 2.7 | 23 | 19.2 | 10.5 | 8 | 1.2 | 1490 | 35 | 23.1 | 4.7 |  | 65/0/0/6/26 | 43 | 3.7 | 21 | 2 | 0 | 0/0/0 | 0/0/0 | 2/4 | 23764 |
+| forest | 1 | 8 | 16 | 116 | 116 | 33 | 6 | 0 | 0 | 14 | 0 | 32/75/7 | 2.9 | 13.1 | 15.9 | 5.7 | 6 | 1.2 | 1055 | 58 | 20.4 | 3.7 |  | 71/0/0/0/22 | 35 | 3.1 | 21 | 2 | 0 | 0/0/0 | 0/0/0 | 3/5 | 18547 |
+| forest | 2 | 8 | 16 | 131 | 133 | 41 | 4 | 0 | 0 | 13 | 0 | 46/86/10 | 2.5 | 12.7 | 15.2 | 6.2 | 8 | 0.9 | 2020 | 25 | 23.4 | 5 |  | 68/0/0/4/20 | 25 | 3 | 17 | 1 | 0 | 0/0/0 | 0/0/0 | 3/7 | 19354 |
+| lakeland | 1 | 14 | 28 | 225 | 226 | 59 | 7 | 0 | 0 | 14 | 0 | 8/105/5 | 2.3 | 20.2 | 19.7 | 9.3 | 23 | 1 | 4819 | 92 | 26.4 | 4.8 |  | 72/0/0/4/19 | 40 | 3.3 | 29 | 9 | 0 | 0/0/0 | 0/0/0 | 3/7 | 23018 |
+| lakeland | 2 | 15 | 22 | 94 | 95 | 27 | 1 | 0 | 0 | 13 | 0 | 18/184/7 | 2.5 | 22.9 | 15.6 | 6.3 | 7 | 1.3 | 234 | 16 | 14.8 | 3.5 |  | 68/0/0/1/24 | 32 | 3 | 21 | 0 | 0 | 0/0/0 | 0/0/0 | 1/4 | 19282 |
+| highland | 1 | 12 | 24 | 88 | 91 | 18 | 2 | 0 | 0 | 13 | 0 | 2/7/5 | 2.8 | 27.3 | 15.5 | 16.1 | 4 | 1.2 | 2196 | 84 | 17.8 | 4.2 | 0.5 (6) | 70/0/0/3/23 | 55 | 7.3 | 13 | 2 | 0 | 0/0/0 | 0/0/0 | 2/5 | 17608 |
+| highland | 2 | 1 | 2 | 5 | 8 | 2 | 15 | 0 | 4 | 8 | 0 | 6/75/10 | 2.3 | 7 | 5.1 | 3.1 | 1 | 1.1 | 3 | 26 | 9.1 | 2.3 |  | 67/0/0/13/20 | 10 | 3 | 8 | 0 | 0 | 0/0/0 | 0/0/0 | 2/5 | 9596 |
+| mean |  | 12.5 | 24.7 | 162.1 | 163.1 | 42 | 4.6 | 0 | 0.4 | 13.1 | 0 |  | 2.7 | 19 | 16.4 | 8.5 | 9.1 | 1.3 | 1893.3 | 75.7 | 20.5 | 4.3 |  |  | 41 | 4 | 19.7 | 2.4 | 0 |  |  |  | 22566.5 |
+
+Guided, quick player (`?invent=hand&player=quick&kit=none`), before (the commit before these three):
+
+| land | seed | y25 | y50 | y100 | peak | dwellings | hunger deaths | left | resettled | ideas | shown | animals | food trip | timber trip | stone trip | wood trip | hungry by full | starved out/avg | lots refused | pit trips | pit dist | quarry/new | quarry/flooded | days: food/hunt/wood/build/home % | known % | reach | lot reach | bridges | homes across water | ideas y5/y10 | ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| valley | 1 | 20 | 38 | 241 | 241 | 63 | 0 | 0 | 0 | 41 | 41 | 8/120/3 | 2.8 | 23.4 | 21.2 | 8.7 | 13 |  | 3011 | 100 | 23 | 2.1 | 0 (4) | 63/0/0/3/25 | 62 | 3.2 | 25 | 10 | 0 | 38/39 | 52826 |
+| valley | 2 | 21 | 44 | 265 | 265 | 75 | 0 | 0 | 0 | 41 | 41 | 15/149/5 | 2.9 | 20.6 | 21.2 | 7 | 7 |  | 2040 | 128 | 24.1 | 2.3 | 0 (10) | 57/0/0/8/29 | 47 | 3 | 25 | 3 | 0 | 36/39 | 62789 |
+| plains | 1 | 25 | 66 | 445 | 450 | 52 | 6 | 0 | 0 | 43 | 43 | 2/60/11 | 4.8 | 31.1 | 24.3 | 16.3 | 12 |  | 6118 | 60 | 30.9 | 4.9 | 0 (1) | 66/0/0/1/26 | 82 | 8.8 | 29 | 6 | 0 | 40/40 | 88794 |
+| plains | 2 | 25 | 65 | 523 | 523 | 112 | 1 | 0 | 0 | 43 | 43 | 7/157/5 | 2.8 | 27 | 24 | 11.2 | 33 |  | 8239 | 101 | 26.8 | 3.8 |  | 66/0/0/6/24 | 69 | 7.1 | 37 | 5 | 0 | 40/40 | 74887 |
+| forest | 1 | 20 | 55 | 472 | 478 | 128 | 0 | 0 | 0 | 41 | 41 | 133/39/1 | 2.5 | 22.3 | 24.8 | 8.2 | 29 |  | 5341 | 123 | 26.5 | 3.1 |  | 70/0/0/5/21 | 57 | 3.4 | 37 | 3 | 0 | 40/40 | 67011 |
+| forest | 2 | 19 | 55 | 475 | 477 | 126 | 0 | 0 | 0 | 41 | 41 | 53/20/5 | 2.4 | 12.7 | 23.8 | 6.7 | 15 |  | 5408 | 109 | 42.4 | 5.4 |  | 72/0/0/5/21 | 52 | 3.8 | 41 | 2 | 0 | 40/40 | 58452 |
+| lakeland | 1 | 19 | 49 | 439 | 440 | 118 | 0 | 0 | 0 | 42 | 42 | 5/84/5 | 2.6 | 26.4 | 25.7 | 11.3 | 31 |  | 3773 | 194 | 34.5 | 4.6 | 0 (4) | 66/0/0/8/22 | 58 | 4.4 | 41 | 15 | 0 | 40/41 | 43790 |
+| lakeland | 2 | 28 | 72 | 705 | 705 | 184 | 0 | 0 | 0 | 42 | 42 | 132/32/0 | 2.6 | 26.6 | 28.5 | 9.2 | 19 |  | 11934 | 125 | 45 | 3.9 | 8 (3) | 73/0/0/4/21 | 75 | 3.4 | 53 | 12 | 0 | 41/41 | 65800 |
+| highland | 1 | 12 | 24 | 183 | 183 | 35 | 0 | 0 | 0 | 41 | 41 | 7/22/8 | 3.2 | 28.2 | 18.2 | 16.2 | 4 |  | 2021 | 130 | 20.1 | 3.5 | 0 (4) | 66/0/0/1/25 | 65 | 7.8 | 17 | 4 | 0 | 39/40 | 23964 |
+| highland | 2 | 26 | 66 | 242 | 248 | 45 | 1 | 8 | 0 | 42 | 42 | 10/60/5 | 3.7 | 23.8 | 19.5 | 11.3 | 31 |  | 4719 | 152 | 20.3 | 4.3 | 0 (10) | 74/0/0/2/19 | 60 | 8.5 | 33 | 4 | 0 | 38/39 | 38101 |
+| mean |  | 21.5 | 53.4 | 399 | 401 | 93.8 | 0.8 | 0.8 | 0 | 41.7 | 41.7 |  | 3 | 24.2 | 23.1 | 10.6 | 19.4 |  | 5260.4 | 122.2 | 29.4 | 3.8 |  |  | 62.7 | 5.3 | 33.8 | 6.4 | 0 |  | 57641.4 |
+
+Guided, quick player, after. "shown in the fire / of them things to build / built": every thing to build came to stand in 7 of the 10 worlds and all but one in the other 3.
+
+| land | seed | y25 | y50 | y100 | peak | dwellings | hunger deaths | left | resettled | ideas | shown | animals | food trip | timber trip | stone trip | wood trip | hungry by full | starved out/avg | lots refused | pit trips | pit dist | quarry/new | quarry/flooded | days: food/hunt/wood/build/home % | known % | reach | lot reach | bridges | homes across water | shown in the fire / of them things to build / built | asks: all/answered/unheard | ideas y5/y10 | ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| valley | 1 | 21 | 54 | 417 | 419 | 117 | 0 | 4 | 0 | 39 | 39 | 8/76/0 | 2.6 | 24.4 | 25.6 | 9.5 | 26 |  | 4197 | 277 | 27.1 | 3.7 |  | 75/0/0/1/19 | 66 | 3.6 | 33 | 9 | 0 | 39/10/10 | 7/0/0 | 38/39 | 39573 |
+| valley | 2 | 34 | 82 | 624 | 628 | 166 | 0 | 0 | 0 | 41 | 41 | 8/32/5 | 2.6 | 22.3 | 26.6 | 8.5 | 38 |  | 8915 | 449 | 28.8 | 3.8 | 2 (2) | 73/0/0/3/20 | 74 | 4.4 | 41 | 2 | 0 | 41/12/12 | 4/0/0 | 38/39 | 54055 |
+| plains | 1 | 26 | 48 | 382 | 386 | 40 | 2 | 25 | 0 | 43 | 43 | 1/170/2 | 4.2 | 28.3 | 18.4 | 15.5 | 4 |  | 3885 | 30 | 25.8 | 6.1 |  | 67/0/0/2/26 | 75 | 8.3 | 29 | 5 | 0 | 43/13/13 | 17/0/0 | 39/40 | 47373 |
+| plains | 2 | 27 | 81 | 622 | 623 | 122 | 3 | 0 | 0 | 41 | 41 | 13/116/5 | 2.8 | 28.1 | 24.4 | 11.6 | 26 |  | 10395 | 113 | 27.4 | 4.6 |  | 74/0/0/3/21 | 76 | 7.7 | 41 | 3 | 0 | 41/12/12 | 3/0/0 | 40/40 | 51268 |
+| forest | 1 | 24 | 71 | 449 | 451 | 114 | 0 | 0 | 0 | 42 | 42 | 51/37/5 | 2.8 | 25.8 | 26.8 | 7.4 | 10 |  | 4004 | 120 | 25.8 | 3.8 | 0 (1) | 70/0/0/5/21 | 59 | 3.6 | 37 | 4 | 0 | 42/13/12 | 4/0/0 | 40/40 | 40455 |
+| forest | 2 | 30 | 97 | 759 | 763 | 208 | 1 | 5 | 0 | 40 | 40 | 34/3/1 | 2.5 | 11.2 | 27.3 | 7.1 | 83 | 1.5 | 6652 | 221 | 60 | 5.8 |  | 79/0/0/4/15 | 70 | 3.3 | 53 | 2 | 0 | 40/11/11 | 5/0/0 | 40/40 | 62832 |
+| lakeland | 1 | 16 | 53 | 388 | 389 | 108 | 1 | 0 | 0 | 42 | 42 | 14/84/5 | 2.5 | 24.8 | 26.4 | 11.4 | 29 |  | 2960 | 135 | 26.9 | 5.8 | 0 (2) | 70/0/0/5/21 | 63 | 3.6 | 41 | 14 | 0 | 42/12/11 | 23/0/9 | 40/41 | 38570 |
+| lakeland | 2 | 21 | 45 | 424 | 426 | 108 | 1 | 0 | 0 | 44 | 44 | 16/64/6 | 2.8 | 25.6 | 26.2 | 8.6 | 12 |  | 4867 | 128 | 38.1 | 5.3 |  | 70/0/0/4/23 | 58 | 4.1 | 45 | 11 | 0 | 44/13/13 | 4/0/0 | 40/41 | 38170 |
+| highland | 1 | 18 | 9 | 79 | 79 | 18 | 0 | 20 | 0 | 40 | 40 | 7/11/5 | 2.6 | 24.4 | 13.9 | 18.8 | 3 |  | 82 | 80 | 15.5 | 3.4 | 0 (1) | 53/3/0/7/30 | 54 | 8.6 | 13 | 2 | 0 | 40/11/11 | 30/0/2 | 38/39 | 14326 |
+| highland | 2 | 25 | 58 | 210 | 210 | 46 | 3 | 0 | 0 | 40 | 40 | 4/21/5 | 3.1 | 26.1 | 17.5 | 14 | 21 | 1.6 | 1157 | 168 | 20.9 | 3 | 0.8888888888888888 (9) | 76/0/0/1/19 | 52 | 6.6 | 25 | 9 | 0 | 40/11/10 | 29/0/6 | 38/39 | 25824 |
+| mean |  | 24.2 | 59.8 | 435.4 | 437.4 | 104.7 | 1.1 | 5.4 | 0 | 41.2 | 41.2 |  | 2.9 | 24.1 | 23.3 | 11.2 | 25.2 | 1.6 | 4711.4 | 172.1 | 29.6 | 4.5 |  |  | 64.7 | 5.4 | 35.8 | 6.1 | 0 |  |  |  | 41244.6 |
+
+Reading the guided table: mean people at year 25, 50 and 100 were 21.5, 53.4, 399 and are 24.2, 59.8, 435.4; hunger deaths 0.8 -> 1.1; dwellings 93.8 -> 104.7. Every world's history is a new one (the first building after a showing moves the random stream), and single worlds swing both ways (valley 2 265 -> 624, highland 1 183 -> 79), so ten worlds do not show whether building at once helps or costs. The quick player only shows ideas; it never helps, so no ask is answered here: 3 to 30 asks a world in 100 years, 0 to 9 of them left unheard, the rest ended by the people themselves.
+
+Not done: see "Not done" and "What is not built" in `docs/HELPING.md`. Not tried on a real phone.

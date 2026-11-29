@@ -141,6 +141,41 @@ UNITS.push(['someone cut off by water at nightfall is asked for, and set down at
   var k2 = kid.trust; G.setDown(kid, hk.x + 6, hk.y + 6); if (!(kid.trust < k2)) out.push('a child moved for no reason was not frightened');
   return out.join('; ');
 }]);
+UNITS.push(['what the fire shows: an idea taught to one who does not fear the hand is begun at once and built, and it is told; one the hand has harmed learns it and holds back; a thing in common (a well) is begun without waiting for food to spare; nothing rises without timber', function () {
+  var mk = function () { var W = Eden.create(1, OPT('valley', { human: 6, startWith: ['fire'], invent: 'hand' })), i; for (i = 0; i < 8; i++) W.tick(); return W; }, out = [], i;
+  var grown = function (W) { return people(W).filter(function (a) { return a.age >= 13 && a.age <= 60; }); };
+  var teach = function (W, need, have) { var T = W.S.tribe; T.need[need] = 3; return W.G.combine(need, have); };
+  /* a roof, shown to people who have no cause to fear */
+  var W = mk(), S = W.S, T = S.tribe; T.skills.tent = true;
+  var r = teach(W, 'cold', 'wood'); if (!r.ok || r.k !== 'hut') return 'cold and wood did not teach huts here: ' + r.say;
+  var V = T.vision; if (!V || V.what !== 'hut' || V.id !== r.id || !/saw it in the fire, and will not wait/.test(r.say)) out.push('no vision of a hut after it was shown: ' + JSON.stringify(V) + ' / ' + r.say);
+  var fxs = S.fx.filter(function (f) { return f.kind === 'vision'; }); if (fxs.length !== 1 || !fxs[0].acts || fxs[0].what !== 'hut') out.push('the fire\'s showing was not passed to the view: ' + JSON.stringify(fxs));
+  var begunAt = -1, doneAt = -1, t0 = S.tickNo, n0 = S.log.length;
+  for (i = 0; i < 4 * 30 && doneAt < 0; i++) { W.tick(); if (begunAt < 0 && T.vision && T.vision.begun) begunAt = S.tickNo - t0; if (!T.vision && (S.stat.visionsBuilt || 0) > 0) doneAt = S.tickNo - t0; }
+  if (begunAt < 0 || begunAt > 8) out.push('the hut was not begun within two days of the showing (begun after ' + begunAt + ' steps)');
+  if (doneAt < 0) out.push('the hut the fire showed was not standing 30 days later (vision ' + JSON.stringify(T.vision) + ', wood ' + T.wood.toFixed(1) + ')');
+  var told = S.log.slice(n0).map(function (e) { return e.text; }).join(' | ');
+  if (!/has gone out to begin the hut the fire showed/.test(told) || (doneAt >= 0 && !/The hut the fire showed to .* stands/.test(told))) out.push('the beginning or the finishing was not told: ' + told.slice(0, 200));
+  if (!T.sites.some(function (q) { return q.kind === 'hut' && q.stage >= 2; }) && doneAt >= 0) out.push('told as standing, but no hut stands');
+  /* the same, shown to one the hand has harmed */
+  var W2 = mk(), T2 = W2.S.tribe; T2.skills.tent = true; grown(W2).forEach(function (a) { a.trust = -0.6; a.faith = 0.5; });
+  var r2 = teach(W2, 'cold', 'wood'); if (!r2.ok || !T2.skills.hut) out.push('one who fears the hand did not learn the idea: ' + r2.say);
+  if (T2.vision || !/fears what showed it/.test(r2.say)) out.push('one who fears the hand set out to build at once: ' + JSON.stringify(T2.vision) + ' / ' + r2.say);
+  /* a well: begun though there is no food to spare */
+  var W3 = mk(), S3 = W3.S, T3 = S3.tribe; T3.skills.tent = true; T3.skills.hut = true; for (i = 0; i < 24 * 2; i++) W3.tick();
+  if (!T3.sites.some(function (q) { return W3.BUILDINGS[q.kind].room && q.stage >= W3.BUILDINGS[q.kind].stages.length; })) out.push('no roof stood after two years to try a well');
+  else { T3.store = 0; T3.mix = {}; T3.sites.forEach(function (q) { q.larder = Math.min(q.larder || 0, 0.2); q.mix = {}; });
+    var r3 = teach(W3, 'water', 'earth'); if (!r3.ok || r3.k !== 'well') out.push('water and earth did not teach the well: ' + r3.say);
+    else { var b3 = -1; for (i = 0; i < 12 && b3 < 0; i++) { W3.tick(); if (T3.vision && T3.vision.begun) b3 = i; } var ws = T3.sites.filter(function (q) { return q.kind === 'well'; })[0];
+      if (b3 < 0 || !ws) out.push('the well was not begun within three days, with no food to spare (vision ' + JSON.stringify(T3.vision) + ')');
+      else { /* no timber anywhere: the plot waits */ W3.G.fell(ws.x, ws.y, 200); S3.piles.length = 0; T3.wood = 0; ws.wood = 0; ws.stage = 0; ws.work = 0; for (i = 0; i < 16; i++) { T3.wood = 0; S3.piles.length = 0; W3.tick(); }
+        if (ws.stage > 0) out.push('the well went up with no timber in the land'); } } }
+  /* an idea that is not a thing to build shows nothing to begin */
+  var W4 = mk(), T4 = W4.S.tribe, r4 = null, k4 = ''; W4.RECIPES.some(function (row) { if (W4.BUILDINGS[row.k] || row.k === 'bridge' || row.k === 'palisade' || Object.keys(W4.BUILDINGS).some(function (b) { return W4.BUILDINGS[b].needsIdea === row.k; }) || !W4.HAVES[row.have].has(T4) || T4.skills[row.k]) return false;
+    T4.need[row.need] = 9; var q = W4.G.combine(row.need, row.have); if (q.ok) { r4 = q; k4 = row.k; return true; } return false; });
+  if (r4 && (T4.vision || /will not wait/.test(r4.say))) out.push(k4 + ' is not a thing to build, yet someone set out to build it');
+  return out.join('; ');
+}]);
 UNITS.push(['a world the hand never touches is as it was: the new touch, asks and visions change nothing by being there', function () {
   /* the histories of three small worlds, taken before the helping hand was written (2026-11-29) */
   var KNOWN = { 'valley:1': '1673662899:81:18', 'forest:2': '1380059916:66:13', 'lakeland:3': '22010233:30:2' }, out = [], k;
