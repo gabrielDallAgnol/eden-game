@@ -27,6 +27,7 @@ body.problems tr.pass{display:none}
 <div class="hint">FAIL is a broken invariant. WARN is a soft expectation that did not hold. SKIP means the field a check needs is not there. Options in the address: ?years=10&amp;seeds=1,2&amp;lands=valley,highland&amp;det=0</div>
 <table><thead><tr><th>World</th><th>Result</th><th>Check</th><th>Detail</th></tr></thead><tbody id="results"></tbody></table>
 <script src="src/sim.js"></script>
+<script src="tests/helping.js"></script>
 <script src="tests/invariants.js"></script>
 <script>
 document.getElementById('only').addEventListener('change', function () { document.body.classList.toggle('problems', this.checked); });

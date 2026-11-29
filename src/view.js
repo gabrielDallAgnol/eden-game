@@ -44,6 +44,15 @@ let loaded = null; if (saved) { try { loaded = Eden.load(saved); } catch (e) { c
 const yearQ = clamp(+(qs.get('yearK') || 3), 1, 8);
 const sizeQ = clamp(+(qs.get('size') || (landQ === 'wide' ? 192 : 96)), 24, 256);   /* the wide country is four times the ground of the others */   /* the map, in tiles a side */
 const W = loaded || Eden.create(seed, { resettle: true, startT: 0.3, dayCycle: DAY, family: true, land: landQ, size: sizeQ, yearK: yearQ, age: 'wood', human: 6, bands: bandsQ, startWith: inventQ === 'hand' ? [] : ['fire'], kit: inventQ === 'hand' ? 'none' : undefined, invent: inventQ === 'hand' ? 'hand' : undefined }), N = W.N, S = W.S, A = EdenArt.build();
+/* TIME AWAY. The valley goes on a little while the game is shut, far slower than while it is watched: for each hour away two days pass (AWAY_PER_HOUR
+   steps), from half an hour on, and never more than twelve days however long the absence (AWAY_CAP). What came of it is told on a card when the game
+   is carried on. Planned on purpose (the numbers are mine: the owner asked for something to come back to) */
+const AWAY_PER_HOUR = 8, AWAY_CAP = 48, AWAY_MIN_H = 0.5;
+let away = null;
+if (loaded && !window.EDEN_NOSAVE) { try { const at = +(qs.get('awayH') ? Date.now() - (+qs.get('awayH')) * 3600000 : localStorage.getItem('eden.savedAt')) || 0, hours = at ? (Date.now() - at) / 3600000 : 0;
+    if (hours >= AWAY_MIN_H) { const n = Math.min(AWAY_CAP, Math.round(hours * AWAY_PER_HOUR)), T = S.tribe, pop0 = S.popPeople, born0 = T.born || 0, dead0 = T.dead || 0, log0 = S.log.length, roofs0 = T.huts || 0;
+      for (let i = 0; i < n; i++) W.tick(); S.fx.length = 0;
+      away = { hours, days: n / DAY, pop0, pop: S.popPeople, born: (T.born || 0) - born0, died: (T.dead || 0) - dead0, roofs: (T.huts || 0) - roofs0, told: S.log.slice(log0).filter(e => e.first).map(e => e.text).slice(-3) }; } } catch (e) { console.warn('the time away could not be made up', e); } }
 const OX = N * TW / 2, OY = 170, WW = N * TW, WH = OY + N * TH + CLIFF + 30;
 const isoX = (x, y) => (x - y) * (TW / 2) + OX, isoY = (x, y) => (x + y) * (TH / 2) + OY;
 const cellAt = (wx, wy) => { const u = (wx - OX) / (TW / 2), v = (wy - OY) / (TH / 2); return { x: (u + v) / 2, y: (v - u) / 2 }; };
@@ -1571,6 +1580,9 @@ function planDeath(r) {
 }
 
 // ================================================================== events from the engine, turned into things you can see
+/* WHAT THE FIRE SHOWS: the picture of the thing just taught, for the few moments it stands in the flames */
+let visionFx = null;
+function visionImg(f) { if (f.what === 'bridge') return A.item.log; if (f.what === 'fence') return A.item.log; if (f.what) return dwellImg(f.what, false, false); return (A.knack && A.knack[f.k]) || null; }
 function say2(r, b) { if (now - r.bubT > 6000) { r.bub = b; r.bubT = now + Math.random() * 600; } }
 const pops = [];
 function takeEvents(instant) {
@@ -1601,11 +1613,29 @@ function takeEvents(instant) {
       r.leave = Math.min(r.x, N - r.x) < Math.min(r.y, N - r.y) ? { x: ex, y: r.y, n: 0 } : { x: r.x, y: ey, n: 0 }; r.pose = r.a.age < r.a.d.mature ? 'walk' : 'carry';
     } else if (f.kind === 'pair') {   /* two have become a couple: a heart over each, so the news can be matched to faces */
       for (const id of [f.a, f.b]) { const r = recOf(id); if (r && !r.dead) { r.bub = 'love'; r.bubT = now + Math.random() * 400; } }
+    } else if (f.kind === 'vision') {   /* an idea shown by the hand is seen in the fire: the flames rise, the thing stands in them a moment, those by the fire look up */
+      visionFx = { t: now, k: f.k, what: f.what, acts: f.acts, id: f.id, img: visionImg(f) }; burst(fire.x, fire.y, 'ember', 26); burst(fire.x, fire.y, 'sparkle', 10);
+      for (const r of actors.values()) if (r.a.d.people && !r.dead && Math.hypot(r.x - camp.x, r.y - camp.y) < 4) { r.bub = 'hand'; r.bubT = now + Math.random() * 700; r.cheer = now + 500 + Math.random() * 600; }
+      glide = { wx: isoX(fire.x, fire.y), wy: isoY(fire.x, fire.y) - 34, z: clamp(Math.max(cam.z, dpr * 2.2), minZ(), maxZ()) };
+    } else if (f.kind === 'begun') {   /* the one who saw it has taken ground and begun: the view follows them there once the fire has been looked at */
+      const go = () => { if (act || held || heldThing) return; glide = { wx: isoX(f.x + 0.5, f.y + 0.5), wy: isoY(f.x + 0.5, f.y + 0.5) - 20, z: clamp(Math.max(cam.z, dpr * 2.2), minZ(), maxZ()) }; ripples.push({ x: isoX(f.x + 0.5, f.y + 0.5), y: isoY(f.x + 0.5, f.y + 0.5), t: now, gold: 1 }); const r = recOf(f.id); if (r && !r.dead) { r.bub = 'hand'; r.bubT = now; } };
+      const wait = visionFx ? Math.max(0, visionFx.t + 3400 - now) : 0; if (wait > 0) setTimeout(go, wait); else go();
+    } else if (f.kind === 'visionDone') {   /* it stands: a ring of gold, and those near raise their arms */
+      ripples.push({ x: isoX(f.x + 0.5, f.y + 0.5), y: isoY(f.x + 0.5, f.y + 0.5), t: now, gold: 1 }); if (speed) burst(f.x + 0.5, f.y + 0.5, 'sparkle', 16);
+      for (const r of actors.values()) if (r.a.d.people && !r.dead && Math.hypot(r.x - f.x, r.y - f.y) < 5) { r.bub = 'play'; r.bubT = now + Math.random() * 600; r.cheer = now + Math.random() * 500; }
+    } else if (f.kind === 'plea') {   /* someone has asked the hand for something, was answered, or gave up hoping */
+      const r = recOf(f.id); if (r && !r.dead) { r.bub = f.how === 'heard' ? 'love' : f.how === 'lapsed' ? 'grief' : 'hand'; r.bubT = now + (instant ? 0 : Math.random() * 500);
+        if (f.how === 'heard') { r.cheer = now + 300; if (speed) burst(r.x, r.y, 'sparkle', 12); ripples.push({ x: isoX(r.x, r.y), y: isoY(r.x, r.y), t: now, gold: 1 }); } }
+      if (f.how === 'asked') { const b = document.getElementById('bFire'); if (b) { b.classList.remove('turn'); void b.offsetWidth; b.classList.add('turn'); } }
     } else if (f.kind === 'arrive') {
       const a = S.byId.get(f.id); if (!a) continue; const ex = a.x < N / 2 ? -0.4 : N + 0.4; newRec(a, ex, a.y + 0.5, { born: now, arrive: 1, alpha: 0 });
     }
   }
 }
+/* the valley is kept once a game year, and whenever the game is put away (the page hidden or closed), with the hour it was kept: the time away is counted from then */
+function saveNow() { if (window.EDEN_NOSAVE) return; try { localStorage.setItem('eden.save', W.save()); localStorage.setItem('eden.savedAt', String(Date.now())); } catch (e) { /* storage full or off: play on unsaved */ } }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && !document.body.classList.contains('intro')) saveNow(); });
+addEventListener('pagehide', () => { if (!document.body.classList.contains('intro')) saveNow(); });
 function onTick() {
   syncCrossings();
   /* the year and the season, from how high the sun stands */
@@ -1613,7 +1643,7 @@ function onTick() {
     if (el.textContent !== txt) { const turn = !!el.dataset.season && el.dataset.season !== sn && speed > 0 && speed <= 16; el.textContent = txt; el.dataset.season = sn; if (turn) { el.classList.remove('turn'); void el.offsetWidth; el.classList.add('turn'); } } } }
   /* newcomers to an emptied valley may camp somewhere else: the fixed places of the camp follow the fire */
   if (camp.x !== T0.x + 0.5 || camp.y !== T0.y + 0.5) { camp.x = T0.x + 0.5; camp.y = T0.y + 0.5; fire.x = camp.x + 0.55; fire.y = camp.y + 0.15; store.x = camp.x - 0.45; store.y = camp.y + 0.35; }
-  if ((W.YK === 1 ? S.tickNo % W.TPY === 0 : S.newYear) && !window.EDEN_NOSAVE) { try { localStorage.setItem('eden.save', W.save()); } catch (e) { /* storage full or off: play on unsaved */ } }   /* autosave once a game year */
+  if (W.YK === 1 ? S.tickNo % W.TPY === 0 : S.newYear) saveNow();   /* autosave once a game year */
   takeEvents(false); syncHuts();
   /* the dead are shown falling for a while on screen; when steps run faster than the screen (a long jump, a slow device) they are let go after a few steps all the same */
   for (const [id, r] of actors) if (r.dead) { if (r.dead.tick === undefined) r.dead.tick = S.tickNo; else if (S.tickNo - r.dead.tick > 3) actors.delete(id); }
@@ -1794,30 +1824,80 @@ cv.addEventListener('pointermove', e => {
 function dropHeld() {
   const r = held; held = null; if (!r) return; r.held = false; r.a.held = false;
   if (isWater(r.x, r.y)) { const q = near(r.x, r.y, 2); r.x = q.x; r.y = q.y; ripples.push({ x: isoX(r.x, r.y), y: isoY(r.x, r.y), t: now }); }
-  W.G.setDown(r.a, clamp(r.x | 0, 0, N - 1), clamp(r.y | 0, 0, N - 1)); burst(r.x, r.y, 'dust', 6); showSeen();
+  { const res = W.G.setDown(r.a, clamp(r.x | 0, 0, N - 1), clamp(r.y | 0, 0, N - 1)); if (res === 'penned') say(L.t('Set down in the pen: it is kept with the herd now.'), false, true); } burst(r.x, r.y, 'dust', 6); showSeen();
   // a moment to get its bearings, then it carries on from where it was put
   const P = new Plan(r), u = tickFrac; P.wait(u, 'idle'); P.wait(0.04, 'hop'); P.wait(0.06, 'look'); r.plan = null;
   if (r.a.d.people) { P.go(camp.x + R(-1, 1), camp.y + R(-1, 1), SPEED.person.walk); } else { const e = endOf(r.a); P.go(e.x, e.y, SPEED[kind(r.a)].walk); }
   P.done('idle'); r.si = -1; for (const s of r.plan) if (s.u1 <= u) { s.u0 = s.u1 = u; }
 }
-const up = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (act && act.id === e.pointerId) { if (held) dropHeld(); if (heldThing) dropThing(e); act = null; } };
+/* THE HAND HELPS. A touch let go at once (not held, not moved) on something that is not a person: the hand does there what one of the people would do,
+   sooner. The simulation says what came of it (W.G.tend); here it is only shown. A thing drawn tall (a house going up, a fruit tree) is found from
+   the tiles its picture covers, as when it is lifted */
+const KIND_WORD = { tent: 'shelter', hut: 'hut', house: 'house', well: 'well', storehouse: 'storehouse', granary: 'granary', kiln: 'kiln', workshop: 'workshop', pen: 'pen', healerhouse: "healer's house", tallyhouse: 'tally house', dairy: 'dairy', hall: 'hall', shrine: 'shrine', longhouse: 'longhouse', pithouse: 'pit house', aframe: 'shelter' };
+function tapAt(e) {
+  const w = toWorld(e.clientX, e.clientY), c = toCell(e.clientX, e.clientY), r = actorAt(w), T = S.tribe; let res = null;
+  /* the flame itself, whoever is sitting round it: what is asked at the fire */
+  if (S.popPeople && typeof openFire === 'function' && Math.hypot(w.x - isoX(fire.x, fire.y), w.y - (isoY(fire.x, fire.y) - 8)) < 15) { tappedT = now; return openFire(); }
+  if (r && !r.dead && r.a.d.people) return false;
+  if (r && !r.dead && !r.hidden) res = W.G.tend(0, 0, r.a.id);
+  else for (let d = 0; d <= 2 && !res; d++) { const x = (c.x | 0) + d, y = (c.y | 0) + d; if (x < 0 || y < 0 || x >= N || y >= N) continue; const i = y * N + x;
+    const site = S.tribes.some(B => B.sites.some(q => W.BUILDINGS[q.kind] && q.stage < W.BUILDINGS[q.kind].stages.length && Math.abs(q.x - x) <= 1 && Math.abs(q.y - y) <= 1));
+    const fireAt = S.popPeople && Math.abs(x - T.x) <= 1 && Math.abs(y - T.y) <= 1;
+    if (!(site || (W.fruit[i] > 0.1 && (d === 0 || W.tree[i] > 0.1)) || (d === 0 && (W.burn[i] > 0 || W.field[i] || fireAt)))) continue;
+    res = W.G.tend(x, y); }
+  if (!res) return false;
+  return tended(res);
+}
+function tended(res) {
+  const x = res.x + 0.5, y = res.y + 0.5, n1 = v => v >= 10 ? Math.round(v) : Math.round(v * 10) / 10, kw = L.t(KIND_WORD[res.kind] || res.kind || 'building'), hut = res.id ? huts.find(q => q && q.id === res.id) : null;
+  if (res.k === 'fire') return typeof openFire === 'function' ? openFire() : false;
+  const pop = (item, n) => { if (pops.length < 40) pops.push({ x, y, t: now, item, n: '+' + n1(n) }); };
+  switch (res.k) {
+    case 'pick': pop('basket', res.amt); burst(x, y, 'sparkle', 4); say(res.home ? L.t('Picked, and set down at the door of those who asked.') : L.t('Picked, and set down in the store by the fire.'), false, true); break;
+    case 'reap': if (pops.length < 40) pops.push({ x, y, t: now, grain: n1(res.grain), veg: n1(res.veg) }); burst(x, y, 'dust', 5); say(L.t('Reaped before the frost or the deer could have it: it is in their larder.'), false, true); break;
+    case 'green': say(L.t('The crop is not ripe enough to cut yet.'), false, true); break;
+    case 'bare': say(L.t('Nothing left standing on this lot.'), false, true); break;
+    case 'milk': pop('basket', res.amt); say(L.t('Milked: a pail for the store. It will not keep long.'), false, true); break;
+    case 'dry': say(L.t('She has been milked today.'), false, true); break;
+    case 'thin': say(L.t('She is too thin to give milk.'), false, true); break;
+    case 'shoo': scatterFrom(x, y, 2.5); burst(x, y, 'dust', 6); say(res.pred ? L.t('Sent running, away from the houses.') : L.t('Startled: it runs for cover.'), false, true); break;
+    case 'doused': burst(x, y, 'smoke', 8); say(L.t('The fire is beaten out.'), false, true); break;
+    case 'cleared': burst(x, y, 'dust', 10); say(L.t('The trees on the plot are down: timber for the build.'), false, true); break;
+    case 'wants': { const w = Math.ceil(res.wood - 1e-6), st = Math.ceil(res.stone - 1e-6);
+      say(L.t('The %1 wants %2 before it can go higher. Hold a pile of it, or a tree, and set it down here.', kw, [w > 0 ? L.t(w === 1 ? '%1 log' : '%1 logs', w) : '', st > 0 ? L.t(st === 1 ? '%1 stone' : '%1 stones', st) : ''].filter(Boolean).join(L.t(' and '))), false, true); if (hut) hut.wantT = now; break; }
+    case 'build': if (hut) hut.workedAt = now; burst(x, y, 'dust', 4); say(L.t('The %1 goes up under your hand.', kw), false, true); break;
+    case 'stage': if (hut) hut.workedAt = now; burst(x, y, 'dust', 8); say(L.t('The %1 is a stage higher.', kw), false, true); break;
+    case 'raised': syncHuts(); { const h2 = huts.find(q => q && q.id === res.id); if (h2) h2.workedAt = now; } say(L.t('The %1 stands.', kw), false, true); break;
+    default: return false;
+  }
+  try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) { /* no matter */ }
+  syncHuts(); takeEvents(true); reconcile(); repaintCells((x | 0) - 2, (y | 0) - 2, (x | 0) + 2, (y | 0) + 2); showSeen(); lastTap = -1e9; tappedT = now;
+  return true;
+}
+let tappedT = -1e9;
+const up = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (act && act.id === e.pointerId) { if (held) dropHeld(); if (heldThing) dropThing(e);
+    else if (e.type === 'pointerup' && tool === 'hand' && act.pan && !act.moved && !paused && now - act.t0 < HOLD_MS) tapAt(e); act = null; } };
 /* those who saw the hand just now show what they made of it: a heart for a want answered, fear for harm, the hand for a wonder */
 function showSeen() { let w = 0; for (const r of actors.values()) { const a = r.a; if (!a.d.people || r.dead || a.sawT !== S.tickNo || !a.sawHow) continue; const b = a.sawHow === 'gift' ? 'love' : a.sawHow === 'harm' ? 'afraid' : 'hand'; a.sawHow = ''; if (b === 'hand' && w++ >= 5) continue; r.bub = b; r.bubT = now + Math.random() * 500; } }
 function dropThing(e) {
   const ht = heldThing; heldThing = null; const c = toCell(Math.min(e.clientX, (cv.clientWidth || innerWidth) - 1), Math.min(e.clientY, (cv.clientHeight || innerHeight) - 1)), x = clamp(c.x | 0, 0, N - 1), y = clamp(c.y | 0, 0, N - 1), res = W.G.drop(ht.h, x, y);
   const SAY = { store: 'Set down by the fire: it is the village\'s now.', spark: 'Stone on stone: a spark, and the dry grass has caught.', fire: 'Fire, set down.', out: 'The fire is out in the water.', doused: 'The water has put the fire out.',
-    wet: 'Water on the ground.', tree: 'The tree stands where it was put.', logs: 'The tree has come down as logs.', site: 'Set down on the nearest free lot.', back: 'There is no free lot there: it is back where it stood.' };
+    wet: 'Water on the ground.', tree: 'The tree stands where it was put.', logs: 'The tree has come down as logs.', site: 'Set down on the nearest free lot.', back: 'There is no free lot there: it is back where it stood.',
+    laid: L.t('Laid on the plot: it is in the build now.'), stage: L.t('Laid, and put up: the building is a stage higher.'), raised: L.t('The last of it is up. It stands.'), beside: L.t('The plot has enough of that for now: it lies beside it.'), bridged: L.t('The last log is laid. The bridge is open.'),
+    larder: L.t('Set down at their door: it is in their larder.'), hearth: L.t('Set down at their door: split for their hearth.') };
   if (SAY[res]) say(SAY[res], false, true);
   if (res === 'spark' || res === 'fire') { burst(c.x, c.y, 'ember', 12); burst(c.x, c.y, 'smoke', 8); scatterFrom(c.x, c.y, 3); for (let i = 0; i < N * N; i++) if (W.burn[i] > 0) scar[i] = 1; }
   else if (res === 'wet' || res === 'doused') burst(c.x, c.y, 'splash', 8, { vy: -0.03, max: 350 }); else if (res === 'out' || res === 'water') ripples.push({ x: isoX(c.x, c.y), y: isoY(c.x, c.y), t: now });
   else burst(c.x, c.y, 'dust', 6);
   if (res === 'site' || res === 'back') { syncLots(); syncHuts(); startPaint(); }
+  if (res === 'laid' || res === 'stage' || res === 'raised') { syncHuts(); for (const q of huts) if (q && Math.abs(q.x - x) <= 1.6 && Math.abs(q.y - y) <= 1.6) q.workedAt = now; }
+  if (res === 'bridged') { syncCrossings(); startPaint(); }
   takeEvents(true); reconcile(); repaintCells(x - 3, y - 3, x + 3, y + 3); showSeen();
   for (const p of props.values()) if (p.born === now) { p.born = now - 1100; p.pop = now; }   /* set down whole, with a small bounce, not faded in */
 }
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.15 : 0.87); }, { passive: false });
-let lastTap = 0; cv.addEventListener('click', e => { if (now - lastTap < 320 && tool === 'hand') zoomAt(e.clientX, e.clientY, 1.8); lastTap = now; });
+let lastTap = 0; cv.addEventListener('click', e => { if (now - tappedT < 500) { lastTap = -1e9; return; } if (now - lastTap < 320 && tool === 'hand') zoomAt(e.clientX, e.clientY, 1.8); lastTap = now; });   /* a touch that helped is not half of a double touch to come closer */
 // creatures near a sudden blow run from it
 function scatterFrom(x, y, rad) {
   for (const r of actors.values()) {
@@ -2362,7 +2442,7 @@ function frame(t) {
       alpha: al < 1 ? al : undefined,
       sq,
       bub: now - r.bubT < 4200 && now >= r.bubT ? r.bub : '',
-      want: r.a.d.people && !r.a.held ? W.wantOf(r.a) : '',
+      want: r.a.d.people && !r.a.held ? (pleaIds.has(r.a.id) ? 'hand' : W.wantOf(r.a)) : '',
       bx: wx,
       dead: pose === 'dead' }));
     if (babies.has(id)) {
@@ -2532,11 +2612,16 @@ function frame(t) {
   /* harvest: what each household brought in, rising from its fields and fading */
   for (let k = pops.length - 1; k >= 0; k--) { const p = pops[k], age = (now - p.t) / 3000; if (age > 1) { pops.splice(k, 1); continue; } if (age < 0) continue;
     const wx = isoX(p.x, p.y), wy = isoY(p.x, p.y) - 10 - age * 26; cx.globalAlpha = age < 0.75 ? 1 : (1 - age) * 4;
-    const parts = []; if (p.grain > 0) parts.push(['grain', p.grain]); if (p.veg > 0) parts.push(['veg', p.veg]);
-    parts.forEach(([g, n], i) => { const im = g === 'grain' ? (A.grainCrop && A.grainCrop[3]) : (A.crop && A.crop[2]), ox = (i - (parts.length - 1) / 2) * 24;
+    const parts = []; if (p.grain > 0) parts.push(['grain', p.grain]); if (p.veg > 0) parts.push(['veg', p.veg]); if (p.item) parts.push([p.item, p.n]);
+    parts.forEach(([g, n], i) => { const im = g === 'grain' ? (A.grainCrop && A.grainCrop[3]) : g === 'veg' ? (A.crop && A.crop[2]) : A.item[g], ox = (i - (parts.length - 1) / 2) * 24; if (typeof n === 'number') n = '+' + n; else { cx.font = 'bold 8px monospace'; cx.lineWidth = 2; cx.strokeStyle = '#2a1c16'; cx.fillStyle = '#fff3c4'; if (im) cx.drawImage(im, Math.round(wx + ox - 14), Math.round(wy - 12)); cx.strokeText(n, Math.round(wx + ox + 1), Math.round(wy)); cx.fillText(n, Math.round(wx + ox + 1), Math.round(wy)); return; }
       if (im) cx.drawImage(im, Math.round(wx + ox - 14), Math.round(wy - 12), 14, 14 * im.height / im.width);
-      cx.font = 'bold 8px monospace'; cx.lineWidth = 2; cx.strokeStyle = '#2a1c16'; cx.fillStyle = g === 'grain' ? '#f6d16b' : '#b8e07a'; cx.strokeText('+' + n, Math.round(wx + ox + 1), Math.round(wy)); cx.fillText('+' + n, Math.round(wx + ox + 1), Math.round(wy)); });
+      cx.font = 'bold 8px monospace'; cx.lineWidth = 2; cx.strokeStyle = '#2a1c16'; cx.fillStyle = g === 'grain' ? '#f6d16b' : '#b8e07a'; cx.strokeText(n, Math.round(wx + ox + 1), Math.round(wy)); cx.fillText(n, Math.round(wx + ox + 1), Math.round(wy)); });
     cx.globalAlpha = 1; }
+  /* what the fire shows: a glow that swells over the fire, and the thing itself rising in it and fading */
+  if (visionFx) { const age = (now - visionFx.t) / 3600; if (age > 1) visionFx = null; else { const wx = isoX(fire.x, fire.y), wy = isoY(fire.x, fire.y), im = visionFx.img, a = age < 0.12 ? age / 0.12 : age > 0.75 ? (1 - age) * 4 : 1, up = 1 - Math.pow(1 - Math.min(1, age * 1.8), 2), R0 = 44 + 8 * Math.sin(now / 110);
+      cx.save(); cx.globalCompositeOperation = 'lighter'; const g = cx.createRadialGradient(wx, wy - 22, 2, wx, wy - 22, R0); g.addColorStop(0, 'rgba(255,220,130,' + (0.6 * a).toFixed(3) + ')'); g.addColorStop(0.5, 'rgba(255,150,60,' + (0.28 * a).toFixed(3) + ')'); g.addColorStop(1, 'rgba(255,120,40,0)'); cx.fillStyle = g; cx.fillRect(wx - R0, wy - 22 - R0, R0 * 2, R0 * 2); cx.restore();
+      if (im) { const k = Math.min(1, 44 / Math.max(im.width, im.height)), w = Math.max(8, Math.round(im.width * k)), h = Math.max(6, Math.round(im.height * k)), x0 = Math.round(wx - w / 2), y0 = Math.round(wy - 34 - up * 34 - h);
+        cx.save(); cx.globalAlpha = 0.92 * a; cx.drawImage(im, x0, y0, w, h); cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = 0.35 * a * (0.7 + 0.3 * Math.sin(now / 80)); cx.drawImage(im, x0, y0, w, h); cx.restore(); } } }
   // ---- the touch of a power
   if (act && tool !== 'hand' && tool !== 'strike') {
     const c = toCell(act.x, act.y), wx = c.wx, wy = c.wy, cold = W.tempAt((c.y | 0) * N + (c.x | 0)) < 0;
@@ -2826,7 +2911,7 @@ function drawFace(c, a) {
 /* who it is, when a person is lifted or touched: their face beside what is known of them, for a few moments */
 const whoBox = document.createElement('div'); whoBox.style.cssText = 'display:none;position:fixed;left:calc(8px + env(safe-area-inset-left, 0px));top:calc(48px + env(safe-area-inset-top));width:min(72vw, calc(100vw - var(--deckw, 0px) - 16px), 300px);box-sizing:border-box;background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:7px;padding:8px;z-index:4;box-shadow:0 3px 0 rgba(59,43,31,.5);font-size:12px;line-height:1.3;pointer-events:none';
 whoBox.innerHTML = '<div style="display:flex;gap:8px;align-items:flex-start"><canvas width="60" height="75" style="width:60px;height:75px;image-rendering:pixelated;flex:none;background:rgba(0,0,0,.08);border-radius:5px"></canvas><div class="whoText"></div></div>'; document.body.appendChild(whoBox); let whoT = 0;
-function showWho(a, text) { if (!a || !a.d.people) return; drawFace(whoBox.querySelector('canvas'), a); whoBox.querySelector('.whoText').textContent = text; whoBox.style.display = 'block'; clearTimeout(whoT); whoT = setTimeout(() => { whoBox.style.display = 'none'; }, 9000); }
+function showWho(a, text) { if (!a || !a.d.people) return; { const p = W.G.pleas().find(q => q.who === a.id); if (p) text += ' ' + L.t('Has asked at the fire:') + ' \u201c' + p.say + '\u201d'; } drawFace(whoBox.querySelector('canvas'), a); whoBox.querySelector('.whoText').textContent = text; whoBox.style.display = 'block'; clearTimeout(whoT); whoT = setTimeout(() => { whoBox.style.display = 'none'; }, 9000); }
 // THE FIRST QUESTION: when someone asks who is there, their face comes up with their words, and the player may answer with a name
 { const box = document.createElement('div'); box.id = 'ask';
   box.style.cssText = 'display:none;position:fixed;left:calc((100vw - var(--deckw, 0px)) / 2);transform:translateX(-50%);bottom:calc(var(--deck, 0px) + 14px + env(safe-area-inset-bottom));width:min(calc((100vw - var(--deckw, 0px)) * .92), 400px);box-sizing:border-box;background:var(--paper);color:var(--ink);border:3px solid var(--line);border-radius:9px;padding:12px;z-index:6;box-shadow:0 5px 0 rgba(59,43,31,.5);font-size:14px';
@@ -2851,6 +2936,64 @@ function showWho(a, text) { if (!a || !a.d.people) return; drawFace(whoBox.query
     { const room = innerHeight - box.offsetHeight - 8; box.style.bottom = 'max(14px, min(calc(var(--deck, 0px) + 14px + env(safe-area-inset-bottom)), ' + Math.max(14, room) + 'px))'; }
     /* the view goes to the one who asks */
     const r = recOf(a.id), wx = isoX(r ? r.x : a.x + 0.5, r ? r.y : a.y + 0.5), wy = isoY(r ? r.x : a.x + 0.5, r ? r.y : a.y + 0.5); glide = { wx, wy: wy - 30, z: clamp(Math.max(cam.z, dpr * 2.2), minZ(), maxZ()) }; }, 700); }
+// AT THE FIRE: what is asked of the hand just now. A touch on the fire, or the flame button at the top, opens it: each one who asks, their face, their
+// words, how long they will go on hoping, and a way to be shown where the trouble is. Nothing is listed that nobody asked (W.G.pleas)
+let openFire = null, pleaIds = new Set();
+{ const box = document.createElement('div'); box.id = 'fireBox';
+  box.style.cssText = 'display:none;position:fixed;left:calc((100vw - var(--deckw, 0px)) / 2);transform:translateX(-50%);bottom:calc(var(--deck, 0px) + 14px + env(safe-area-inset-bottom));width:min(calc((100vw - var(--deckw, 0px)) * .94), 420px);max-height:min(62vh, calc(100vh - var(--deck, 0px) - 80px));overflow:auto;box-sizing:border-box;background:var(--paper);color:var(--ink);border:3px solid var(--line);border-radius:9px;padding:10px 12px;z-index:5;box-shadow:0 5px 0 rgba(59,43,31,.5);font-size:13px;line-height:1.35';
+  document.body.appendChild(box);
+  const btn = document.createElement('button'); btn.className = 'btn'; btn.id = 'bFire'; btn.title = 'What is asked at the fire'; btn.textContent = '\u{1F525}';
+  { const side = document.getElementById('side'), know = document.getElementById('bKnow'); if (side) side.insertBefore(btn, know ? know.nextSibling : null); }
+  let shown = false, sig = '';
+  const goTo = (x, y) => { glide = { wx: isoX(x + 0.5, y + 0.5), wy: isoY(x + 0.5, y + 0.5) - 20, z: clamp(Math.max(cam.z, dpr * 2), minZ(), maxZ()) }; setTimeout(() => ripples.push({ x: isoX(x + 0.5, y + 0.5), y: isoY(x + 0.5, y + 0.5), t: now, gold: 1 }), 500); };
+  const HOW = { home: 'Hold them, and set them down at their own door.', drive: 'Touch the beast to send it running, or hold it and set it down far away.', food: 'Hold meat and set it at their door, or touch fruit where it hangs: it goes to them.', wood: 'Hold logs, or a whole tree, and set them at their door.',
+    build: 'Set logs or stone on the plot, then touch it to put it up.', beast: 'Hold a deer or a cow and set it down at the pen.', pet: 'Hold a rabbit and set it down beside the child.', tree: 'Hold a tree and set it down by their door.' };
+  const hide = () => { shown = false; box.style.display = 'none'; };
+  /* WORK A HAND COULD DO: what stands waiting near the fire just now, read from the world (nothing is made up): each kind once, with the nearest place of it */
+  const chores = () => { const T = T0, out = [], d2 = (x, y) => Math.max(Math.abs(x - T.x), Math.abs(y - T.y)), add = (k, n, x, y, text) => out.push({ k, n, x, y, text });
+    if (!S.popPeople) return out;
+    { let n = 0, bx = 0, by = 0, bd = 1e9, w = 0, st = 0; for (const q of T.sites) { const K = W.BUILDINGS[q.kind]; if (!K || q.kind === 'fence' || q.stage >= K.stages.length) continue; n++; const d = d2(q.x, q.y); if (d < bd) { bd = d; bx = q.x; by = q.y; } }
+      if (n) add('build', n, bx, by, L.t(n === 1 ? '%1 building going up: set logs or stone on it, then touch it' : '%1 buildings going up: set logs or stone on one, then touch it', n)); }
+    if (T.bridge && !T.bridge.done) add('bridge', 1, T.bridge.ax, T.bridge.ay, L.t('A bridge is being laid: set logs on the ford'));
+    if (T.sown && !T.resting && T.cropWarm > 5.6 * 0.7) { let n = 0, bx = 0, by = 0, bd = 1e9; for (let i = 0; i < N * N; i++) if (W.field[i] && W.grass[i] > 0.2) { n++; const d = d2(i % N, (i / N) | 0); if (d < bd) { bd = d; bx = i % N; by = (i / N) | 0; } }
+      if (n) add('reap', n, bx, by, L.t('The crop is nearly ripe on %1 tiles: touch a lot to reap it before frost or deer have it', n)); }
+    { let n = 0, bx = 0, by = 0, bd = 1e9; const r = 16; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const x = T.x + dx, y = T.y + dy; if (x < 0 || y < 0 || x >= N || y >= N) continue; const i = y * N + x; if (W.water[i] || !(W.fruit[i] > 0.3) || W.field[i]) continue; n++; const d = Math.max(Math.abs(dx), Math.abs(dy)); if (d < bd) { bd = d; bx = x; by = y; } }
+      if (n) add('pick', n, bx, by, L.t('Fruit hangs on %1 tiles near the fire: touch it to pick it for them', n)); }
+    { const day = Math.floor(S.tickNo / DAY); let n = 0, c = null; for (const a of S.agents) if (a.alive && a.tame && a.sp === 'cow' && a.age >= a.d.mature && a.e > 0.4 && a.milkT !== day) { n++; c = c || a; } if (n) add('milk', n, c.x, c.y, L.t(n === 1 ? '%1 cow not milked today: touch her' : '%1 cows not milked today: touch one', n)); }
+    { let w = null, bd = 9; for (const a of S.agents) { if (!a.alive || a.tame || a.d.people || !a.d.eats.meat || a.d.mass <= 3 || a.hidden) continue; const d = d2(a.x, a.y); if (d < bd) { bd = d; w = a; } } if (w) add('drive', 1, w.x, w.y, L.t('A beast of prey is close to the houses: touch it to send it running')); }
+    { let n = 0, bx = 0, by = 0; const r = 12; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const x = T.x + dx, y = T.y + dy; if (x < 0 || y < 0 || x >= N || y >= N) continue; if (W.burn[y * N + x] > 0) { n++; bx = x; by = y; } } if (n) add('douse', n, bx, by, L.t('Fire is burning near the houses: touch it to beat it out')); }
+    return out; };
+  const el = (tag, css, text) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (text !== undefined) e.textContent = text; return e; };
+  const fill = () => { const ps = W.G.pleas(); sig = ps.map(p => p.id + ':' + Math.ceil(p.left)).join(',') + '|' + Math.floor(S.tickNo / 2); box.textContent = '';
+    const head = el('div', 'display:flex;align-items:center;gap:8px;margin-bottom:6px'); head.appendChild(el('b', 'flex:1;font-size:14px', L.t('At the fire')));
+    const x = el('button', '', '×'); x.className = 'btn'; x.onclick = hide; head.appendChild(x); box.appendChild(head);
+    if (!ps.length) { box.appendChild(el('p', 'margin:4px 0 2px', L.t('Nobody is asking for anything just now.')));
+      box.appendChild(el('p', 'margin:4px 0 2px;opacity:.75', L.t('Those who believe someone is there, and do not fear it, come here to ask when their own means have failed. Help them, and more will believe.'))); }
+    for (const p of ps) { const a = S.byId ? S.byId.get(p.who) : S.agents.find(b => b.id === p.who); if (!a) continue;
+      const row = el('div', 'display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid rgba(59,43,31,.25)'), face = el('canvas', 'width:48px;height:60px;image-rendering:pixelated;flex:none;background:rgba(0,0,0,.08);border-radius:5px'); face.width = 60; face.height = 75; drawFace(face, a);
+      const body = el('div', 'flex:1;min-width:0'), d = Math.max(1, Math.ceil(p.left));
+      body.appendChild(el('b', '', a.name + ', ' + Math.floor(a.age))); body.appendChild(el('span', 'opacity:.65', ' · ' + (p.helped ? L.t('helped, not yet enough') + ' · ' : '') + L.t(d === 1 ? 'hopes for %1 more day' : 'hopes for %1 more days', d)));
+      body.appendChild(el('p', 'margin:3px 0', '“' + p.say + '”')); body.appendChild(el('p', 'margin:3px 0;opacity:.75;font-size:12px', L.t(HOW[p.want] || '')));
+      const go = el('button', 'margin-top:2px', L.t('Show me')); go.className = 'btn'; go.onclick = () => { const q = W.G.pleas().find(o => o.id === p.id) || p; hide(); goTo(q.x, q.y); }; body.appendChild(go);
+      row.appendChild(face); row.appendChild(body); box.appendChild(row); }
+    const cs = chores(); box.appendChild(el('p', 'margin:8px 0 2px;padding-top:8px;border-top:1px solid rgba(59,43,31,.25)')).appendChild(el('b', '', L.t('Work a hand could do')));
+    if (!cs.length) box.appendChild(el('p', 'margin:2px 0;opacity:.75', L.t('Nothing is waiting just now. They manage on their own.')));
+    for (const c of cs) { const row = el('div', 'display:flex;gap:8px;align-items:center;padding:4px 0'); row.appendChild(el('span', 'flex:1', c.text)); const go = el('button', '', L.t('Show me')); go.className = 'btn'; go.onclick = () => { hide(); goTo(c.x, c.y); }; row.appendChild(go); box.appendChild(row); }
+    box.appendChild(el('p', 'margin:8px 0 0;opacity:.6;font-size:12px', L.t('They would do all of this themselves, later. What you show them with the cards is seen here, in the fire.'))); };
+  openFire = fromButton => { if (shown && fromButton) { hide(); return true; } shown = true; fill(); box.style.display = 'block'; if (fromButton) goTo(T0.x, T0.y); return true; };
+  btn.onclick = () => openFire(true);
+  setInterval(() => { const ps = W.G.pleas(), n = ps.length; pleaIds = new Set(ps.map(p => p.who)); const txt = '\u{1F525}' + (n ? ' ' + n : ''); if (btn.textContent !== txt) { btn.textContent = txt; btn.classList.toggle('on', n > 0); }
+    if (shown && sig !== 'away' && sig !== ps.map(p => p.id + ':' + Math.ceil(p.left)).join(',') + '|' + Math.floor(S.tickNo / 2)) fill(); }, 700);
+  /* WHILE YOU WERE AWAY: what passed while the game was shut, told once when it is carried on */
+  if (away) { const tellAway = () => { const a = away; away = null; shown = true; box.textContent = '';
+      const head = el('div', 'display:flex;align-items:center;gap:8px;margin-bottom:6px'); head.appendChild(el('b', 'flex:1;font-size:14px', L.t('While you were away'))); const x = el('button', '', '\u00d7'); x.className = 'btn'; x.onclick = hide; head.appendChild(x); box.appendChild(head);
+      const d = Math.round(a.days), lines = [L.t(d === 1 ? '%1 day passed in the valley.' : '%1 days passed in the valley.', d)];
+      if (a.born) lines.push(L.t(a.born === 1 ? '%1 child was born.' : '%1 children were born.', a.born)); if (a.died) lines.push(L.t(a.died === 1 ? '%1 person died.' : '%1 people died.', a.died)); if (a.roofs > 0) lines.push(L.t(a.roofs === 1 ? '%1 new roof stands.' : '%1 new roofs stand.', a.roofs));
+      box.appendChild(el('p', 'margin:4px 0', lines.join(' '))); for (const t of a.told) box.appendChild(el('p', 'margin:4px 0;opacity:.8', t));
+      const cs = chores(), ps = W.G.pleas(); if (ps.length) box.appendChild(el('p', 'margin:6px 0 2px', L.t(ps.length === 1 ? '%1 person is asking for you at the fire.' : '%1 people are asking for you at the fire.', ps.length)));
+      if (cs.length) { box.appendChild(el('p', 'margin:8px 0 2px')).appendChild(el('b', '', L.t('Waiting for your hand'))); for (const c of cs) { const row = el('div', 'display:flex;gap:8px;align-items:center;padding:4px 0'); row.appendChild(el('span', 'flex:1', c.text)); const go = el('button', '', L.t('Show me')); go.className = 'btn'; go.onclick = () => { hide(); goTo(c.x, c.y); }; row.appendChild(go); box.appendChild(row); } }
+      sig = 'away'; box.style.display = 'block'; };
+    const iv = setInterval(() => { if (!paused && !document.body.classList.contains('intro')) { clearInterval(iv); setTimeout(tellAway, 600); } }, 300); } }
 // what the place has become and what its people know: a panel that opens from the corner
 { const el = document.getElementById('know'), btn = document.getElementById('bKnow');
   const fill = () => {
@@ -2950,8 +3093,10 @@ function deckTry(need, have) {
   let say = r.say || 'Nothing comes of it.';
   if (L.pt) say = r.ok ? L.t('Learned: %1!', L.idea(r.k)) : r.weak ? L.t('Not felt yet: %1. Help them more, and the most trusting will learn ahead.', L.needWord(need, '')) : r.known ? L.t('They know that already.') : r.early ? L.t('Not yet: something must come first.') : r.beyond ? L.t('That belongs to an age after wood.') : L.t('Nothing comes of it.');
   if (!r.ok && !r.weak && deckMiss[need] >= 3) { const q = W.combos().needs.find(o => o.k === need && o.ready); if (q) { const h = W.combos().haves.find(o => o.k === q.hint); if (h) say += L.t(' They keep looking at the %1.', L.have(h.k, h.word.replace(/^an? /, ''))); } }
+  if (r.ok) { logSeen = S.log.length; takeEvents(true); }   /* the fire's showing is taken first, so the line can say whether they will try it */
+  if (r.ok && L.pt && visionFx && now - visionFx.t < 200 && visionFx.what) say += ' ' + L.t(visionFx.acts ? 'They saw it in the fire, and will not wait to try it.' : 'They saw it in the fire, and fear what showed it.');
   deckSay(say, r.ok ? 'ok' : 'no', r.ok ? r.k : '');
-  if (r.ok) { logSeen = S.log.length; takeEvents(true); showSeen(); const rec = recOf(r.id), x = rec ? rec.x : r.x + 0.5, y = rec ? rec.y : r.y + 0.5; glide = { wx: isoX(x, y), wy: isoY(x, y) - 30, z: clamp(Math.max(cam.z, dpr * 1.8), minZ(), maxZ()) };
+  if (r.ok) { logSeen = S.log.length; takeEvents(true); showSeen(); const rec = recOf(r.id), x = rec ? rec.x : r.x + 0.5, y = rec ? rec.y : r.y + 0.5; if (!(visionFx && now - visionFx.t < 200)) glide = { wx: isoX(x, y), wy: isoY(x, y) - 30, z: clamp(Math.max(cam.z, dpr * 1.8), minZ(), maxZ()) };
     /* where the idea took hold: a ring of gold on the ground as the view arrives, a few sparks, arms raised */
     setTimeout(() => ripples.push({ x: isoX(x, y), y: isoY(x, y), t: now, gold: 1 }), 400); if (speed) burst(x, y, 'sparkle', 14); if (rec) rec.cheer = now + 400;
     try { navigator.vibrate && navigator.vibrate(30); } catch (e) { /* none */ } }

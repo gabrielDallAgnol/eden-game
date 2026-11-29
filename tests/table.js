@@ -65,6 +65,9 @@ EXTRA.push({ year: function (W, r) {
 } });
 /* ideas known by years 5 and 10 (the matrix: how fast the early game opens up) */
 EXTRA.push({ year: function (W, r, y) { if (y === 5 || y === 10) r['ideas' + y] = W.ideas().filter(function (i) { return i.known; }).length; }, col: ['ideas y5/y10', function (W, r) { return (r.ideas5 || 0) + '/' + (r.ideas10 || 0); }] });
+/* the fire's visions (shown/acted on and standing) and the asks at the fire (asked/answered/unheard): docs/HELPING.md */
+COLS.push(['shown in the fire / of them things to build / built', function (W) { var s = W.S.stat; return (s.visions || 0) + '/' + (s.visionsToBuild || 0) + '/' + (s.visionsBuilt || 0); }]);
+COLS.push(['asks: all/answered/unheard', function (W) { var s = W.S.stat; return (s.pleas || 0) + '/' + (s.pleasHeard || 0) + '/' + (s.pleasLapsed || 0); }]);
 for (var e = 0; e < EXTRA.length; e++) if (EXTRA[e].col) COLS.push(EXTRA[e].col);
 var jobs = []; LANDS.forEach(function (l) { SEEDS.forEach(function (s) { jobs.push({ land: l, seed: s }); }); });
 var rows = [], at = 0, W = null, r = null, t0 = performance.now();
