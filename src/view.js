@@ -819,6 +819,11 @@ function wantProps() {
       const F = A.fern[(hash(i, 49) * A.fern.length) | 0], st = leafState(i, T, falling);
       want.set('fn' + i, { kind: 'fern', i, x: px, y: py, base: 'fn' + st, img: F[st] || F.plain, dy: 3 });
     }
+    /* Phase 5: woodland mushroom clusters on damp shaded mature woodland floors (flush in autumn) */
+    else if (A.mushrooms && !crowded && !snowy && T > 2 && tr > 0.28 && W.soil[i] > 0.46 && hash(i, 52) < (falling ? 0.08 : 0.03)) {
+      const mk = (hash(i, 53) * A.mushrooms.length) | 0;
+      want.set('ms' + i, { kind: 'mush', i, x: px, y: py, base: 'ms' + mk, img: A.mushrooms[mk], dy: 2 });
+    }
     /* tall grass where the grass has grown long and nothing has grazed it down */
     else if (A.tuft && !crowded && W.grass[i] > 0.6 && hash(i, 8) < (W.grass[i] - 0.6) * 0.8) {
       const G = A.tuft[(hash(i, 10) * A.tuft.length) | 0], st = snowy ? 'snow' : leafState(i, T, falling);
@@ -842,8 +847,9 @@ function wantProps() {
   if (campOn && FN) {
     const F = FN;
     for (let c = 0; c < N * N; c++) {
-      if (!F[c]) continue; const fx = c % N, fy = (c / N) | 0, alongX = (fx > 0 && F[c - 1]) || (fx < N - 1 && F[c + 1]), gate = T0.road[c];
-      want.set('f' + c, { kind: 'fence', i: c, x: fx + 0.5, y: fy + 0.5, base: 'f' + alongX + gate, img: gate ? (alongX ? A.gateX : A.gateY) : (alongX ? A.fenceX : A.fenceY), dy: 14 });
+      if (!F[c]) continue; const fx = c % N, fy = (c / N) | 0, alongX = (fx > 0 && F[c - 1]) || (fx < N - 1 && F[c + 1]), gate = T0.road[c], sn = W.snow[c] > 0.08;
+      const img = gate ? (alongX ? (sn && A.gateXSnow ? A.gateXSnow : A.gateX) : (sn && A.gateYSnow ? A.gateYSnow : A.gateY)) : (alongX ? (sn && A.fenceXSnow ? A.fenceXSnow : A.fenceX) : (sn && A.fenceYSnow ? A.fenceYSnow : A.fenceY));
+      want.set('f' + c, { kind: 'fence', i: c, x: fx + 0.5, y: fy + 0.5, base: 'f' + alongX + gate + sn, img, dy: 14 });
     }
   }
   /* What households make of their own place and the things of their life, each where something calls for it, set out round the
@@ -907,8 +913,8 @@ function wantProps() {
     if (T0.pave >= 2 && P.lantern) for (let m = -8; m <= 8; m++) for (let k = -8; k <= 8; k++) { const x = T0.x + k * W.PITCH, y = T0.y + m * W.PITCH; if (x < 0 || y < 0 || x >= N || y >= N || !T0.road[y * N + x] || (k + m) % 2) continue; want.set('ln' + x + ',' + y, { kind: 'prop', x: x + 0.85, y: y + 0.85, base: 'ln', img: P.lantern, dy: 3 }); }
     /* scarecrows in the middle of field lots */
     if (P.scarecrow) for (let m = -8; m <= 8; m++) for (let k = -8; k <= 8; k++) { const x = T0.x + k * W.PITCH + 2, y = T0.y + m * W.PITCH + 2; if (x < 0 || y < 0 || x >= N || y >= N || !W.field[y * N + x] || (k * 7 + m * 3) % 3) continue; want.set('sc' + x + ',' + y, { kind: 'prop', x: x + 0.5, y: y + 0.5, base: 'sc', img: P.scarecrow, dy: 3 }); }
-    /* stumps left by felling, with mushrooms, where nothing else has been put since */
-    if (P.stump_mushrooms) for (const j of (S.stumps || []).slice(-40)) { if (W.tree[j] > 0.05 || W.field[j] || T0.road[j] || lotMask[j] || (W.owner && W.owner[j]) || W.water[j] || !clearAt(j % N, (j / N) | 0)) continue; want.set('st' + j, { kind: 'prop', x: (j % N) + 0.5, y: ((j / N) | 0) + 0.5, base: 'st', img: P.stump_mushrooms, dy: 3 }); }
+    /* stumps left by felling: freshly cut pale-ringed stumps mixed with older mossy mushroom stumps */
+    if (P.stump_mushrooms || P.stump_fresh) { const stList = (S.stumps || []).slice(-40); for (let si = 0; si < stList.length; si++) { const j = stList[si]; if (W.tree[j] > 0.05 || W.field[j] || T0.road[j] || lotMask[j] || (W.owner && W.owner[j]) || W.water[j] || !clearAt(j % N, (j / N) | 0)) continue; const fresh = P.stump_fresh && (si >= stList.length - 12 || j % 3 !== 0); want.set('st' + j, { kind: 'prop', x: (j % N) + 0.5, y: ((j / N) | 0) + 0.5, base: fresh ? 'stf' : 'st', img: fresh ? P.stump_fresh : (P.stump_mushrooms || P.stump_fresh), dy: 3 }); } }
     /* Phase 2 causal Wood Age village structures: midden, smokehouse drying rack, fishing pier, wolf-ward watch beacon, timber log yard */
     if (A.struct) {
       const stImg = (k, tx, ty) => { const j = Math.floor(ty) * N + Math.floor(tx), sn = j >= 0 && j < N * N && W.snow[j] > 0.08; return (sn && A.structSnow && A.structSnow[k]) ? A.structSnow[k] : A.struct[k]; };
@@ -1011,7 +1017,7 @@ function wantProps() {
   if (campOn) {
     const byKey = new Map(W.fords().map(f => [f.key, f]));
     /* n tiles decked, the rest of the span standing on bare piles; a bridge is begun from its own bank outward */
-    const lay = (f, n, fromB) => { for (let k = 0; k < f.tiles.length; k++) { const t = f.tiles[fromB ? f.tiles.length - 1 - k : k], deck = k < n; want.set('b' + t, { kind: 'bridge', x: t % N + 0.5, y: ((t / N) | 0) + 0.5, base: 'b' + f.horiz + deck, img: deck ? (f.horiz ? A.bridgeX : A.bridgeY) : (f.horiz ? A.bridgePilesX : A.bridgePilesY), dy: 32 }); } };
+    const lay = (f, n, fromB) => { for (let k = 0; k < f.tiles.length; k++) { const t = f.tiles[fromB ? f.tiles.length - 1 - k : k], deck = k < n, sn = W.snow[t] > 0.08; const img = deck ? (f.horiz ? (sn && A.bridgeXSnow ? A.bridgeXSnow : A.bridgeX) : (sn && A.bridgeYSnow ? A.bridgeYSnow : A.bridgeY)) : (f.horiz ? A.bridgePilesX : A.bridgePilesY); want.set('b' + t, { kind: 'bridge', x: t % N + 0.5, y: ((t / N) | 0) + 0.5, base: 'b' + f.horiz + deck + sn, img, dy: 32 }); } };
     for (const key in T0.bridged) { const f = byKey.get(key); if (f) lay(f, f.tiles.length); }
     const b = T0.bridge; if (b && !b.done && b.wood > 0) { const f = byKey.get(b.key); if (f) lay(f, Math.floor(f.tiles.length * b.wood / b.need), b.ax !== f.ax || b.ay !== f.ay); }
   }
@@ -1022,7 +1028,7 @@ function wantProps() {
   if (campOn && T0.carts && A.cart && ![...actors.values()].some(q => q.step && q.step.cart)) setNear('cart', { kind: 'cart', x: store.x - 0.7, y: store.y + 0.8, base: 'cart', img: A.cart, dy: 3 });
   if (campOn && T0.skills.fire) want.set('ring', { kind: 'ring', x: fire.x, y: fire.y, base: 'ring', img: A.ring, dy: 4 });
   /* nothing wild is drawn where something made has been set down */
-  { const WILD = { bush: 1, rock: 1, reeds: 1, grass: 1, flower: 1, fern: 1, log: 1, lily: 1 }, busy = new Set(); for (const o of want.values()) if (!WILD[o.kind] && o.kind !== 'tree' && o.kind !== 'crop') busy.add(Math.floor(o.y) * N + Math.floor(o.x));
+  { const WILD = { bush: 1, rock: 1, reeds: 1, grass: 1, flower: 1, fern: 1, log: 1, lily: 1, mush: 1 }, busy = new Set(); for (const o of want.values()) if (!WILD[o.kind] && o.kind !== 'tree' && o.kind !== 'crop') busy.add(Math.floor(o.y) * N + Math.floor(o.x));
     for (const [k, o] of want) if (WILD[o.kind] && busy.has(o.i)) want.delete(k); }
   return want;
 }

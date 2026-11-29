@@ -1084,5 +1084,185 @@
   "frames": 1,
   "w": 33,
   "h": 23
+ },
+ "bridge_x": {
+  "file": "bridge_x.png",
+  "frames": 1,
+  "w": 64,
+  "h": 56
+ },
+ "bridge_y": {
+  "file": "bridge_y.png",
+  "frames": 1,
+  "w": 64,
+  "h": 56
+ },
+ "bridge_piles_x": {
+  "file": "bridge_piles_x.png",
+  "frames": 1,
+  "w": 64,
+  "h": 56
+ },
+ "bridge_piles_y": {
+  "file": "bridge_piles_y.png",
+  "frames": 1,
+  "w": 64,
+  "h": 56
+ },
+ "fence_x": {
+  "file": "fence_x.png",
+  "frames": 1,
+  "w": 38,
+  "h": 36
+ },
+ "fence_y": {
+  "file": "fence_y.png",
+  "frames": 1,
+  "w": 38,
+  "h": 36
+ },
+ "gate_x": {
+  "file": "gate_x.png",
+  "frames": 1,
+  "w": 38,
+  "h": 36
+ },
+ "gate_y": {
+  "file": "gate_y.png",
+  "frames": 1,
+  "w": 38,
+  "h": 36
+ },
+ "garden_0": {
+  "file": "garden_0.png",
+  "frames": 1,
+  "w": 40,
+  "h": 24
+ },
+ "garden_1": {
+  "file": "garden_1.png",
+  "frames": 1,
+  "w": 40,
+  "h": 24
+ },
+ "garden_2": {
+  "file": "garden_2.png",
+  "frames": 1,
+  "w": 40,
+  "h": 24
+ },
+ "hearth_ring": {
+  "file": "hearth_ring.png",
+  "frames": 1,
+  "w": 28,
+  "h": 18
+ },
+ "fire_0": {
+  "file": "fire_0.png",
+  "frames": 1,
+  "w": 18,
+  "h": 18
+ },
+ "fire_1": {
+  "file": "fire_1.png",
+  "frames": 1,
+  "w": 18,
+  "h": 18
+ },
+ "flame_0": {
+  "file": "flame_0.png",
+  "frames": 1,
+  "w": 16,
+  "h": 16
+ },
+ "flame_1": {
+  "file": "flame_1.png",
+  "frames": 1,
+  "w": 16,
+  "h": 16
+ },
+ "ash_0": {
+  "file": "ash_0.png",
+  "frames": 1,
+  "w": 20,
+  "h": 11
+ },
+ "ash_1": {
+  "file": "ash_1.png",
+  "frames": 1,
+  "w": 20,
+  "h": 11
+ },
+ "ash_2": {
+  "file": "ash_2.png",
+  "frames": 1,
+  "w": 20,
+  "h": 11
+ },
+ "bones": {
+  "file": "bones.png",
+  "frames": 1,
+  "w": 22,
+  "h": 13
+ },
+ "item_log": {
+  "file": "item_log.png",
+  "frames": 1,
+  "w": 14,
+  "h": 7
+ },
+ "item_stone": {
+  "file": "item_stone.png",
+  "frames": 1,
+  "w": 10,
+  "h": 8
+ },
+ "item_meat": {
+  "file": "item_meat.png",
+  "frames": 1,
+  "w": 11,
+  "h": 8
+ },
+ "item_fish": {
+  "file": "item_fish.png",
+  "frames": 1,
+  "w": 12,
+  "h": 7
+ },
+ "item_grain": {
+  "file": "item_grain.png",
+  "frames": 1,
+  "w": 10,
+  "h": 9
+ },
+ "item_sticks": {
+  "file": "item_sticks.png",
+  "frames": 1,
+  "w": 12,
+  "h": 8
+ },
+ "item_basket": {
+  "file": "item_basket.png",
+  "frames": 1,
+  "w": 12,
+  "h": 9
+ },
+ "prop_stump_fresh": {
+  "file": "prop_stump_fresh.png",
+  "frames": 1,
+  "w": 21,
+  "h": 16
+ },
+ "mushrooms_a": {
+  "file": "mushrooms_a.png",
+  "frames": 1,
+  "w": 18,
+  "h": 14
+ },
+ "mushrooms_b": {
+  "file": "mushrooms_b.png",
+  "frames": 1,
+  "w": 18,
+  "h": 14
  }
 }

@@ -339,7 +339,7 @@ S.apply = function (A, h) {
     planter: 18, scarecrow: 34, wheelbarrow: 20, chopping_block: 18, trough: 18, coop: 34, cooking_spit: 26, fish_rack: 30, music_corner: 22, rocking_chair: 24,
     laundry_tub: 18, potted_plants: 18, pumpkins: 18, wheat_sheaves: 24, stump_mushrooms: 18, bench_flowers: 22, firewood_stack: 30, woodworking_bench: 24,
     loom: 28, herb_drying: 26, toy_horse: 14 };
-  const NATIVE_SMALL = new Set(['burrow', 'den', 'grave', 'basket', 'woodpile_0', 'woodpile_1', 'woodpile_2', 'log_seat', 'bench', 'bench_carved']);
+  const NATIVE_SMALL = new Set(['burrow', 'den', 'grave', 'basket', 'woodpile_0', 'woodpile_1', 'woodpile_2', 'log_seat', 'bench', 'bench_carved', 'stump_fresh']);
   A.prop = {};
   for (const k in S.meta) if (k.startsWith('prop_')) {
     const n = k.slice(5), c = one(k);
@@ -355,6 +355,23 @@ S.apply = function (A, h) {
   if (A.prop.log_seat) A.logSeat = A.prop.log_seat;
   if (A.prop.bench) A.bench = A.prop.bench;
   if (A.prop.bench_carved) A.benchCarved = A.prop.bench_carved;
+  /* Phase 5: upgrade bridges, palisade fences/gates, kitchen gardens, campfire/hearth/ash/bones, carried items & woodland mushrooms */
+  if (S.meta.bridge_x) { A.bridgeX = one('bridge_x'); A.bridgeXSnow = snowOn(A.bridgeX); }
+  if (S.meta.bridge_y) { A.bridgeY = one('bridge_y'); A.bridgeYSnow = snowOn(A.bridgeY); }
+  if (S.meta.bridge_piles_x) A.bridgePilesX = one('bridge_piles_x');
+  if (S.meta.bridge_piles_y) A.bridgePilesY = one('bridge_piles_y');
+  if (S.meta.fence_x) { A.fenceX = one('fence_x'); A.fenceXSnow = snowOn(A.fenceX); }
+  if (S.meta.fence_y) { A.fenceY = one('fence_y'); A.fenceYSnow = snowOn(A.fenceY); }
+  if (S.meta.gate_x) { A.gateX = one('gate_x'); A.gateXSnow = snowOn(A.gateX); }
+  if (S.meta.gate_y) { A.gateY = one('gate_y'); A.gateYSnow = snowOn(A.gateY); }
+  if (S.meta.garden_0 && S.meta.garden_1 && S.meta.garden_2) A.garden = [one('garden_0'), one('garden_1'), one('garden_2')];
+  if (S.meta.hearth_ring) A.ring = one('hearth_ring');
+  if (S.meta.fire_0 && S.meta.fire_1) A.fire = [one('fire_0'), one('fire_1')];
+  if (S.meta.flame_0 && S.meta.flame_1) A.flame = [one('flame_0'), one('flame_1')];
+  if (S.meta.ash_0 && S.meta.ash_1 && S.meta.ash_2) A.ash = [one('ash_0'), one('ash_1'), one('ash_2')];
+  if (S.meta.bones) A.bones = one('bones');
+  for (const ik of ['log', 'stone', 'meat', 'fish', 'grain', 'sticks', 'basket']) if (S.meta['item_' + ik]) A.item[ik] = one('item_' + ik);
+  if (S.meta.mushrooms_a && S.meta.mushrooms_b) A.mushrooms = [one('mushrooms_a'), one('mushrooms_b')];
   if (S.meta.cart) { A.cart = sized(one('cart'), 0.66); A.cartL = flip(A.cart); }
   yarProps(A, one, sized, shrink, flip, mk, snowOn, hash, recolour, dark, dots, snowCap, cl);
 };
