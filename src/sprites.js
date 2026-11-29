@@ -20,7 +20,7 @@ S.apply = function (A, h) {
   const one = key => frames(key)[0];
   // Sizes. The sheets were drawn to fill their canvas, not to a common scale, so each is brought to Eden's proportions here
   // (a grown person stands about 36 px): deer about 34 px long, a house about 100 px tall. Art drawn at the right size needs 1.
-  const SCALE = { deer: 0.74, fawn: 0.74, cottage: 1.4, cow: 0.8, calf: 0.8 };
+  const SCALE = { deer: 0.74, doe: 0.74, fawn: 0.74, cottage: 1.4, cow: 0.8, bull: 0.82, calf: 0.8, wolf: 0.82, pup: 0.8, rabbit: 0.78, kit: 0.76 };
   const sized = (c, f) => { if (f === 1) return c; if (f < 1) return shrink(c, f); const o = mk(Math.round(c.width * f), Math.round(c.height * f)), x = o.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(c, 0, 0, o.width, o.height); return o; };
   // a recoloured copy: fn(r, g, b, x, y, alphaAt) returns [r, g, b] or null to leave the pixel alone
   const recolour = (src, fn) => {
@@ -32,15 +32,88 @@ S.apply = function (A, h) {
   };
   const hash = (a, b) => { let n = (Math.imul(a, 374761393) + Math.imul(b, 668265263)) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
   const dark = (r, g, b) => r + g + b < 150;                       // outline pixels are left alone
+  const cl = v => Math.max(0, Math.min(255, Math.round(v)));
 
-  // ---------------------------------------------------------------- deer and fawn: 8-frame walk, grazing, lying
+  // ---------------------------------------------------------------- animals: 8-frame walk, grazing/feeding, lying + coat & sex variants
   const animal = name => {
     const get = k => frames(name + '_' + k).map(c => sized(c, SCALE[name] || 1)), walk = get('walk'), graze = get('graze'), lie = get('lie'), last = lie[lie.length - 1];
     const head = graze.slice(-2);                                   // the two head-down frames
     return { r: walk, l: walk.map(flip), w: walk[0].width, h: walk[0].height, lie: { r: last, l: flip(last) }, graze: { r: head, l: head.map(flip) } };
   };
-  A.look.deer = { grown: [animal('deer')], young: [animal('fawn')] };
-  if (S.meta.cow_walk) A.look.cow = { grown: [animal('cow')], young: [animal('calf')] };   /* cattle: the drawing bought for them, a calf drawn smaller */
+  const varyAnimal = (base, fn) => {
+    const walk = base.r.map(c => recolour(c, fn)), head = base.graze.r.map(c => recolour(c, fn)), lie = recolour(base.lie.r, fn);
+    return { r: walk, l: walk.map(flip), w: base.w, h: base.h, lie: { r: lie, l: flip(lie) }, graze: { r: head, l: head.map(flip) } };
+  };
+
+  /* deer: stags (antlered) and does (antlerless) in red-brown, fallow golden-dappled, and dark woodland coats; fawns in three tones */
+  const deerStag = animal('deer'), deerDoe = S.meta.doe_walk ? animal('doe') : deerStag, fawnBase = animal('fawn');
+  const deerFallow = (r, g, b, x, y) => {
+    if (dark(r, g, b)) return null;
+    if (r > g + 12 && g > b + 6 && r < 200) {
+      if (y > 10 && y < 24 && x > 4 && x < 24 && hash(x >> 1, y >> 1) < 0.14 && (x & 1) === 0 && (y & 1) === 0) return [236, 214, 162];
+      return [cl(r * 1.24 + 10), cl(g * 1.32 + 6), cl(b * 1.06)];
+    }
+    return null;
+  };
+  const deerDark = (r, g, b) => dark(r, g, b) ? null : r > g + 10 && g > b + 4 && r < 200 ? [cl(r * 0.72), cl(g * 0.70), cl(b * 0.74)] : null;
+  const fawnGold = (r, g, b) => dark(r, g, b) ? null : r > g + 18 && g > b + 12 ? [cl(r * 1.08 + 10), cl(g * 1.22 + 12), cl(b * 1.28 + 8)] : null;
+  const fawnDark = (r, g, b) => dark(r, g, b) ? null : r > g + 18 && g > b + 12 ? [cl(r * 0.76), cl(g * 0.74), cl(b * 0.78)] : null;
+  A.look.deer = {
+    grown: [deerStag, deerDoe, varyAnimal(deerDoe, deerFallow), varyAnimal(deerStag, deerFallow), varyAnimal(deerDoe, deerDark), varyAnimal(deerStag, deerDark)],
+    young: [fawnBase, varyAnimal(fawnBase, fawnGold), varyAnimal(fawnBase, fawnDark)]
+  };
+
+  /* cattle: cows and horned bulls/oxen in red-pied, black-pied, dun/honey, and dark aurochs coats; matching calves */
+  if (S.meta.cow_walk) {
+    const cowBase = animal('cow'), bullBase = S.meta.bull_walk ? animal('bull') : cowBase, calfBase = animal('calf');
+    const isCowBrown = (r, g, b) => !dark(r, g, b) && r > g + 18 && g < 120 && b < 115;
+    const isCowWhite = (r, g, b) => !dark(r, g, b) && r > 170 && g > 165 && b > 165 && Math.abs(r - b) < 28;
+    const cowBlackPied = (r, g, b) => isCowBrown(r, g, b) ? [cl(r * 0.36 + 10), cl(g * 0.56 + 18), cl(b * 0.64 + 22)] : null;
+    const cowHoney = (r, g, b) => isCowBrown(r, g, b) ? [cl(r * 1.48 + 14), cl(g * 1.9 + 18), cl(b * 1.32 + 14)] : isCowWhite(r, g, b) ? [cl(r * 0.90), cl(g * 0.78), cl(b * 0.56)] : null;
+    const cowAurochs = (r, g, b, x, y) => isCowBrown(r, g, b) ? [cl(r * 0.58 + 6), cl(g * 0.62 + 8), cl(b * 0.62 + 8)] : isCowWhite(r, g, b) ? (y < 14 && x > 6 && x < 34 ? [cl(r * 0.52), cl(g * 0.42), cl(b * 0.34)] : [cl(r * 0.36), cl(g * 0.28), cl(b * 0.24)]) : null;
+    const cowDarkBrown = (r, g, b) => isCowBrown(r, g, b) ? [cl(r * 0.80), cl(g * 0.74), cl(b * 0.70)] : isCowWhite(r, g, b) ? [cl(r * 0.50), cl(g * 0.36), cl(b * 0.28)] : null;
+    A.look.cow = {
+      grown: [cowBase, varyAnimal(cowBase, cowBlackPied), varyAnimal(cowBase, cowHoney), varyAnimal(bullBase, cowAurochs), varyAnimal(cowBase, cowDarkBrown), bullBase],
+      young: [calfBase, varyAnimal(calfBase, cowBlackPied), varyAnimal(calfBase, cowHoney), varyAnimal(calfBase, cowDarkBrown)]
+    };
+  }
+
+  /* wolves: timber grey, tawny forest, melanistic black, and pale tundra coats; matching pups */
+  if (S.meta.wolf_walk) {
+    const wolfBase = animal('wolf'), pupBase = S.meta.pup_walk ? animal('pup') : wolfBase;
+    const isWolfEye = (r, g, b) => r > 200 && g > 150 && b < 110;
+    const isWolfEar = (r, g, b) => r > 170 && g > 140 && g < 180 && b > 130 && r - b > 24;
+    const wolfTawny = (r, g, b) => (dark(r, g, b) || isWolfEye(r, g, b) || isWolfEar(r, g, b)) ? null : [cl(r * 1.14 + 6), cl(g * 0.96), cl(b * 0.74)];
+    const wolfBlack = (r, g, b) => {
+      if (dark(r, g, b) || isWolfEye(r, g, b) || isWolfEar(r, g, b)) return null;
+      const lum = (r + g + b) / 3;
+      if (lum > 180) return [cl(r * 0.62), cl(g * 0.62), cl(b * 0.66)];
+      return [cl(r * 0.50 + 6), cl(g * 0.50 + 6), cl(b * 0.54 + 8)];
+    };
+    const wolfPale = (r, g, b) => (dark(r, g, b) || isWolfEye(r, g, b) || isWolfEar(r, g, b)) ? null : [cl(r * 1.13 + 16), cl(g * 1.12 + 14), cl(b * 1.08 + 10)];
+    A.look.wolf = {
+      grown: [wolfBase, varyAnimal(wolfBase, wolfTawny), varyAnimal(wolfBase, wolfBlack), varyAnimal(wolfBase, wolfPale)],
+      young: [pupBase, varyAnimal(pupBase, wolfTawny), varyAnimal(pupBase, wolfBlack)]
+    };
+  }
+
+  /* rabbits: cottontail brown, wild chestnut hare, ash grey, snow cream, and dark Dutch; matching kits */
+  if (S.meta.rabbit_walk) {
+    const rabBase = animal('rabbit'), kitBase = S.meta.kit_walk ? animal('kit') : rabBase;
+    const isRabKeep = (r, g, b) => dark(r, g, b) || (r > 230 && g > 225 && b > 215) || (r > 175 && r - g > 30 && b > 100);   /* keep outline, cotton tail, pink inner ear & nose */
+    const rabRusset = (r, g, b) => isRabKeep(r, g, b) ? null : [cl(r * 1.10 + 4), cl(g * 0.84), cl(b * 0.72)];
+    const rabGrey = (r, g, b) => { if (isRabKeep(r, g, b)) return null; const l = r * 0.3 + g * 0.55 + b * 0.15; return [cl(l * 1.02), cl(l * 1.02), cl(l * 1.05)]; };
+    const rabCream = (r, g, b) => isRabKeep(r, g, b) ? null : [cl(Math.min(242, r * 1.22 + 54)), cl(Math.min(238, g * 1.32 + 58)), cl(Math.min(228, b * 1.48 + 64))];
+    const rabDark = (r, g, b) => {
+      if (isRabKeep(r, g, b)) return null;
+      if (r > 205 && g > 190 && b > 165) return [236, 228, 212];   /* bright cream belly & cheek on dark Dutch rabbit */
+      return [cl(r * 0.62), cl(g * 0.60), cl(b * 0.62)];
+    };
+    A.look.rabbit = {
+      grown: [rabBase, varyAnimal(rabBase, rabRusset), varyAnimal(rabBase, rabGrey), varyAnimal(rabBase, rabCream), varyAnimal(rabBase, rabDark)],
+      young: [kitBase, varyAnimal(kitBase, rabRusset), varyAnimal(kitBase, rabGrey), varyAnimal(kitBase, rabCream)]
+    };
+  }
 
   // ---------------------------------------------------------------- the leaf tree, one drawing in every state the valley can put it in
   const green = one('tree_green'), autumn = one('tree_gold'), winter = one('tree_bare_snow'), blossom = one('tree_blossom');

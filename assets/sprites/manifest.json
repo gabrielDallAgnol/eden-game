@@ -418,5 +418,113 @@
   "frames": 6,
   "w": 36,
   "h": 32
+ },
+ "doe_walk": {
+  "file": "doe_walk.png",
+  "frames": 8,
+  "w": 47,
+  "h": 51
+ },
+ "doe_graze": {
+  "file": "doe_graze.png",
+  "frames": 6,
+  "w": 47,
+  "h": 51
+ },
+ "doe_lie": {
+  "file": "doe_lie.png",
+  "frames": 6,
+  "w": 47,
+  "h": 51
+ },
+ "bull_walk": {
+  "file": "bull_walk.png",
+  "frames": 8,
+  "w": 58,
+  "h": 52
+ },
+ "bull_graze": {
+  "file": "bull_graze.png",
+  "frames": 6,
+  "w": 58,
+  "h": 52
+ },
+ "bull_lie": {
+  "file": "bull_lie.png",
+  "frames": 6,
+  "w": 58,
+  "h": 52
+ },
+ "wolf_walk": {
+  "file": "wolf_walk.png",
+  "frames": 8,
+  "w": 48,
+  "h": 38
+ },
+ "pup_walk": {
+  "file": "pup_walk.png",
+  "frames": 8,
+  "w": 34,
+  "h": 28
+ },
+ "wolf_graze": {
+  "file": "wolf_graze.png",
+  "frames": 6,
+  "w": 48,
+  "h": 38
+ },
+ "pup_graze": {
+  "file": "pup_graze.png",
+  "frames": 6,
+  "w": 34,
+  "h": 28
+ },
+ "wolf_lie": {
+  "file": "wolf_lie.png",
+  "frames": 6,
+  "w": 48,
+  "h": 38
+ },
+ "pup_lie": {
+  "file": "pup_lie.png",
+  "frames": 6,
+  "w": 34,
+  "h": 28
+ },
+ "rabbit_walk": {
+  "file": "rabbit_walk.png",
+  "frames": 8,
+  "w": 26,
+  "h": 24
+ },
+ "kit_walk": {
+  "file": "kit_walk.png",
+  "frames": 8,
+  "w": 18,
+  "h": 17
+ },
+ "rabbit_graze": {
+  "file": "rabbit_graze.png",
+  "frames": 6,
+  "w": 26,
+  "h": 24
+ },
+ "kit_graze": {
+  "file": "kit_graze.png",
+  "frames": 6,
+  "w": 18,
+  "h": 17
+ },
+ "rabbit_lie": {
+  "file": "rabbit_lie.png",
+  "frames": 6,
+  "w": 26,
+  "h": 24
+ },
+ "kit_lie": {
+  "file": "kit_lie.png",
+  "frames": 6,
+  "w": 18,
+  "h": 17
  }
 }

@@ -2042,8 +2042,10 @@ function frame(t) {
       if (dts > 0 && Math.random() < dts * 0.5) spawn('grass', wx + (face === 'r' ? 1 : -1) * sp.w * 0.35, wy - 3, { vy: -0.02, vx: R(-0.01, 0.01), g: 0.0001, max: 500, floor: wy });
       break;
       case 'feed':
-      im = sp[face][0];
-      sq = Math.sin(gameMs / 260 + id) > 0 ? 1 : 0;
+      if (sp.graze) im = sp.graze[face][Math.sin(gameMs / 260 + id) > 0 ? 1 : 0]; else {
+        im = sp[face][0];
+        sq = Math.sin(gameMs / 260 + id) > 0 ? 1 : 0;
+      }
       if (dts > 0 && Math.random() < dts * 0.6) spawn('blood', wx + (face === 'r' ? 1 : -1) * sp.w * 0.4, wy - 3, { vy: -0.02, g: 0.0002, max: 400, floor: wy });
       break;
       case 'lie': case 'dead':
