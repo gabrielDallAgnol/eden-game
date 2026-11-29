@@ -228,7 +228,11 @@ S.apply = function (A, h) {
     const ROOF = {
       thatch: { main: [184, 148, 84], line: [118, 88, 50], grain: 1 },
       slate: { main: [104, 108, 114], line: [60, 62, 70], grain: 0 },
-      tile: { main: [154, 82, 60], line: [96, 48, 40], grain: 0 }
+      tile: { main: [154, 82, 60], line: [96, 48, 40], grain: 0 },
+      /* roofs of the Wood Age: old dark thatch, reed and bark */
+      oldthatch: { main: [146, 118, 74], line: [96, 72, 44], grain: 1 },
+      reed: { main: [150, 140, 104], line: [98, 90, 64], grain: 1 },
+      bark: { main: [112, 82, 58], line: [72, 52, 36], grain: 1 }
     };
     const roofOf = (R, r, g, b, x, y) => {
       if (teal(r, g, b)) { const f = Math.min(1.4, (r + g + b) / 370); const n = R.grain ? (hash(x, y >> 1) < 0.3 ? 0.9 : hash(x + 7, y) < 0.15 ? 1.1 : 1) : 1; return [Math.min(255, R.main[0] * f * n), Math.min(255, R.main[1] * f * n), Math.min(255, R.main[2] * f * n)]; }
@@ -237,7 +241,8 @@ S.apply = function (A, h) {
     };
     const WHITE = { '169,133,93': [230, 224, 208], '154,105,79': [208, 200, 182], '222,191,133': [244, 240, 228], '208,154,109': [226, 218, 200], '141,83,58': [104, 70, 50], '89,14,38': [124, 108, 92], '117,41,55': [164, 152, 134], '147,51,50': [176, 164, 146] };
     const wallOf = (white, r, g, b) => white ? (WHITE[r + ',' + g + ',' + b] || null) : null;
-    const kinds = root.EDEN_LOOK === 'new' ? [['thatch', true], ['slate', false], ['tile', true], ['thatch', false]] : [[null, false], ['thatch', true], ['tile', false], ['thatch', false]];
+    /* no whitewash and no slate or tile: on the log cottage they made a medieval house of it; the roofs vary as the age had them */
+    const kinds = [[null, false], ['thatch', false], ['oldthatch', false], ['reed', false], ['bark', false]];
     A.houseVar = kinds.map(([rk, white]) => {
       if (!rk && !white) return { img: cottage, snow: A.houseSnow, lit: A.houseLit, snowLit: A.houseSnowLit };
       const R = ROOF[rk];
