@@ -218,10 +218,9 @@ S.apply = function (A, h) {
   /* the cottage's side window, lit at night: the panes of cottage.png (about x 76-85%, y 58-71% of the sprite) turned warm */
   const panes = src => recolour(src, (r, g, b, x, y) => { const s = r + g + b; return x >= src.width * 0.76 && x < src.width * 0.853 && y >= src.height * 0.58 && y < src.height * 0.71 && s >= 150 && s < 260 ? (y % 3 ? [255, 214, 120] : [255, 238, 170]) : null; });
   A.houseLit = panes(cottage); A.houseSnowLit = panes(A.houseSnow);
-  /* the look test (new look only): houses of several kinds from the one cottage, picked by the house's id in the view.
-     The roof is the cottage's blue-green and the dark shingle lines touching it; the walls are its tan planks. Each kind
-     takes a roof (golden thatch, dark slate, red-brown tile) and walls (whitewash between the timbers, or the timber itself). */
-  if (root.EDEN_LOOK === 'new') {
+  /* houses of several kinds from the one cottage, picked by the house's id in the view (both classic and new look).
+     The roof is the cottage's blue-green and the dark shingle lines touching it; the walls are its tan planks. */
+  {
     const cw = cottage.width, chh = cottage.height, cpx = cottage.getContext('2d').getImageData(0, 0, cw, chh).data;
     const teal = (r, g, b) => b > r + 8 && g > r && !dark(r, g, b);
     const tealAt = (x, y) => { if (x < 0 || y < 0 || x >= cw || y >= chh) return false; const i = (y * cw + x) * 4; return cpx[i + 3] > 0 && teal(cpx[i], cpx[i + 1], cpx[i + 2]); };
@@ -238,10 +237,11 @@ S.apply = function (A, h) {
     };
     const WHITE = { '169,133,93': [230, 224, 208], '154,105,79': [208, 200, 182], '222,191,133': [244, 240, 228], '208,154,109': [226, 218, 200], '141,83,58': [104, 70, 50], '89,14,38': [124, 108, 92], '117,41,55': [164, 152, 134], '147,51,50': [176, 164, 146] };
     const wallOf = (white, r, g, b) => white ? (WHITE[r + ',' + g + ',' + b] || null) : null;
-    const kinds = [['thatch', true], ['slate', false], ['tile', true], ['thatch', false]];
+    const kinds = root.EDEN_LOOK === 'new' ? [['thatch', true], ['slate', false], ['tile', true], ['thatch', false]] : [[null, false], ['thatch', true], ['tile', false], ['thatch', false]];
     A.houseVar = kinds.map(([rk, white]) => {
+      if (!rk && !white) return { img: cottage, snow: A.houseSnow, lit: A.houseLit, snowLit: A.houseSnowLit };
       const R = ROOF[rk];
-      const img = recolour(cottage, (r, g, b, x, y) => roofOf(R, r, g, b, x, y) || wallOf(white, r, g, b));
+      const img = recolour(cottage, (r, g, b, x, y) => (R && roofOf(R, r, g, b, x, y)) || wallOf(white, r, g, b));
       /* snow lies where the roof is, as on the classic house */
       const snow = recolour(img, (r, g, b, x, y) => tealAt(x, y) ? (y % 4 === 3 ? [205, 218, 234] : hash(x >> 1, y) < 0.85 ? [246, 249, 252] : [227, 235, 245]) : null);
       return { img, snow, lit: panes(img), snowLit: panes(snow) };
@@ -255,13 +255,35 @@ S.apply = function (A, h) {
   if (S.meta.hut) { A.hut = one('hut'); A.hutSnow = snowOn(A.hut); A.hutLake = A.hutLakeSnow = null; }
   if (S.meta.well) { A.well = one('well'); A.wellSnow = snowOn(A.well); }
   if (S.meta.lakehouse) { A.houseLake = one('lakehouse'); A.houseLakeSnow = snowOn(A.houseLake); }
-  /* the look test (new look only): huts and tents a little apart in hue, picked by id in the view (as it is, a warmer, a greyer) */
-  if (root.EDEN_LOOK === 'new') {
-    const tint = (src, m) => recolour(src, (r, g, b) => dark(r, g, b) ? null : [Math.min(255, r * m[0]), Math.min(255, g * m[1]), Math.min(255, b * m[2])]);
-    const vary = (img, snow) => [[1, 1, 1], [1.07, 1.0, 0.88], [0.92, 0.95, 0.98]].map(m => m[0] === 1 && m[1] === 1 ? { img, snow } : { img: tint(img, m), snow: tint(snow, m) });
-    if (S.meta.hut) A.hutVar = vary(A.hut, A.hutSnow);
-    if (S.meta.tent) A.tentVar = vary(A.tent, A.tentSnow);
+
+  /* Wood Age isometric buildings (Phase 2): replaces the old flat front-view drawings in art.js with crisp 2:1 isometric art */
+  const BLD_SCALE = { granary: 1.12, storehouse: 1.15, kiln: 1.05, workshop: 1.14, pen: 1.12, healerhouse: 1.18, tallyhouse: 1.12, dairy: 1.14, hall: 1.24, shrine: 1.08 };
+  for (const k in BLD_SCALE) if (S.meta[k]) { A[k] = sized(one(k), BLD_SCALE[k]); A[k + 'Snow'] = snowOn(A[k]); }
+
+  /* Dwelling variants for huts (timber-thatch, wattle-and-daub, bark-shingle) and tents (three natural hide tones) in both classic & new look */
+  const tint = (src, m) => recolour(src, (r, g, b) => dark(r, g, b) ? null : [cl(r * m[0]), cl(g * m[1]), cl(b * m[2])]);
+  if (S.meta.tent) {
+    A.tentVar = [[1, 1, 1], [1.07, 0.99, 0.87], [0.90, 0.93, 0.96]].map(m => m[0] === 1 && m[1] === 1 ? { img: A.tent, snow: A.tentSnow } : { img: tint(A.tent, m), snow: tint(A.tentSnow, m) });
   }
+  if (S.meta.hut) {
+    const hv = [{ img: A.hut, snow: A.hutSnow }];
+    for (const vk of ['hut_daub', 'hut_bark']) if (S.meta[vk]) { const im = sized(one(vk), 1.06); hv.push({ img: im, snow: snowOn(im) }); }
+    A.hutVar = hv;
+  }
+
+  /* New causal Wood Age village structures (midden, smoke_rack, pier, watch_fire, log_yard) */
+  const STRUCT_SCALE = { midden: 1.0, smoke_rack: 1.0, pier: 1.1, watch_fire: 1.0, log_yard: 1.0 };
+  A.struct = {}; A.structSnow = {};
+  for (const k in STRUCT_SCALE) if (S.meta[k]) { A.struct[k] = sized(one(k), STRUCT_SCALE[k]); A.structSnow[k] = snowOn(A.struct[k]); }
+
+  /* Multi-stage isometric construction phases (Phase 0 footings -> Phase 1 timber frame -> Phase 2 walls & half-roof) */
+  A.build = {}; A.buildSnow = {};
+  for (const arch of ['house', 'hut', 'tent', 'granary', 'round', 'pen']) {
+    if (!S.meta['build_' + arch + '_0']) continue;
+    A.build[arch] = [0, 1, 2].map(ph => one('build_' + arch + '_' + ph));
+    A.buildSnow[arch] = A.build[arch].map(snowOn);
+  }
+
   // ---------------------------------------------------------------- the things of village life (generated with RD Lite, 2026-11-22):
   // each brought to Eden's scale by the height it should stand at, in pixels (a grown person is about 36)
   const PROP_H = { stall_red: 50, stall_green: 46, table_bench: 26, barrels: 24, crates: 26, haystack: 34, beehives: 24, washing_line: 38, lantern: 34, signpost: 28,

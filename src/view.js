@@ -876,6 +876,37 @@ function wantProps() {
     if (P.scarecrow) for (let m = -8; m <= 8; m++) for (let k = -8; k <= 8; k++) { const x = T0.x + k * W.PITCH + 2, y = T0.y + m * W.PITCH + 2; if (x < 0 || y < 0 || x >= N || y >= N || !W.field[y * N + x] || (k * 7 + m * 3) % 3) continue; want.set('sc' + x + ',' + y, { kind: 'prop', x: x + 0.5, y: y + 0.5, base: 'sc', img: P.scarecrow, dy: 3 }); }
     /* stumps left by felling, with mushrooms, where nothing else has been put since */
     if (P.stump_mushrooms) for (const j of (S.stumps || []).slice(-40)) { if (W.tree[j] > 0.05 || W.field[j] || T0.road[j] || lotMask[j] || (W.owner && W.owner[j]) || W.water[j] || !clearAt(j % N, (j / N) | 0)) continue; want.set('st' + j, { kind: 'prop', x: (j % N) + 0.5, y: ((j / N) | 0) + 0.5, base: 'st', img: P.stump_mushrooms, dy: 3 }); }
+    /* Phase 2 causal Wood Age village structures: midden, smokehouse drying rack, fishing pier, wolf-ward watch beacon, timber log yard */
+    if (A.struct) {
+      const stImg = (k, tx, ty) => { const j = Math.floor(ty) * N + Math.floor(tx), sn = j >= 0 && j < N * N && W.snow[j] > 0.08; return (sn && A.structSnow && A.structSnow[k]) ? A.structSnow[k] : A.struct[k]; };
+      if (T0.skills && T0.skills.midden && A.struct.midden) {
+        const mx = clamp(camp.x + 3.4, 2, N - 3), my = clamp(camp.y - 2.6, 2, N - 3);
+        setNear('midden', { kind: 'prop', x: mx, y: my, base: 'midden', img: stImg('midden', mx, my), dy: 4 });
+      }
+      if (T0.skills && T0.skills.fire && ((T0.hunts || 0) >= 2 || (T0.store || 0) >= 4) && A.struct.smoke_rack) {
+        const sx = clamp(fire.x - 1.8, 2, N - 3), sy = clamp(fire.y - 1.2, 2, N - 3);
+        setNear('smokerack', { kind: 'prop', x: sx, y: sy, base: 'smokerack', img: stImg('smoke_rack', sx, sy), dy: 4 });
+      }
+      if (((T0.skills && T0.skills.palisade) || (T0.need && T0.need.danger > 0.5)) && A.struct.watch_fire) {
+        const wx2 = clamp(camp.x - 3.2, 2, N - 3), wy2 = clamp(camp.y + 2.6, 2, N - 3);
+        setNear('watchfire', { kind: 'prop', x: wx2, y: wy2, base: 'watchfire', img: stImg('watch_fire', wx2, wy2), dy: 4 });
+      }
+      if ((T0.wood || 0) >= 4 && A.struct.log_yard) {
+        const lx = clamp(store.x - 1.8, 2, N - 3), ly = clamp(store.y + 1.6, 2, N - 3);
+        setNear('logyard', { kind: 'prop', x: lx, y: ly, base: 'logyard', img: stImg('log_yard', lx, ly), dy: 4 });
+      }
+      if (A.struct.pier && S.agents.some(b => b.alive && b.job === 'fisher')) {
+        let best = null, bd = 1e9;
+        for (let dy = -12; dy <= 12; dy++) for (let dx = -12; dx <= 12; dx++) {
+          const px2 = (camp.x | 0) + dx, py2 = (camp.y | 0) + dy;
+          if (px2 < 2 || py2 < 2 || px2 >= N - 2 || py2 >= N - 2) continue;
+          const ti = py2 * N + px2;
+          if (W.water[ti] || !nearWater[ti] || !clearAt(px2 + 0.5, py2 + 0.5, null, false) || used.has(ti)) continue;
+          const d2 = dx * dx + dy * dy; if (d2 < bd) { bd = d2; best = [px2, py2]; }
+        }
+        if (best) { used.add(best[1] * N + best[0]); want.set('pier', { kind: 'prop', x: best[0] + 0.5, y: best[1] + 0.5, base: 'pier', img: stImg('pier', best[0], best[1]), dy: 6 }); }
+      }
+    }
   }
   /* once there has been music by the fire, there are logs to sit on round it */
   if (campOn && S.musicT) for (let k = 0; k < 3; k++) { const ang = k * 2.1 + 0.5; setNear('ls' + k, { kind: 'seat', x: fire.x + Math.cos(ang) * 1.1, y: fire.y + Math.sin(ang) * 0.9, base: 'ls', img: A.logSeat, dy: 2 }); }
@@ -948,8 +979,8 @@ function storeyed(im, floors) {
 }
 const mirrors = new WeakMap();
 function mirrorOf(im) { let m = mirrors.get(im); if (!m) { m = mkC(im.width, im.height); const x = m.getContext('2d'); x.translate(im.width, 0); x.scale(-1, 1); x.drawImage(im, 0, 0); mirrors.set(im, m); } return m; }
-/* the look test: in the new look a house, hut or tent is one of a few kinds (roof, walls, hue), the same for the same house always */
-const dwellVar = (kind, lake, id) => { if (!NEWLOOK || lake || id === undefined) return null; const V = kind === 'house' ? A.houseVar : kind === 'hut' ? A.hutVar : kind === 'tent' ? A.tentVar : null; return V ? V[((id * 7 + 3) >>> 0) % V.length] : null; };
+/* houses, huts and tents vary by id in both classic and new look (roofs, daub/bark walls, hide tones) */
+const dwellVar = (kind, lake, id) => { if (lake || id === undefined) return null; const V = kind === 'house' ? A.houseVar : kind === 'hut' ? A.hutVar : kind === 'tent' ? A.tentVar : null; return V ? V[((id * 7 + 3) >>> 0) % V.length] : null; };
 const dwellImg = (kind, lake, snowy, id) => { const v = dwellVar(kind, lake, id); if (v) return snowy ? v.snow : v.img; return A[kind + (lake && (kind === 'hut' || kind === 'house') ? 'Lake' : '') + (snowy ? 'Snow' : '')] || A.hut; };
 // well-trodden ways: from the fire to every door, to the well, and down to the nearest water
 let waterSpot = null;
@@ -1930,10 +1961,11 @@ function frame(t) {
        with the fire off to its right on screen is drawn mirrored (straight below the fire, half each way) */
     const toFire = (camp.x - camp.y) - (h.x - h.y), flip = toFire > 0.5 || (Math.abs(toFire) <= 0.5 && h.id % 2 === 1), face = im => flip ? mirrorOf(im) : im;
     if (h.upon) continue;   /* drawn with the house it stands on */
-    if (h.was && h.p < 1) put(face(storeyed(dwellImg(h.was, h.lake, snowy, h.id), h.floors || 1)), wx, wy, { scaf: h.p, alpha: al < 1 ? al : undefined, hut: h, cast: CAST_B });   // lived in while it is rebuilt around them
-    else { const d = put(face(storeyed(dwellImg(h.kind, h.lake, snowy, h.id), (h.floors || 1) + (h.floorUp ? 1 : 0))), wx, wy, { build: h.p < 1 ? h.p : undefined, scaf: h.floorUp ? 0.6 : undefined, alpha: al < 1 ? al : undefined, hut: h, cast: CAST_B, pop: h.doneT && now - h.doneT < 450 ? (now - h.doneT) / 450 : undefined });
-      /* a hearth burning inside: smoke from the chimney, or up through a hut's roof */
+    if (h.was && h.p < 1) put(face(storeyed(dwellImg(h.was, h.lake, snowy, h.id), h.floors || 1)), wx, wy, { scaf: h.p, alpha: al < 1 ? al : undefined, hut: h, cast: CAST_B, flip, snowy });   // lived in while it is rebuilt around them
+    else { const d = put(face(storeyed(dwellImg(h.kind, h.lake, snowy, h.id), (h.floors || 1) + (h.floorUp ? 1 : 0))), wx, wy, { build: h.p < 1 ? h.p : undefined, scaf: h.floorUp ? 0.6 : undefined, alpha: al < 1 ? al : undefined, hut: h, cast: h.p < 0.34 ? undefined : CAST_B, flip, snowy, pop: h.doneT && now - h.doneT < 450 ? (now - h.doneT) / 450 : undefined });
+      /* a hearth burning inside: smoke from the chimney, or up through a hut's roof, or from a firing kiln / council hall */
       if ((h.kind === 'house' || h.kind === 'hut') && !h.lake && h.p >= 1 && S.tickNo - (h.lit ?? -9) <= 1 && dts > 0 && Math.random() < dts * 1.6 && vis(wx, wy)) { const k2 = h.kind === 'house' ? 0.8 : 0.5; spawn('smoke', d.x + (flip ? 1 - k2 : k2) * d.img.width + R(-1, 1), d.top + 4, { vy: -0.014, vx: 0.005, max: 3400, s: 2, grow: 5 }); }
+      if ((h.kind === 'kiln' || h.kind === 'hall') && h.p >= 1 && dts > 0 && Math.random() < dts * (h.kind === 'kiln' ? 2.2 : 0.9) && vis(wx, wy)) { spawn('smoke', d.x + d.img.width * 0.5 + R(-2, 2), d.top + 3, { vy: -0.015, vx: 0.005, max: 3200, s: 2, grow: 5 }); }
       /* windows lit at night where people are home */
       h.win = null; if (h.kind === 'house' && !h.lake && h.p >= 1 && (h.floors || 1) === 1 && !h.floorUp && A.houseLit) { const hv = dwellVar('house', false, h.id), L = hv ? (snowy ? hv.snowLit : hv.lit) : snowy ? A.houseSnowLit : A.houseLit; h.win = { x: d.x + (flip ? 0.19 : 0.81) * d.img.width, y: d.top + 0.64 * d.img.height }; d.lit = h.sleepers && dark > 0.1 ? (flip ? mirrorOf(L) : L) : null; } }
   }
@@ -2391,32 +2423,34 @@ function drawSway(im, d, wind) {
   const w = im.width, h = im.height, cut = Math.round(h * 0.62), off = Math.round(Math.sin(now / 1500 + d.sway * 1.7) * wind * 0.8);
   cx.drawImage(im, 0, cut, w, h - cut, d.x, d.top + cut, w, h - cut); cx.drawImage(im, 0, 0, w, cut, d.x + off, d.top, w, cut);
 }
-// a hut going up: a ring of poles, then walls and thatch rising from the ground
+/* Phase 2: buildings go up through 3 true isometric construction phases: staked footings -> timber framing -> walls & half-roof -> finished */
+const BUILD_ARCH = { tent: 'tent', hut: 'hut', granary: 'granary', pen: 'pen', well: 'round', kiln: 'round', shrine: 'round' };
 function drawBuilding(d) {
-  const im = d.img, w = im.width, h = im.height, p = d.build, al = d.alpha === undefined ? 1 : d.alpha, cxp = Math.round(d.x + w / 2), base = d.top + h - 3;
+  const im = d.img, w = im.width, h = im.height, p = d.build, al = d.alpha === undefined ? 1 : d.alpha, cxp = Math.round(d.x + w / 2), base = d.top + h - 2;
   cx.globalAlpha = al;
-  // the plot: cleared earth, a peg at each corner
+  const kind = d.hut ? d.hut.kind : 'house', arch = BUILD_ARCH[kind] || 'house';
+  const set = A.build && ((d.snowy && A.buildSnow && A.buildSnow[arch]) || A.build[arch]);
+  if (set && set.length === 3) {
+    const ph = p < 0.34 ? 0 : p < 0.68 ? 1 : 2;
+    let bi = set[ph];
+    if (d.flip) bi = mirrorOf(bi);
+    /* scale the phase sprite cleanly to match the target building's footprint width */
+    const sc = clamp(w / set[2].width, 0.72, 1.38), dw = Math.round(bi.width * sc), dh = Math.round(bi.height * sc);
+    cx.drawImage(bi, Math.round(cxp - dw / 2), Math.round(base - dh), dw, dh);
+    drawPiles(d, Math.round(cxp + dw * 0.28), Math.round(base - 4));
+    cx.globalAlpha = 1;
+    return;
+  }
+  /* fallback when PNG sheets are not loaded */
   const fw = Math.round(w * 0.4), fh = fw >> 1, cy0 = base - fh, C4 = [[cxp, cy0 - fh], [cxp + fw, cy0], [cxp, cy0 + fh], [cxp - fw, cy0]];
   cx.fillStyle = '#a5825a'; cx.beginPath(); cx.moveTo(C4[0][0], C4[0][1]); for (const q of C4) cx.lineTo(q[0], q[1]); cx.closePath(); cx.fill();
   cx.strokeStyle = '#6e5137'; cx.lineWidth = 1; cx.stroke();
   cx.fillStyle = '#5a3f2a'; for (const q of C4) cx.fillRect(q[0] - 1, q[1] - 5, 2, 6);
-  // the frame: a post at each corner, then the plates that tie their tops together
   const k1 = clamp((p - 0.06) / 0.28, 0, 1), k2 = clamp((p - 0.36) / 0.64, 0, 1), ph = Math.round(h * 0.4 * Math.min(1, k1 * 1.4));
   if (k1 > 0 && k2 < 0.75) {
     cx.fillStyle = '#8a6a48'; for (const q of C4) cx.fillRect(q[0] - 1, q[1] - ph, 3, ph);
-    if (k1 > 0.72) {
-      cx.strokeStyle = '#6e5137';
-      cx.lineWidth = 2;
-      cx.beginPath();
-      cx.moveTo(C4[3][0], C4[3][1] - ph);
-      cx.lineTo(C4[0][0], C4[0][1] - ph);
-      cx.lineTo(C4[1][0], C4[1][1] - ph);
-      cx.lineTo(C4[2][0], C4[2][1] - ph);
-      cx.closePath();
-      cx.stroke();
-    }
+    if (k1 > 0.72) { cx.strokeStyle = '#6e5137'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(C4[3][0], C4[3][1] - ph); cx.lineTo(C4[0][0], C4[0][1] - ph); cx.lineTo(C4[1][0], C4[1][1] - ph); cx.lineTo(C4[2][0], C4[2][1] - ph); cx.closePath(); cx.stroke(); }
   }
-  // walls, then the roof, rise from the ground
   const sh = Math.round(h * k2); if (sh > 0) cx.drawImage(im, 0, h - sh, w, sh, d.x, d.top + h - sh, w, sh);
   drawPiles(d, cxp + fw - 6, cy0 + fh - 4);
   cx.globalAlpha = 1;
@@ -2427,12 +2461,23 @@ function drawPiles(d, px, py) {
   for (let q = 0; q < logs; q++) cx.drawImage(A.item.log, px + (q % 2) * 4, py - (q >> 1) * 3);
   for (let q = 0; q < stones; q++) cx.drawImage(A.item.stone, px - 12 - (q % 2) * 5, py + 1 - (q >> 1) * 3);
 }
-// a dwelling being rebuilt around the people in it: poles up the sides, planks rising with the work
+// a dwelling being rebuilt or raised a storey: isometric timber scaffold poles, cross-bracing and plank walkways
 function drawScaffold(d) {
-  const w = d.img.width, h = d.img.height, base = d.top + h - 3, top = Math.round(base - h * 0.85 * Math.max(0.15, d.scaf));
-  cx.fillStyle = '#6e5137'; for (const px of [d.x + 3, d.x + w - 5]) cx.fillRect(px, top, 2, base - top);
-  cx.fillStyle = '#a8855c'; for (let yy = base - 10; yy > top; yy -= 12) cx.fillRect(d.x + 3, yy, w - 6, 2);
-  drawPiles(d, d.x + w - 8, base - 2);
+  const w = d.img.width, h = d.img.height, base = d.top + h - 3, top = Math.round(base - h * 0.84 * Math.max(0.18, d.scaf));
+  const x0 = Math.round(d.x + 4), x1 = Math.round(d.x + w * 0.5), x2 = Math.round(d.x + w - 5);
+  const y0 = base - Math.round(w * 0.14), y1 = base, y2 = base - Math.round(w * 0.14);
+  const poles = [[x0, y0], [x1, y1], [x2, y2]];
+  /* upright scaffold poles with dark outline */
+  for (const [px, py] of poles) { cx.fillStyle = '#261a16'; cx.fillRect(px - 1, top, 4, py - top); cx.fillStyle = '#7e5638'; cx.fillRect(px, top + 1, 2, py - top - 1); }
+  /* isometric plank walkways & diagonal cross-braces wrapping both front faces */
+  cx.lineWidth = 2;
+  for (let off = 10; y1 - off > top + 2; off += 13) {
+    cx.strokeStyle = '#3d271e'; cx.beginPath(); cx.moveTo(x0, y0 - off + 1); cx.lineTo(x1, y1 - off + 1); cx.lineTo(x2, y2 - off + 1); cx.stroke();
+    cx.strokeStyle = '#c89c68'; cx.beginPath(); cx.moveTo(x0, y0 - off); cx.lineTo(x1, y1 - off); cx.lineTo(x2, y2 - off); cx.stroke();
+  }
+  cx.lineWidth = 1; cx.strokeStyle = '#684329';
+  cx.beginPath(); cx.moveTo(x0, y0 - 4); cx.lineTo(x1, top + 4); cx.moveTo(x1, y1 - 4); cx.lineTo(x2, top + 4); cx.stroke();
+  drawPiles(d, x2 - 6, y2 - 2);
 }
 // a fishing rod and line out to a bobbing float; now and then a fish comes up on it
 function drawRod(d) {
