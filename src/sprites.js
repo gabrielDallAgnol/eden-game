@@ -261,6 +261,15 @@ S.apply = function (A, h) {
   if (S.meta.well) { A.well = one('well'); A.wellSnow = snowOn(A.well); }
   if (S.meta.lakehouse) { A.houseLake = one('lakehouse'); A.houseLakeSnow = snowOn(A.houseLake); }
 
+  /* Additional Wood Age dwelling architectures (longhouse, pit house, A-frame lodge) appended to A.houseVar & exposed as A.houseArch */
+  const litWin = src => recolour(src, (r, g, b, x, y) => (Math.abs(r - 70) < 10 && Math.abs(g - 44) < 10 && Math.abs(b - 56) < 10) ? (y % 2 ? [255, 214, 120] : [255, 238, 170]) : null);
+  A.houseArch = {};
+  for (const [ak, sk] of [['longhouse', 'house_longhouse'], ['pithouse', 'house_pithouse'], ['aframe', 'house_aframe']]) if (S.meta[sk]) {
+    const im = one(sk), sn = snowOn(im), entry = { img: im, snow: sn, lit: litWin(im), snowLit: litWin(sn) };
+    A.houseArch[ak] = entry;
+    A.houseVar.push(entry);
+  }
+
   /* Wood Age isometric buildings (Phase 2): loaded at 1:1 native pixels (zero fractional mixels) */
   const newLook = root.EDEN_LOOK === 'new';
   const reTealRoof = (src, R) => recolour(src, (r, g, b) => {
@@ -310,14 +319,42 @@ S.apply = function (A, h) {
     A.buildSnow[arch] = A.build[arch].map(snowOn);
   }
 
+  /* Bigger-matrix invention & knack drawings (1:1 native pixels, keyed by sim.js KNACKS names + snow versions) */
+  const KNACK_SRC = {
+    cord: 'knack_cord', tar: 'knack_tar', nets: 'knack_nets', harpoons: 'knack_harpoons',
+    bow: 'knack_bow', thrower: 'knack_thrower', harenets: 'knack_harenets', pits: 'knack_pits',
+    store: 'knack_cache', smoke: 'knack_drying_rack', sickle: 'knack_sickle', quern: 'knack_quern',
+    oven: 'knack_oven', clothes: 'knack_tanning', needle: 'knack_tanning', capes: 'knack_capes',
+    ferment: 'knack_ferment', flake: 'knack_flake', daub: 'knack_daub', gather: 'knack_gather'
+  };
+  A.knack = {}; A.knackSnow = {};
+  for (const k in KNACK_SRC) if (S.meta[KNACK_SRC[k]]) {
+    const im = one(KNACK_SRC[k]);
+    A.knack[k] = im; A.knackSnow[k] = snowOn(im);
+  }
+
   // ---------------------------------------------------------------- the things of village life (generated with RD Lite, 2026-11-22):
   // each brought to Eden's scale by the height it should stand at, in pixels (a grown person is about 36)
   const PROP_H = { stall_red: 50, stall_green: 46, table_bench: 26, barrels: 24, crates: 26, haystack: 34, beehives: 24, washing_line: 38, lantern: 34, signpost: 28,
     planter: 18, scarecrow: 34, wheelbarrow: 20, chopping_block: 18, trough: 18, coop: 34, cooking_spit: 26, fish_rack: 30, music_corner: 22, rocking_chair: 24,
     laundry_tub: 18, potted_plants: 18, pumpkins: 18, wheat_sheaves: 24, stump_mushrooms: 18, bench_flowers: 22, firewood_stack: 30, woodworking_bench: 24,
     loom: 28, herb_drying: 26, toy_horse: 14 };
+  const NATIVE_SMALL = new Set(['burrow', 'den', 'grave', 'basket', 'woodpile_0', 'woodpile_1', 'woodpile_2', 'log_seat', 'bench', 'bench_carved']);
   A.prop = {};
-  for (const k in S.meta) if (k.startsWith('prop_')) { const n = k.slice(5), c = one(k); A.prop[n] = sized(c, (PROP_H[n] || 24) / c.height); }
+  for (const k in S.meta) if (k.startsWith('prop_')) {
+    const n = k.slice(5), c = one(k);
+    if (NATIVE_SMALL.has(n)) A.prop[n] = c;
+    else A.prop[n] = sized(c, (PROP_H[n] || 24) / c.height);
+  }
+  /* Phase 4: upgrade code-drawn small assets in art.js with crisp 1:1 isometric pixel art */
+  if (A.prop.burrow) { A.burrow = A.prop.burrow; A.burrowSnow = snowOn(A.burrow); }
+  if (A.prop.den) { A.den = A.prop.den; A.denSnow = snowOn(A.den); }
+  if (A.prop.grave) A.grave = A.prop.grave;
+  if (A.prop.basket) A.basket = A.prop.basket;
+  if (A.prop.woodpile_0 && A.prop.woodpile_1 && A.prop.woodpile_2) A.woodpile = [A.prop.woodpile_0, A.prop.woodpile_1, A.prop.woodpile_2];
+  if (A.prop.log_seat) A.logSeat = A.prop.log_seat;
+  if (A.prop.bench) A.bench = A.prop.bench;
+  if (A.prop.bench_carved) A.benchCarved = A.prop.bench_carved;
   if (S.meta.cart) { A.cart = sized(one('cart'), 0.66); A.cartL = flip(A.cart); }
   yarProps(A, one, sized, shrink, flip, mk, snowOn, hash, recolour, dark, dots, snowCap, cl);
 };

@@ -916,7 +916,7 @@ function wantProps() {
         const mx = clamp(camp.x + 3.4, 2, N - 3), my = clamp(camp.y - 2.6, 2, N - 3);
         setNear('midden', { kind: 'prop', x: mx, y: my, base: 'midden', img: stImg('midden', mx, my), dy: 4 });
       }
-      if (T0.skills && T0.skills.fire && ((T0.hunts || 0) >= 2 || (T0.store || 0) >= 4) && A.struct.smoke_rack) {
+      if (T0.skills && T0.skills.fire && !T0.skills.smoke && ((T0.hunts || 0) >= 2 || (T0.store || 0) >= 4) && A.struct.smoke_rack) {
         const sx = clamp(fire.x - 1.8, 2, N - 3), sy = clamp(fire.y - 1.2, 2, N - 3);
         setNear('smokerack', { kind: 'prop', x: sx, y: sy, base: 'smokerack', img: stImg('smoke_rack', sx, sy), dy: 4 });
       }
@@ -938,6 +938,69 @@ function wantProps() {
           const d2 = dx * dx + dy * dy; if (d2 < bd) { bd = d2; best = [px2, py2]; }
         }
         if (best) { used.add(best[1] * N + best[0]); want.set('pier', { kind: 'prop', x: best[0] + 0.5, y: best[1] + 0.5, base: 'pier', img: stImg('pier', best[0], best[1]), dy: 6 }); }
+      }
+    }
+    /* Phase 4 & bigger-matrix knacks: every learned knack shows as a physical thing in camp, on the bank, or by the fields */
+    if (A.knack && T0.skills) {
+      const sk = T0.skills;
+      const knImg = (k, tx, ty) => { const j = Math.floor(ty) * N + Math.floor(tx), sn = j >= 0 && j < N * N && W.snow[j] > 0.08; return (sn && A.knackSnow && A.knackSnow[k]) ? A.knackSnow[k] : A.knack[k]; };
+      const putKn = (id, k, ax, ay, dy) => {
+        if (!A.knack[k]) return;
+        const x0 = clamp(ax, 2, N - 3), y0 = clamp(ay, 2, N - 3);
+        if (setNear('kn_' + id, { kind: 'prop', x: x0, y: y0, base: 'kn_' + k, img: knImg(k, x0, y0), dy: dy || 4 })) return;
+        for (let rad = 2; rad <= 5; rad++) for (let oy = -rad; oy <= rad; oy++) for (let ox = -rad; ox <= rad; ox++) {
+          if (Math.abs(ox) !== rad && Math.abs(oy) !== rad) continue;
+          const tx = Math.floor(x0) + ox, ty = Math.floor(y0) + oy, ti = ty * N + tx;
+          if (tx < 2 || ty < 2 || tx >= N - 2 || ty >= N - 2 || used.has(ti) || !clearAt(tx + 0.5, ty + 0.5, null, true)) continue;
+          used.add(ti); want.set('kn_' + id, { kind: 'prop', x: tx + 0.5, y: ty + 0.5, base: 'kn_' + k, img: knImg(k, tx, ty), dy: dy || 4 }); return;
+        }
+      };
+      const putBank = (id, k) => {
+        if (!A.knack[k]) return;
+        let best = null, bd = 1e9;
+        for (let dy = -13; dy <= 13; dy++) for (let dx = -13; dx <= 13; dx++) {
+          const px2 = (camp.x | 0) + dx, py2 = (camp.y | 0) + dy;
+          if (px2 < 2 || py2 < 2 || px2 >= N - 2 || py2 >= N - 2) continue;
+          const ti = py2 * N + px2;
+          if (W.water[ti] || !nearWater[ti] || !clearAt(px2 + 0.5, py2 + 0.5, null, false) || used.has(ti)) continue;
+          const d2 = dx * dx + dy * dy; if (d2 < bd) { bd = d2; best = [px2, py2]; }
+        }
+        if (best) { used.add(best[1] * N + best[0]); want.set('kn_' + id, { kind: 'prop', x: best[0] + 0.5, y: best[1] + 0.5, base: 'kn_' + k, img: knImg(k, best[0], best[1]), dy: 4 }); }
+      };
+      /* Hearth & fire knacks */
+      if (sk.oven) putKn('oven', 'oven', fire.x + 1.5, fire.y - 1.1);
+      if (sk.tar) putKn('tar', 'tar', fire.x - 1.5, fire.y - 1.6);
+      if (sk.smoke) putKn('smoke', 'smoke', fire.x - 1.9, fire.y - 0.5);
+      if (sk.flake) putKn('flake', 'flake', fire.x + 1.6, fire.y + 1.5);
+      /* Camp, storage, craft & clothing knacks */
+      if (sk.pits) putKn('pits', 'pits', store.x - 1.5, store.y - 1.3);
+      if (sk.store && !sk.granary) putKn('cache', 'store', store.x + 1.3, store.y + 1.6);
+      if (sk.cord) putKn('cord', 'cord', store.x - 2.3, store.y + 0.3);
+      if (sk.quern) putKn('quern', 'quern', store.x + 1.5, store.y - 1.4);
+      if (sk.clothes || sk.needle) putKn('tanning', 'clothes', camp.x + 2.4, camp.y + 1.2);
+      if (sk.capes) putKn('capes', 'capes', camp.x - 2.4, camp.y - 1.5);
+      if (sk.daub) putKn('daub', 'daub', camp.x + 2.7, camp.y - 1.4);
+      if (sk.gather) putKn('gather', 'gather', store.x + 0.4, store.y + 2.2);
+      /* Hunting & trapping knacks */
+      if (sk.bow) putKn('bow', 'bow', camp.x - 2.5, camp.y + 1.9);
+      if (sk.thrower) putKn('thrower', 'thrower', camp.x + 2.6, camp.y + 2.4);
+      if (sk.harenets) putKn('harenets', 'harenets', camp.x - 3.6, camp.y - 2.2);
+      /* Riverbank fishing & curing knacks */
+      if (sk.nets) putBank('nets', 'nets');
+      if (sk.harpoons) putBank('harpoons', 'harpoons');
+      if (sk.ferment) putBank('ferment', 'ferment');
+      /* Harvest sickle: beside a sown field if one exists, otherwise by the store */
+      if (sk.sickle) {
+        let fx2 = store.x + 2.1, fy2 = store.y + 0.4;
+        for (let dy = -10; dy <= 10; dy++) {
+          let found = false;
+          for (let dx = -10; dx <= 10; dx++) {
+            const tx = (camp.x | 0) + dx, ty = (camp.y | 0) + dy;
+            if (tx >= 2 && ty >= 2 && tx < N - 2 && ty < N - 2 && W.field[ty * N + tx]) { fx2 = tx + 1.2; fy2 = ty + 0.5; found = true; break; }
+          }
+          if (found) break;
+        }
+        putKn('sickle', 'sickle', fx2, fy2);
       }
     }
   }

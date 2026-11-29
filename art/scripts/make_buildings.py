@@ -64,6 +64,12 @@ DAUB_R = [rgb("#9f8e79"), rgb("#8b7b69"), rgb("#756658")]
 THATCH_L = [rgb("#f0cc84"), rgb("#e4b96e"), rgb("#cf9b5b"), rgb("#b07846")]
 THATCH_R = [rgb("#e2b76d"), rgb("#cf9b5b"), rgb("#b27b48"), rgb("#8d593a")]
 
+# Wood Age old weathered thatch & reed thatch (matching sprites.js ROOF.oldthatch / ROOF.reed!)
+OLDTHATCH_L = [rgb("#c9a66b"), rgb("#b38e58"), rgb("#977246"), rgb("#765636")]
+OLDTHATCH_R = [rgb("#b18c56"), rgb("#977246"), rgb("#7c5b39"), rgb("#5d422c")]
+REED_L = [rgb("#c7ba8b"), rgb("#b1a476"), rgb("#94875f"), rgb("#73684a")]
+REED_R = [rgb("#afa275"), rgb("#958860"), rgb("#7a6f4e"), rgb("#5b523b")]
+
 # Signature Eden teal-slate shingles (literal cottage.png & lakehouse.png roof palette!)
 # Note: src/sprites.js automatically recolours these to slate/tile/thatch in ?look=new mode!
 TEAL_L = [rgb("#6daea7"), rgb("#589697"), rgb("#467c85"), rgb("#365d6c")]
@@ -1319,9 +1325,109 @@ def make_build_pen(phase):
     return cv.to_image()
 
 
+# ==============================================================================
+# PART 5: GENUINELY DIFFERENT WOOD AGE DWELLING ARCHITECTURES (A.houseVar)
+# ==============================================================================
+def make_house_longhouse():
+    """Wood Age timber longhouse: low chestnut log walls on fieldstone footing, sweeping plump reed-thatch roof, smoke-vent hood & side window."""
+    cv = IsoCanvas(118, 96, ox=59, oy=62)
+    cv.box(-24, 22, -13, 13, 0, 19,
+           plank_wall(WOOD_L, z_stone=4.5, door=(0.35, 0.59, 1, 16), window=[(0.12, 0.25, 9, 15), (0.72, 0.85, 9, 15)]),
+           plank_wall(WOOD_R, z_stone=4.5, st_pal=STONE_R, window=[(0.30, 0.70, 9, 15)], shaded=True),
+           None, bias=0.1)
+    cv.gable_wall_v(22, -13, 13, 19, 19, 41, plank_wall(WOOD_R, post_edges=False, vertical=True, shaded=True), bias=0.12)
+    # Sweeping reed-thatch roof descending low over the log walls (distinct broad longhouse silhouette!)
+    cv.gable_roof_along_u(-24, 22, -13, 13, 17, 44,
+                          thatch_roof(REED_L), thatch_roof(REED_R),
+                          ridge_col=REED_L[0], overhang=3.6, plump=True, bias=0.5)
+    # Carved wooden ridge-hood smoke vent (classic Wood Age hearth smoke-hole!)
+    cv.box(-4, 4, -3.5, 3.5, 42, 49,
+           lambda tu, tz, u, v, z: DOOR_DARK if (0.25 < tu < 0.75 and tz > 0.35 and tz < 0.82) else WOOD_L[1],
+           lambda tv, tz, u, v, z: WOOD_R[1],
+           lambda tu, tv, u, v, z: REED_L[1], bias=0.72, corner_ink=True)
+    # Crossed timber bargeboard finials at both gable peaks
+    for fu in (-27, 25):
+        cv.line_iso((fu, -2.5, 40), (fu, 2.5, 49), WOOD_L[0], thick=2, bias=0.85)
+        cv.line_iso((fu, 2.5, 40), (fu, -2.5, 49), WOOD_L[1], thick=2, bias=0.85)
+    # Low timber porch awning posts flanking the doorway + stacked firewood beside front corner
+    cv.post(-7, 17.5, 0, 17, r=1.2, bias=0.7)
+    cv.post(4, 17.5, 0, 17, r=1.2, bias=0.7)
+    cv.line_iso((-7, 17.5, 16.5), (4, 17.5, 16.5), WOOD_L[1], thick=2, bias=0.75)
+    for k in range(3):
+        cv.line_iso((10, 15.5 + k * 1.8, 1.5), (18, 15.5 + k * 1.8, 1.5), RAW_LOG[k % 2], thick=2, bias=0.75)
+    cv.add_outline()
+    return cv.to_image()
+
+
+def make_house_pithouse():
+    """Sunken Wood Age pit house (dugout lodge): mossy turf-and-stone earthen berm, steep old-thatch roof to the berm, sunken stone entrance steps & clay flue."""
+    cv = IsoCanvas(96, 80, ox=48, oy=52)
+    # Low mossy earth-and-fieldstone outer berm banking the sunken dwelling!
+    def berm_u(tu, tz, u, v, z):
+        if tz > 0.65:
+            return GRASS_H[0] if (int(u) % 3 != 0) else GRASS_H[1]
+        if tz > 0.42:
+            return EARTH[1] if (int(u) % 2 == 0) else EARTH[2]
+        return stone_shader(STONE_L)(tu, tz, u, v, z)
+    def berm_v(tv, tz, u, v, z):
+        if tz > 0.65:
+            return GRASS_H[1] if (int(v) % 3 != 0) else GRASS_H[2]
+        if tz > 0.42:
+            return EARTH[2]
+        return stone_shader(STONE_R)(tv, tz, u, v, z)
+    cv.box(-19, 19, -16, 16, 0, 10.5, berm_u, berm_v,
+           lambda tu, tv, u, v, z: GRASS_H[0] if ((int(u + v) % 3) != 0) else GRASS_H[1], bias=0.05, corner_ink=False)
+    # Recessed low timber-and-stone gable face & sunken entry
+    cv.box(-16, 16, -13, 13, 6, 16,
+           plank_wall(WOOD_L, door=(0.30, 0.68, 6, 15.5)),
+           plank_wall(WOOD_R, window=[(0.30, 0.68, 9, 15)], shaded=True),
+           None, bias=0.14)
+    cv.gable_wall_u(-16, 16, 13, 16, 16, 36, plank_wall(WOOD_L, post_edges=False, vertical=True), bias=0.15)
+    # Heavy steep weathered old-thatch roof descending right down onto the turf berm!
+    cv.gable_roof_along_v(-17, 17, -14, 14, 10.0, 38.5,
+                          thatch_roof(OLDTHATCH_L), thatch_roof(OLDTHATCH_R),
+                          ridge_col=OLDTHATCH_L[0], overhang=3.4, plump=True, bias=0.5)
+    # Small fired-clay hearth smoke pot on the roof ridge
+    cv.cylinder(0, -3, 3.0, 36, 42.5,
+                lambda lit, tz, a, u, v, z: CLAY_L[1] if lit > 0 else CLAY_R[2],
+                lambda rr, a, u, v, z: DOOR_DARK if rr < 0.6 else CLAY_L[0], bias=0.75)
+    # Sunken stone entrance cheeks & descending stone step in front of doorway
+    cv.box(-9.5, -6.5, 13, 20, 0, 8.0, stone_shader(STONE_L), stone_shader(STONE_R), lambda tu, tv, u, v, z: STONE_T[0], bias=0.65, corner_ink=False)
+    cv.box(5.5, 8.5, 13, 20, 0, 8.0, stone_shader(STONE_L), stone_shader(STONE_R), lambda tu, tv, u, v, z: STONE_T[0], bias=0.65, corner_ink=False)
+    cv.quad_top(-6.5, 5.5, 15, 20, 2.2, lambda tu, tv, u, v, z: STONE_T[1] if tv < 0.5 else STONE_L[2], bias=0.6)
+    cv.quad_top(-6.5, 5.5, 13, 15.5, 4.5, lambda tu, tv, u, v, z: STONE_T[0], bias=0.62)
+    cv.add_outline()
+    return cv.to_image()
+
+
+def make_house_aframe():
+    """Steep Wood Age bark-and-timber A-frame lodge: tall dramatic pitched bark roof, heavy ridgepole, vertical plank gable, porch & bench."""
+    cv = IsoCanvas(96, 92, ox=48, oy=58)
+    cv.box(-17, 17, -14, 14, 0, 15,
+           plank_wall(WOOD_L, z_stone=4.0, door=(0.30, 0.66, 1, 14.5)),
+           plank_wall(WOOD_R, z_stone=4.0, st_pal=STONE_R, window=[(0.30, 0.68, 7, 13.5)], shaded=True),
+           None, bias=0.1)
+    # Tall steep vertical-plank gable triangle
+    cv.gable_wall_u(-17, 17, 14, 15, 15, 46, plank_wall(WOOD_L, post_edges=False, vertical=True), bias=0.12)
+    # Dramatic steep weathered bark-shingle A-frame roof descending low
+    cv.gable_roof_along_v(-17, 17, -14, 14, 12, 48,
+                          shingle_roof(BARK_L, INK), shingle_roof(BARK_R, INK),
+                          ridge_col=WOOD_T[1], overhang=3.4, trim_col=SEAM_R, bias=0.5)
+    # Projecting carved ridgepole beam & gable wind-brace
+    cv.line_iso((0, -18, 48.5), (0, 19.5, 48.5), WOOD_L[0], thick=2, bias=0.75)
+    cv.line_iso((-6, 15, 36), (6, 15, 36), WOOD_L[1], thick=2, bias=0.65)
+    # Low timber porch roof over front door + hewn sitting log out front-right
+    cv.post(-7, 19, 0, 15, r=1.2, bias=0.7)
+    cv.post(5, 19, 0, 15, r=1.2, bias=0.7)
+    cv.shed_roof(-7.5, 5.5, 14, 19.5, 18.5, 14.8, shingle_roof(SHINGLE_L, SEAM_R), overhang=1.2, trim_col=SEAM_R, bias=0.78)
+    cv.line_iso((10, 17, 2.5), (18, 13, 2.5), RAW_LOG[0], thick=3, bias=0.75)
+    cv.add_outline()
+    return cv.to_image()
+
+
 def make_review_sheet():
     Z = 2
-    existing = ["tent", "hut", "hut_daub", "hut_bark", "cottage", "lakehouse", "well"]
+    existing = ["tent", "hut", "hut_daub", "hut_bark", "cottage", "house_longhouse", "house_pithouse", "house_aframe", "lakehouse", "well"]
     wood_blds = ["granary", "storehouse", "kiln", "workshop", "pen", "healerhouse", "tallyhouse", "dairy", "hall", "shrine"]
     new_objs = ["midden", "smoke_rack", "pier", "watch_fire", "log_yard"]
     phases = [
@@ -1333,7 +1439,7 @@ def make_review_sheet():
         ("pen phases", ["build_pen_0", "build_pen_1", "build_pen_2", "pen"]),
     ]
 
-    W, H = 1660, 1920
+    W, H = 1920, 1920
     sheet = Image.new("RGBA", (W, H), (104, 134, 82, 255))
     dr = ImageDraw.Draw(sheet)
 
@@ -1348,11 +1454,11 @@ def make_review_sheet():
             big = im.resize((im.width * Z, im.height * Z), Image.NEAREST)
             sheet.alpha_composite(big, (x, y + max_h - big.height))
             dr.text((x, y + max_h + 3), k, fill=(255, 250, 235, 255))
-            x += max(big.width + 20, 110)
+            x += max(big.width + 18, 102)
         return y + max_h + 26
 
     y = 10
-    y = draw_row("Dwellings & Variants (unified directly to hut.png, cottage.png, lakehouse.png, well.png)", existing, y)
+    y = draw_row("Wood Age Dwellings & New Variants (tent, huts, cottage, longhouse, pithouse, aframe, lakehouse, well)", existing, y)
     y = draw_row("Wood Age Buildings — Part 1 (granary, storehouse, kiln, workshop, pen)", wood_blds[:5], y)
     y = draw_row("Wood Age Buildings — Part 2 (healerhouse, tallyhouse, dairy, hall, shrine)", wood_blds[5:], y)
     y = draw_row("New Causal Wood Age Village Structures (midden, smoke_rack, pier, watch_fire, log_yard)", new_objs, y)
@@ -1363,7 +1469,7 @@ def make_review_sheet():
     for idx, (label, keys) in enumerate(phases):
         col = idx % 2
         row = idx // 2
-        bx = 16 + col * 810
+        bx = 16 + col * 860
         by = y + row * 190
         dr.text((bx, by), label, fill=(255, 247, 220, 255))
         imgs = [Image.open(os.path.join(SPRITES, k + ".png")).convert("RGBA") for k in keys]
@@ -1398,6 +1504,9 @@ def main():
         "shrine": make_shrine,
         "hut_daub": lambda: make_hut_variant("daub"),
         "hut_bark": lambda: make_hut_variant("bark"),
+        "house_longhouse": make_house_longhouse,
+        "house_pithouse": make_house_pithouse,
+        "house_aframe": make_house_aframe,
         "midden": make_midden,
         "smoke_rack": make_smoke_rack,
         "pier": make_pier,

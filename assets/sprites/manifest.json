@@ -886,5 +886,197 @@
   "frames": 1,
   "w": 26,
   "h": 24
+ },
+ "house_longhouse": {
+  "file": "house_longhouse.png",
+  "frames": 1,
+  "w": 89,
+  "h": 82
+ },
+ "house_pithouse": {
+  "file": "house_pithouse.png",
+  "frames": 1,
+  "w": 79,
+  "h": 69
+ },
+ "house_aframe": {
+  "file": "house_aframe.png",
+  "frames": 1,
+  "w": 79,
+  "h": 76
+ },
+ "knack_cord": {
+  "file": "knack_cord.png",
+  "frames": 1,
+  "w": 32,
+  "h": 36
+ },
+ "knack_tar": {
+  "file": "knack_tar.png",
+  "frames": 1,
+  "w": 38,
+  "h": 30
+ },
+ "knack_nets": {
+  "file": "knack_nets.png",
+  "frames": 1,
+  "w": 28,
+  "h": 44
+ },
+ "knack_harpoons": {
+  "file": "knack_harpoons.png",
+  "frames": 1,
+  "w": 37,
+  "h": 39
+ },
+ "knack_bow": {
+  "file": "knack_bow.png",
+  "frames": 1,
+  "w": 32,
+  "h": 38
+ },
+ "knack_thrower": {
+  "file": "knack_thrower.png",
+  "frames": 1,
+  "w": 32,
+  "h": 30
+ },
+ "knack_harenets": {
+  "file": "knack_harenets.png",
+  "frames": 1,
+  "w": 33,
+  "h": 30
+ },
+ "knack_pits": {
+  "file": "knack_pits.png",
+  "frames": 1,
+  "w": 44,
+  "h": 25
+ },
+ "knack_cache": {
+  "file": "knack_cache.png",
+  "frames": 1,
+  "w": 43,
+  "h": 37
+ },
+ "knack_drying_rack": {
+  "file": "knack_drying_rack.png",
+  "frames": 1,
+  "w": 43,
+  "h": 44
+ },
+ "knack_sickle": {
+  "file": "knack_sickle.png",
+  "frames": 1,
+  "w": 28,
+  "h": 37
+ },
+ "knack_quern": {
+  "file": "knack_quern.png",
+  "frames": 1,
+  "w": 29,
+  "h": 32
+ },
+ "knack_oven": {
+  "file": "knack_oven.png",
+  "frames": 1,
+  "w": 37,
+  "h": 33
+ },
+ "knack_tanning": {
+  "file": "knack_tanning.png",
+  "frames": 1,
+  "w": 27,
+  "h": 41
+ },
+ "knack_capes": {
+  "file": "knack_capes.png",
+  "frames": 1,
+  "w": 21,
+  "h": 29
+ },
+ "knack_ferment": {
+  "file": "knack_ferment.png",
+  "frames": 1,
+  "w": 37,
+  "h": 22
+ },
+ "knack_flake": {
+  "file": "knack_flake.png",
+  "frames": 1,
+  "w": 30,
+  "h": 23
+ },
+ "knack_daub": {
+  "file": "knack_daub.png",
+  "frames": 1,
+  "w": 37,
+  "h": 25
+ },
+ "knack_gather": {
+  "file": "knack_gather.png",
+  "frames": 1,
+  "w": 22,
+  "h": 31
+ },
+ "prop_burrow": {
+  "file": "prop_burrow.png",
+  "frames": 1,
+  "w": 36,
+  "h": 20
+ },
+ "prop_den": {
+  "file": "prop_den.png",
+  "frames": 1,
+  "w": 48,
+  "h": 33
+ },
+ "prop_grave": {
+  "file": "prop_grave.png",
+  "frames": 1,
+  "w": 27,
+  "h": 27
+ },
+ "prop_basket": {
+  "file": "prop_basket.png",
+  "frames": 1,
+  "w": 19,
+  "h": 18
+ },
+ "prop_woodpile_0": {
+  "file": "prop_woodpile_0.png",
+  "frames": 1,
+  "w": 25,
+  "h": 15
+ },
+ "prop_woodpile_1": {
+  "file": "prop_woodpile_1.png",
+  "frames": 1,
+  "w": 25,
+  "h": 16
+ },
+ "prop_woodpile_2": {
+  "file": "prop_woodpile_2.png",
+  "frames": 1,
+  "w": 25,
+  "h": 18
+ },
+ "prop_log_seat": {
+  "file": "prop_log_seat.png",
+  "frames": 1,
+  "w": 18,
+  "h": 17
+ },
+ "prop_bench": {
+  "file": "prop_bench.png",
+  "frames": 1,
+  "w": 29,
+  "h": 23
+ },
+ "prop_bench_carved": {
+  "file": "prop_bench_carved.png",
+  "frames": 1,
+  "w": 29,
+  "h": 27
  }
 }
