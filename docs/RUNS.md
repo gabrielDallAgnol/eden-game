@@ -2194,3 +2194,57 @@ Guided, quick player, after (year 25, 50, 100: 24.2, 59.8, 435.4 -> 27.5, 72, 44
 | mean |  | 27.5 | 72 | 446 | 446.8 | 107.3 | 1.7 | 6.8 | 0 | 40.9 | 40.9 |  | 3 | 24.6 | 21.6 | 12 | 28.7 |  | 5042.4 | 215 | 30.4 | 4 |  |  | 70 | 6.1 | 37 | 5.4 | 0 |  |  |  | 47616 |
 
 Not done: roofs beyond the longhouse; drawings made for the lodge and pit house as steps of their own (they reuse house looks, so a pit house looks grander than the hut it replaces); upper floors on the new kinds; a card for fields, the bridge or the fire's own ground; the signs were not tried on a real phone.
+
+## One way of doing things, and a check that the parts agree (2026-11-30, overnight)
+
+Owner's request before sleeping: make sure the ways of interacting work, explore them, check that the systems agree with each other, and put the side panel away so that showing them things is part of touching people and buildings. The note is `docs/HELPING.md`, steps 8 and 9.
+
+What changed:
+
+- The panel of cards is hidden (`?deck=1` shows it again). A touch on a person, a standing building or the fire opens a card with "Show them something": what they feel, then what they have. Same judging as before.
+- The flame button shows an exclamation mark, and the sign over a head is ringed in gold, when a want can be answered; a line says so the first time.
+- `EdenGame.audit()` and a seeded random hand in `tests/helping.js` (described in the note).
+
+What was found by exploring, and put right:
+
+| Found | By | Now |
+|---|---|---|
+| The first lesson (no roof + wood, the shelter) showed nothing in the fire and nobody set out to build it at once: the shelter is a knack, and only ideas were shown | the scripted walk | shown and begun like the others |
+| A ripe lot or fruit on a tile beside the fire could not be picked: the touch opened the fire. The list of waiting work pointed at it all the same | the audit, after a random player | picked; the flame itself still opens the fire |
+| Fruit on a building's own lot could not be picked: the touch opened the building's card | the audit, in the scripted walk | picked; the building's middle is still the building |
+| A person standing at a plot or a door took every touch meant for the building; people sitting round the fire took the touch meant for a person | the scripted walk | a person takes a touch only squarely on them; a builder at work yields to the plot; squarely on a person wins over the flame |
+| An open card stayed open after a touch on empty ground made within 0.4 s of opening it | the scripted walk | a touch that finds nothing to do always puts it away |
+| Something set down on bare ground said nothing | the audit | "Set down on the ground: it lies there for whoever fetches it." |
+| A lifted building was named by its code word ("A healerhouse, lifted off its ground") | reading what the random player was told | named as on its card |
+| The single-file build had no declared encoding: the pictures on the chips and the close mark came out as garbage when served plainly | loading `dist/eden.html` | `tools/build_single.py` writes the encoding first |
+
+Left as it is, and worth knowing: herding is the one piece of know-how a building wants (the pen) that no pair teaches; it begins when a motherless young beast is taken in, in the guided game too. A house's own count of its people is one step behind when a family has just moved in; the card counts the people themselves.
+
+Checked, and how:
+
+- **Tests.** `tests.html`: 558 passed, 0 failed, 1 warning (plains 1, the old soft expectation), 71 unit checks, 603 s.
+- **A scripted walk with a real mouse** (headless Chromium, 1000 x 760), 17 of 17 steps: a person's card and the first lesson from it; the shelter shown, begun and standing within ten steps; the fire opened by a touch on the flame, and a lesson from it; a plot touched, a tree held and carried onto it, touches until the hut stood and it was said; the standing hut's card; a touch on open ground putting the card away; fruit picked; a deer sent running; an ask listed at the fire, "Show me" landing 0 points from the door, meat at the door answering it and it being told; the audit clean at the end. Separately, a tree held for 0.56 s and dragged onto a plot with no timber: "Laid on the plot: it is in the build now", timber 0 -> 2.
+- **A seeded random player with a real mouse**, four worlds, 120 to 150 s each at 16x (guided valley 3 from year 12; idle valley 2 from year 30 on a 390 x 780 screen in Portuguese; two bands on the wide land from year 10; guided forest 5 from the start): 354 to 487 actions each (touches on people, beasts, buildings, the fire, fruit and open ground; holds of trees, people, beasts and buildings set down on buildings, the fire, people and open ground; the view dragged and zoomed; every button and chip on screen pressed). No console error in any. The audit at the end found the two things in the table above and, after they were put right, nothing.
+- **The audit over time**, at years 0, 2, 8, 20 and 40 of a guided valley and an idle valley in Portuguese: "agrees" at every point.
+- **Two thousand random touches in the simulation** (the new unit check): no unknown answer, nothing below nothing, nobody off the map.
+- `?deck=1`: the panel is back and a pair made on it teaches. `dist/eden.html`: loads, a person's card opens, no errors. A phone-sized screen in Portuguese: the person's card with ten chips fits.
+
+**The idle game is unchanged by this step**: the quick idle table (ten worlds, 50 years) has the same numbers as before it. The guided table changes a little, because the shelter is now begun at once when shown:
+
+Guided, quick player (`?invent=hand&player=quick&kit=none`), after. Means at year 25, 50, 100: 27.5, 72, 446 before; 24.1, 66.6, 437.7 after. Hunger deaths 1.7 -> 1.8.
+
+| land | seed | y25 | y50 | y100 | peak | dwellings | hunger deaths | left | resettled | ideas | shown | animals | food trip | timber trip | stone trip | wood trip | hungry by full | starved out/avg | lots refused | pit trips | pit dist | quarry/new | quarry/flooded | days: food/hunt/wood/build/home % | known % | reach | lot reach | bridges | homes across water | shown in the fire / of them things to build / built | asks: all/answered/unheard | ideas y5/y10 | ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| valley | 1 | 35 | 116 | 872 | 875 | 201 | 3 | 11 | 0 | 41 | 41 | 3/20/7 | 2.8 | 26.8 | 27.9 | 11.1 | 80 |  | 13464 | 690 | 36.4 | 3.9 | 0.5714285714285714 (7) | 75/0/0/4/19 | 95 | 6.1 | 57 | 13 | 0 | 41/13/12 | 8/0/0 | 38/39 | 83869 |
+| valley | 2 | 35 | 98 | 709 | 710 | 188 | 1 | 0 | 0 | 41 | 41 | 7/33/3 | 2.6 | 25.2 | 26.3 | 9.7 | 18 |  | 9671 | 469 | 30.1 | 3.3 | 0.3333333333333333 (3) | 75/0/0/1/21 | 86 | 4.2 | 41 | 2 | 0 | 41/14/14 | 2/0/0 | 38/39 | 89304 |
+| plains | 1 | 10 | 24 | 124 | 125 | 24 | 0 | 0 | 0 | 42 | 42 | 9/151/7 | 2.5 | 25.4 | 15.7 | 16.6 | 0 |  | 1489 | 15 | 16.6 | 8.3 |  | 70/0/0/1/23 | 60 | 8 | 17 | 4 | 0 | 42/14/5 | 13/0/5 | 38/42 | 37148 |
+| plains | 2 | 25 | 83 | 478 | 483 | 70 | 11 | 0 | 0 | 43 | 43 | 11/157/0 | 4.7 | 28.8 | 21.1 | 12.3 | 34 |  | 8262 | 87 | 23.9 | 4 | 0 (2) | 62/0/0/5/28 | 78 | 9.3 | 41 | 5 | 0 | 43/15/15 | 12/0/8 | 39/40 | 75250 |
+| forest | 1 | 25 | 80 | 520 | 522 | 137 | 0 | 0 | 0 | 41 | 41 | 31/0/3 | 2.4 | 25.2 | 25.3 | 8.1 | 18 |  | 4893 | 251 | 27.1 | 4.5 | 8.8 (5) | 74/0/0/3/20 | 65 | 3.1 | 37 | 4 | 0 | 41/15/12 | 2/0/0 | 39/40 | 47939 |
+| forest | 2 | 34 | 91 | 701 | 702 | 185 | 0 | 0 | 0 | 42 | 42 | 45/16/5 | 2.6 | 18.9 | 23.3 | 8.1 | 57 |  | 5338 | 108 | 52.7 | 3.1 | 0 (6) | 77/0/0/3/17 | 65 | 3.6 | 49 | 3 | 0 | 42/15/14 | 2/0/0 | 40/40 | 60799 |
+| lakeland | 1 | 22 | 51 | 274 | 274 | 75 | 1 | 0 | 0 | 44 | 44 | 15/110/0 | 3.2 | 25.6 | 20.9 | 11.6 | 27 |  | 3973 | 81 | 23.3 | 2.3 | 0 (5) | 61/0/0/7/26 | 60 | 10.6 | 37 | 11 | 0 | 44/15/12 | 22/0/0 | 39/41 | 29780 |
+| lakeland | 2 | 20 | 57 | 422 | 422 | 117 | 1 | 0 | 0 | 42 | 42 | 22/47/5 | 2.6 | 24.7 | 27.2 | 8.8 | 9 |  | 4293 | 150 | 40 | 6.4 |  | 68/0/0/7/23 | 63 | 3.3 | 45 | 9 | 0 | 42/14/12 | 4/0/0 | 40/41 | 39979 |
+| highland | 1 | 12 | 35 | 124 | 125 | 28 | 0 | 0 | 0 | 40 | 40 | 1/38/0 | 3.1 | 30.7 | 22.1 | 17.7 | 4 |  | 197 | 108 | 22.2 | 3.3 | 3.5 (2) | 69/0/0/3/26 | 60 | 9 | 13 | 0 | 0 | 40/13/7 | 29/0/13 | 38/39 | 20794 |
+| highland | 2 | 23 | 31 | 153 | 153 | 26 | 1 | 0 | 0 | 41 | 41 | 13/56/7 | 2.9 | 25.5 | 13.2 | 13.5 | 12 |  | 630 | 136 | 13.8 | 3 | 0 (4) | 70/0/0/4/21 | 47 | 8.1 | 21 | 4 | 0 | 41/13/10 | 36/0/1 | 38/39 | 20803 |
+| mean |  | 24.1 | 66.6 | 437.7 | 439.1 | 105.1 | 1.8 | 1.1 | 0 | 41.7 | 41.7 |  | 2.9 | 25.7 | 22.3 | 11.8 | 25.9 |  | 5221 | 209.5 | 28.6 | 4.2 |  |  | 67.9 | 6.5 | 35.8 | 5.5 | 0 |  |  |  | 50566.5 |
+
+Not done: teaching by carrying a thing to a person (most things at hand cannot be lifted); the chronicle and people's descriptions in Portuguese; a real phone; the random player does not judge whether the game is fun, only that nothing breaks and the parts agree.

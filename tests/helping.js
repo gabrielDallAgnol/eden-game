@@ -213,6 +213,35 @@ UNITS.push(['the ladder of roofs: six kinds, each warmer and holding more than t
   if (B.longhouse.holds < 12) out.push('a longhouse holds only ' + B.longhouse.holds);
   return out.join('; ');
 }]);
+UNITS.push(['the parts agree, and the hand cannot break the world: whatever a building wants to be known is taught by some row or known from the start; every ask names a want the hand can meet; two thousand touches and settings-down at random give only answers the view knows, and leave no store or larder below nothing, no building beyond its last stage, nobody in two places', function () {
+  var W = Eden.create(2, OPT('valley', { human: 6, startWith: ['fire'], invent: 'hand' })), S = W.S, T = S.tribe, G = W.G, B = W.BUILDINGS, N = W.N, out = [], i, k;
+  var taught = {}; W.RECIPES.forEach(function (r) { taught[r.k] = true; }); Object.keys(T.skills).forEach(function (q) { taught[q] = taught[q] || T.skills[q] === true || W.KNACKS[q] !== undefined; });
+  for (k in B) ['needsIdea', 'also', 'after'].forEach(function (f) { var id = B[k][f]; if (id && !taught[id] && !W.IDEAS[id] && id !== 'herd') out.push(   /* herding is not taught: it begins when a motherless young beast is taken in (strays, or hunters bringing one home) */ 'the ' + k + ' wants ' + id + ', which nothing teaches'); });
+  var meets = { home: 1, drive: 1, food: 1, wood: 1, build: 1, beast: 1, pet: 1, tree: 1 }; W.PLEA_KINDS.forEach(function (p) { if (!meets[p.want]) out.push('the ask ' + p.k + ' wants "' + p.want + '", which the hand has no way to give'); });
+  /* a seeded hand, so a failure can be found again */
+  var seed = 12345, rnd = function () { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }, pick = function (a) { return a[(rnd() * a.length) | 0]; };
+  ['tent', 'hut', 'house', 'fish', 'hunt', 'gather', 'store', 'farm', 'herd', 'well', 'pottery', 'cord', 'pits'].forEach(function (q) { T.skills[q] = true; });
+  var seenT = {}, seenD = {}, held = null, bad = function (what) { if (out.length < 8) out.push(what + ' (touch ' + i + ', step ' + S.tickNo + ')'); };
+  for (i = 0; i < 2000; i++) {
+    if (i % 5 === 0) W.tick();
+    var P = S.agents.filter(function (a) { return a.alive; }), near = rnd() < 0.7, x = Math.max(0, Math.min(N - 1, near ? T.x + ((rnd() * 25) | 0) - 12 : (rnd() * N) | 0)), y = Math.max(0, Math.min(N - 1, near ? T.y + ((rnd() * 25) | 0) - 12 : (rnd() * N) | 0)), site = T.sites.length && rnd() < 0.35 ? pick(T.sites) : null; if (site) { x = site.x; y = site.y; }
+    var what = rnd(), r;
+    if (what < 0.4) { var b = rnd() < 0.3 && P.length ? pick(P) : null; r = b ? G.tend(0, 0, b.id) : G.tend(x, y); if (r) { seenT[r.k] = 1; if (W.TEND_KINDS.indexOf(r.k) < 0) bad('a touch gave "' + r.k + '", which is not a known answer'); } }
+    else if (what < 0.6) { if (!held) held = G.pick(x, y); }
+    else if (what < 0.85) { var h = held || pick([{ k: 'pile', kind: 'wood', amt: 2 }, { k: 'pile', kind: 'stone', amt: 1 }, { k: 'pile', kind: 'meat', amt: 2 }, { k: 'tree', amt: 0.8, fruit: 0.2 }, { k: 'water' }]); held = null; if (h.k === 'fire' && rnd() < 0.8) h = { k: 'water' };   /* fire mostly kept in hand, or the valley burns and nothing else is tried */
+      r = G.drop(h, x, y); seenD[r] = 1; if (r !== '' && W.DROP_KINDS.indexOf(r) < 0) bad('a ' + h.k + ' set down gave "' + r + '", which is not a known answer'); }
+    else if (P.length) { var c = pick(P); if (!c.held) G.setDown(c, x, y); }
+    if (i % 25 === 0) { if (!(T.store >= -1e-6) || T.store !== T.store) bad('the store holds ' + T.store); if (!(T.wood >= -1e-6) || !(T.stone >= -1e-6)) bad('timber ' + T.wood + ', stone ' + T.stone);
+      T.sites.forEach(function (q) { var K = B[q.kind]; if (!K) return bad('a site of kind ' + q.kind); if (q.stage > K.stages.length || q.stage < 0 || q.stage !== q.stage) bad('a ' + q.kind + ' at stage ' + q.stage + ' of ' + K.stages.length); if ((q.larder || 0) < -1e-6 || q.larder !== q.larder && q.larder !== undefined) bad('a larder of ' + q.larder); if (q.wood < -1e-6 || q.stone < -1e-6 || (q.fuel || 0) < -1e-6) bad('a ' + q.kind + ' with timber ' + q.wood + ', stone ' + q.stone + ', fuel ' + q.fuel);
+        var o = G.site(q.id); if (!o) bad('no card for a ' + q.kind); else if (o.next && !B[o.next]) bad('a card promising a ' + o.next); });
+      P.forEach(function (a) { if (a.x !== a.x || a.x < 0 || a.y < 0 || a.x >= N || a.y >= N) bad(a.name + ' at ' + a.x + ',' + a.y); if (a.d.people && a.e !== a.e) bad(a.name + ' with no measure of hunger'); if (W.water[a.y * N + a.x] && a.d.people && !a.held) bad(a.name + ' standing in water'); });
+      (T.pleas || []).forEach(function (p) { if (!S.byId.get(p.who)) bad('an ask by nobody'); }); if ((T.pleas || []).length > 3) bad((T.pleas || []).length + ' asks open'); }
+  }
+  for (i = 0; i < 24 * 2; i++) W.tick();   /* and the world goes on afterwards */
+  if (!S.log.length || S.tickNo < 400) out.push('the world did not go on');
+  var kindsT = Object.keys(seenT).length, kindsD = Object.keys(seenD).length; if (kindsT < 6 || kindsD < 6) out.push('the random hand met only ' + kindsT + ' kinds of touch and ' + kindsD + ' of setting down: ' + Object.keys(seenT).join(',') + ' / ' + Object.keys(seenD).join(','));
+  return out.join('; ');
+}]);
 UNITS.push(['a world the hand never touches is as it was: the new touch, asks and visions change nothing by being there', function () {
   /* the histories of three small worlds with no hand in them. Taken again on 2026-11-30, when the ladder of roofs and households rebuilding their own
      changed every history on purpose; from here on they change only when the simulation itself is meant to */

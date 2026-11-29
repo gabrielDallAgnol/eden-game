@@ -115,6 +115,15 @@
     'After that: %1. Wanting for it: %2.': 'Depois disso: %1. Falta para isso: %2.', 'It could become %1. Wanting for it: %2.': 'Pode virar %1. Falta para isso: %2.',
     'This is the best roof they can build in this age.': 'Este é o melhor teto que eles podem construir nesta era.',
     'Works here: %1.': 'Trabalham aqui: %1.', 'Nobody works here yet.': 'Ninguém trabalha aqui ainda.', 'Makes: %1.': 'Faz: %1.',
+    /* one way of doing things: showing them something from a card */
+    'Lifted off its ground: %1.': 'Levantado do chão: %1.', 'Set down on the ground: it lies there for whoever fetches it.': 'Deixado no chão: fica ali para quem for buscar.',
+    'Show them something': 'Mostre algo a eles', 'They have: tap one to put it to that': 'Eles têm: toque em um para juntar com isso',
+    'A red one can be answered now: tap it, then something they have.': 'O vermelho pode ser respondido agora: toque nele, depois em algo que eles têm.',
+    'They feel %1, and something they have could answer it. Tap one of them, a building or the fire, and show them.': 'Eles sentem: %1, e algo que eles têm pode resolver. Toque em uma pessoa, numa construção ou no fogo, e mostre.',
+    'Tap a person, a building or the fire. Choose what they feel, then something they have.': 'Toque numa pessoa, numa construção ou no fogo. Escolha o que eles sentem, depois algo que eles têm.',
+    'Just now: %1.': 'Agora: %1.', 'hungry': 'com fome', 'cold': 'com frio', 'ill': 'doente', 'grieving': 'de luto', 'afraid': 'com medo', 'too hot': 'com calor',
+    'Asked of you': 'Pedem a você',
+    'They would do all of this work themselves, later. What you show them is seen here, in the fire.': 'Eles fariam todo esse trabalho sozinhos, mais tarde. O que você mostra é visto aqui, no fogo.',
     'Year %1': 'Ano %1', 'spring': 'primavera', 'summer': 'verão', 'autumn': 'outono', 'winter': 'inverno', 'Town': 'Vila', '%1 people': '%1 pessoas', '%1 roofs': '%1 tetos', '%1 roof': '%1 teto', '%1 of %2 ideas known': '%1 de %2 ideias conhecidas'
   };
   const fill = (s, a) => s.replace(/%(\d)/g, (m, i) => a[i - 1] === undefined ? '' : a[i - 1]);
@@ -124,6 +133,8 @@
     lang, pt: lang === 'pt',
     /* a fixed line, with its blanks filled */
     t: (s, ...a) => fill(lang === 'pt' && PT[s] !== undefined ? PT[s] : s, a),
+    /* whether a fixed line has its Portuguese (for the consistency check) */
+    has: s => PT[s] !== undefined, hasIcon: (kind, k) => !!(kind === 'need' ? NEED_ICON[k] : HAVE_ICON[k]), hasWord: (kind, k) => !!(kind === 'need' ? PT_NEED[k] : kind === 'have' ? PT_HAVE[k] : PT_IDEA[k]),
     /* the word on a want card: picture, then the word */
     need: (k, word) => { const soon = /^soon: /.test(word || ''), w = (word || '').replace(/^soon: /, ''); let tr = w;
       if (lang === 'pt') tr = PT_SPECIAL[w] || PT_NEED[k] || w;

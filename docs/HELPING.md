@@ -179,10 +179,36 @@ The owner could not select houses and could not tell what would answer a touch.
 - It is said whose it is ("Mara has a better roof: the hut is rebuilt as a pit house"), unless it is the first of its kind, which the chronicle already tells.
 - In the simulation, those who live under a new or better roof are gladder for it (`joy` +0.15).
 
+## Step 8. One way of doing things: the panel put away (2026-11-30, the owner's wish)
+
+The owner asked for the side panel of cards to be taken away for now, and for showing them things to be part of touching people and buildings.
+
+- **The panel is hidden** (and the view has the whole screen). `?deck=1` in the address brings it back exactly as it was; nothing of it was deleted.
+- **The same pairs are made on a card.** A touch squarely on a person, on any standing building, or on the fire opens a card, and every such card carries "Show them something": what they feel (those that can be answered now in red), and, once one is chosen, what they have. The pair is judged by the same code as before (`deckTry` -> `G.combine`). When something is learned the card is put away so the fire's showing can be seen.
+- **Each card puts its own wants first.** A person's: what they feel just now (the sign over their head: hungry, cold, ill, grieving, afraid). A home's: cold, crowding, the dark, food rotting. A store's or kiln's: food rotting. The well's: water. The pen's: meat, loads, hunger. The healer's: fever, sickness, the dead. The shrine's: the dead. The hall's: quarrels, reckoning. The fire's: all of them.
+- **Knowing when.** With no panel to turn red: the flame button shows an exclamation mark while any want can be answered; the sign over a person's head is ringed in gold when theirs can; the first time a want can be answered a line says so (and time at 16x or 48x slows to 4x in the guided game, as the panel did).
+- A touch squarely on a person wins over the flame and over a building; a builder at work on a plot yields the touch to the plot; a touch that finds nothing to do puts an open card away.
+
+Found on the way, and put right:
+
+- **The first lesson showed nothing in the fire.** "No roof" and wood teach the shelter, which is a knack, not an idea, so the fire's showing and the first building at once passed it by. It is shown and begun like any other now.
+- A crop or fruit beside the fire could not be picked (the touch went to the fire); fruit on a building's own lot could not be picked (the touch went to the building). Both are picked now; the building's own middle is still the building.
+- Something set down on bare ground said nothing; a lifted building was named by its code word ("a healerhouse").
+
+## Step 9. Do the parts agree?
+
+Three checks, kept so they can be run again:
+
+- **`EdenGame.audit()`** (in the game's console; `src/view.js`). Returns what does not agree, empty when all is well. It checks: a word, a Portuguese word, a drawing and something to show in the fire for every building; a picture and a Portuguese word for every want and thing, and a row of the matrix that uses each; that every want named on a card and behind a sign over a head is a real one; a way shown, in both languages, for every kind of ask; an answer in the view for every result the hand's touch (`W.TEND_KINDS`) or setting down (`W.DROP_KINDS`) can give. Then, on a copy of the world as it stands, it tries every sign over a building, every card's promise (logs at the door of a roof that "could be rebuilt" must begin it, as that kind), and every line of waiting work, and reports any that does not lead where it says.
+- **A seeded random hand in the simulation** (`tests/helping.js`): two thousand touches, liftings and settings-down at random, with the world stepping; no answer the view does not know, no store or larder below nothing, no building beyond its last stage, nobody off the map or standing in water, never more than three asks.
+- **A random player and a scripted walk with a real mouse** (headless browser; results in `docs/RUNS.md`).
+
+One thing they found that is left as it is: herding is the one piece of know-how a building wants (the pen) that no pair teaches. It begins when a motherless young beast is taken in, in the guided game too.
+
 ## Not done
 
 - A first act for ideas that are not built (the first cheese hung up, the first burial).
-- The fire as the only place to teach: the cards are still in the panel; the fire is where the teaching is seen and where the asks and the waiting work are listed.
+- Things carried to a person as the way of teaching (a log held and set down by someone cold): the pair is still chosen from chips on a card, because most things at hand (earth, seed, bark, clay, fibre) cannot be lifted.
 - Fish traps, eggs and other things to gather; a touch that tends the fire.
 - Faith as something spent on powers: left out on purpose (see the conversation of 2026-11-29). Trust is what the hand earns, and it buys a village that acts on what it is shown and asks for help.
 - The lines of the chronicle and the words of asks in Portuguese.

@@ -15,6 +15,8 @@ Code: `RECIPES`, `HAVES`, `NEED_WORD`, `combine()`, `combos()` in `src/sim.js`; 
 
 7. Since 2026-11-29 the idea is seen in the fire, and where it is a thing that is built the learner begins the first of it the same day (`docs/HELPING.md`, step 3).
 
+8. Since 2026-11-30 the panel is hidden and the pair is chosen on the card of a person, a building or the fire (`docs/HELPING.md`, step 8); `?deck=1` shows the panel again.
+
 This keeps rule 1: what is learned, and when, is still decided by a want and the means at hand. The player only stands in for the mind that puts them together.
 
 ## The wants (what they feel)

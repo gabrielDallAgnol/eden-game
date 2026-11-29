@@ -2636,6 +2636,7 @@ function create(seed, opt) {
   const visionWord = w => VISION_WORD[w] || w;
   function visionWhat(k) {
     const T = S.tribe; if (k === 'bridge') return 'bridge'; if (k === 'palisade') return 'fence';
+    if (BUILDINGS[k] && BUILDINGS[k].room && !BUILDINGS[k].needsIdea) return k;   /* the shelter: a knack named for the roof it makes */
     for (const b in BUILDINGS) { const K = BUILDINGS[b]; if (b === 'fence' || K.needsIdea !== k || K.big || (K.also && !T.skills[K.also])) continue; if (K.room || !T.sites.some(q => q.kind === b)) return b; }
     for (const b in BUILDINGS) { const K = BUILDINGS[b]; if (K.room && K.also === k && (!K.needsIdea || T.skills[K.needsIdea]) && (!K.after || T.skills[K.after])) return b; }   /* a knack that makes a roof possible (cord: the lodge; pits: the pit house) */
     return '';
@@ -3538,8 +3539,8 @@ function create(seed, opt) {
       if (!folks) return null;
       if (x === T.x && y === T.y) return { k: 'fire', x, y };
       { const s = buildSite(x, y); if (s) { sawHand(x, y); return handWork(s); } }
-      { const st = T.sites.find(q => BUILDINGS[q.kind] && q.kind !== 'fence' && !q.upon && raised(q) && Math.abs(q.x - x) <= 1 && Math.abs(q.y - y) <= 1); if (st) return { k: 'site', id: st.id, kind: st.kind, x: st.x, y: st.y }; }   /* a standing building is only looked at */
-      if (Math.max(Math.abs(x - T.x), Math.abs(y - T.y)) <= 1) return { k: 'fire', x: T.x, y: T.y };
+      /* (a crop or fruit beside the fire is still a crop or fruit: the fire's own ground is asked last) */
+      { const st = T.sites.find(q => BUILDINGS[q.kind] && q.kind !== 'fence' && !q.upon && raised(q) && q.x === x && q.y === y); if (st) return { k: 'site', id: st.id, kind: st.kind, x: st.x, y: st.y }; }   /* the building's own middle is the building, whatever grows under it */
       if (field[i] && T.sown && !T.resting) {
         if (!(T.cropWarm > 5.6 * REAP_FROM)) return { k: 'green', x, y };
         /* the lot round the touched tile, as far as it is the same household's: reaped a little short of ripe gives a little less */
@@ -3556,6 +3557,9 @@ function create(seed, opt) {
         T.got.gather += amt; S.stat.handPicked = (S.stat.handPicked || 0) + amt; sawHand(x, y);
         handSeen(to ? to.x : T.x, to ? to.y : T.y, a => (to ? a.house === to.id : a.e < 0.45) ? 'gift' : '', a => !!to && a.house === to.id); if (to) handFor(p => p.want === 'food' && p.home === to.id); return { k: 'pick', amt, home: to ? to.id : 0, x, y };
       }
+      /* (fruit hanging on a building's own lot is still fruit: the building is looked at when the touch is on nothing else) */
+      { const st = T.sites.find(q => BUILDINGS[q.kind] && q.kind !== 'fence' && !q.upon && raised(q) && Math.abs(q.x - x) <= 1 && Math.abs(q.y - y) <= 1); if (st) return { k: 'site', id: st.id, kind: st.kind, x: st.x, y: st.y }; }   /* a standing building is only looked at */
+      if (Math.max(Math.abs(x - T.x), Math.abs(y - T.y)) <= 1) return { k: 'fire', x: T.x, y: T.y };
       return null;
     },
     pick0(x, y) {
@@ -3777,6 +3781,10 @@ function create(seed, opt) {
       can: !S.tribe.skills[k] && !BEYOND[k] && !!d.can(S.tribe) }; }).filter(q => !BEYOND[q.k]),
     ledger,
     RECIPES, HAVES, HAVE_GROUP, NEED_WORD, opt,
+    /* for the checks that the view and the simulation agree (EdenGame.audit, tests/helping.js): the kinds of ask, and every answer the hand's touch and setting-down can give */
+    PLEA_KINDS: PLEA_ORDER.map(k => ({ k, want: PLEAS[k].want })), LADDER,
+    TEND_KINDS: ['milk', 'dry', 'thin', 'shoo', 'doused', 'fire', 'site', 'cleared', 'wants', 'build', 'stage', 'raised', 'green', 'bare', 'reap', 'pick'],
+    DROP_KINDS: ['out', 'fire', 'water', 'doused', 'wet', 'store', 'spark', 'ground', 'tree', 'logs', 'site', 'back', 'laid', 'stage', 'raised', 'beside', 'bridged', 'rebuild', 'larder', 'hearth'],
     combos: () => inBand(S.tribes[S.watch || 0] || S.tribe, combos),
     HERBS,
     /* where the player is looking (tile and radius): beasts there are stepped every time, however far from a fire */
