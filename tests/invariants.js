@@ -1329,7 +1329,7 @@ UNITS.push(['an idea is worked out by somebody: the want and the means make it p
 }]);
 UNITS.push(['the hand\'s ideas: every row of the table names a real want, thing and idea, and every idea of the age can be shown; with invent \'hand\' nothing new is known unless shown; a fitting pair with the want felt teaches it, a wrong pair or a weak want does not', function () {
   var out = [], W0 = Eden.create(1, { age: 'wood' }), R = W0.RECIPES, reach = {};
-  R.forEach(function (r) { if (!W0.IDEAS[r.k]) out.push('row for unknown idea ' + r.k); if (!W0.HAVES[r.have]) out.push('row with unknown thing ' + r.have); if (!W0.NEED_WORD[r.need]) out.push('row with unknown want ' + r.need); reach[r.k] = 1; });
+  R.forEach(function (r) { if (!W0.IDEAS[r.k] && !W0.KNACKS[r.k]) out.push('row for unknown idea ' + r.k); if (!W0.HAVES[r.have]) out.push('row with unknown thing ' + r.have); if (!W0.NEED_WORD[r.need]) out.push('row with unknown want ' + r.need); reach[r.k] = 1; });
   W0.ideas().forEach(function (q) { if (!reach[q.k]) out.push(q.k + ' cannot be shown by any pair'); });
   var W = Eden.create(1, { resettle: true, startT: 0.3, dayCycle: 4, family: true, yearK: 3, land: 'valley', size: 96, age: 'wood', human: 6, startWith: ['fire'], invent: 'hand' }), S = W.S, T = S.tribe, i;
   var start = Object.keys(T.skills).filter(function (k) { return T.skills[k] && W.IDEAS[k]; }).join(',');
@@ -1364,6 +1364,56 @@ UNITS.push(['the hand\'s ideas: every row of the table names a real want, thing 
   var Wf = Eden.create(3, { resettle: true, startT: 0.3, dayCycle: 4, family: true, yearK: 3, land: 'valley', size: 64, age: 'wood', human: 6, startWith: ['fire'], invent: 'hand' });
   if (!Wf.combos().needs.some(function (q) { return q.k === 'crowd' && q.ready && q.hint === 'wood'; })) out.push('at the start, crowding is not ready to be answered with wood');
   var f1 = Wf.G.combine('crowd', 'wood'); if (!f1.ok || f1.k !== 'hut' || Wf.S.tribe.skills.house) out.push('crowding and wood at the start did not teach huts: ' + f1.say);
+  return out.join('; ');
+}]);
+var GUIDED = function (land) { return { resettle: true, startT: 0.3, dayCycle: 4, family: true, yearK: 3, land: land || 'valley', size: 96, age: 'wood', human: 6, startWith: [], invent: 'hand', kit: 'none' }; };
+UNITS.push(['the guided start: with kit none the founders know nothing, the one red card is "no roof" with wood, and the shelter stands within a minute; the idle start keeps its kit', function () {
+  var out = [], Wb = Eden.create(1, GUIDED()), Tb = Wb.S.tribe, i;
+  var known = Object.keys(Tb.skills).filter(function (k) { return Tb.skills[k]; }); if (known.length) out.push('a bare band knows ' + known.join(','));
+  var Wi = Eden.create(1, { resettle: true, startT: 0.3, dayCycle: 4, family: true, yearK: 3, land: 'valley', size: 96, age: 'wood', human: 6, startWith: ['fire'] });
+  ['gather', 'hunt', 'fish', 'tent', 'store', 'fire'].forEach(function (k) { if (!Wi.S.tribe.skills[k]) out.push('the idle band does not know ' + k); });
+  var ripe = Wb.combos().needs.filter(function (q) { return q.ready; }); if (ripe.length !== 1 || ripe[0].k !== 'crowd' || ripe[0].hint !== 'wood' || ripe[0].word !== 'no roof') out.push('at the start the one red card is not "no roof" with wood: ' + JSON.stringify(ripe));
+  var r = Wb.G.combine('crowd', 'wood'); if (!r.ok || r.k !== 'tent') out.push('no roof and wood did not teach a shelter: ' + r.say);
+  var r2 = Wb.G.combine('crowd', 'wood'); if (r2.ok || !/still going up/.test(r2.say)) out.push('the second no roof + wood did not say the shelter is going up: ' + r2.say);
+  var up = -1; for (i = 1; i <= 6 && up < 0; i++) { Wb.tick(); if (Tb.sites.some(function (q) { return q.kind === 'tent' && q.stage >= 1; })) up = i; }
+  if (up < 0) out.push('a shelter was shown and none stood within 6 ticks');
+  if (Wb.combos().needs.some(function (q) { return q.k === 'crowd' && q.word === 'no roof'; })) out.push('the card still says no roof with a shelter standing');
+  var Wn = Eden.create(2, GUIDED()); for (i = 0; i < 30; i++) Wn.tick(); var Tn = Wn.S.tribe;
+  if (Object.keys(Tn.skills).some(function (k) { return Tn.skills[k]; })) out.push('with nothing shown a bare band learned something');
+  if (Tn.sites.length) out.push('with no shelter shown a bare band built ' + Tn.sites.length);
+  if ((Tn.got.fish || 0) > 0 || (Tn.got.hunt || 0) > 0) out.push('with nothing shown a bare band fished or hunted');
+  if (!(Tn.need.meat > 0.5 && Tn.need.dark > 0.5)) out.push('no meat and the dark are not felt after 30 ticks: ' + Tn.need.meat + ', ' + Tn.need.dark);
+  if (Wi.S.tribe.need.dark !== 0 || Wi.S.tribe.need.ill !== 0) { for (i = 0; i < 30; i++) Wi.tick(); }
+  for (i = 0; i < 30; i++) Wi.tick(); if (Wi.S.tribe.need.dark > 0 || Wi.S.tribe.need.meat > 0 || Wi.S.tribe.need.ill > 0) out.push('the idle band feels a want only the bare game has: dark ' + Wi.S.tribe.need.dark + ', meat ' + Wi.S.tribe.need.meat + ', ill ' + Wi.S.tribe.need.ill);
+  return out.join('; ');
+}]);
+UNITS.push(['the ladder: every row teaches an idea or a knack with its own strength, means and words; each knack works through a building or a work; the means hold; a save keeps the kit and the new wants; other bands keep the kit', function () {
+  var out = [], W0 = Eden.create(1, { age: 'wood' });
+  W0.RECIPES.forEach(function (r) { if (!W0.IDEAS[r.k] && !W0.KNACKS[r.k]) out.push('row for unknown idea ' + r.k); if (!W0.IDEAS[r.k] && !(r.at > 0 && typeof r.can === 'function' && r.say)) out.push('the row for ' + r.k + ' lacks its own strength, means or words'); });
+  Object.keys(W0.KNACKS).forEach(function (k) { var v = W0.KNACKS[k].via; if (!W0.BUILDINGS[v] && !W0.WORKS[v]) out.push(k + ' works through ' + v + ', which is neither a building nor a work'); });
+  var W = Eden.create(1, GUIDED()), T = W.S.tribe;
+  T.need.dark = 2; var e = W.G.combine('dark', 'fire'); if (e.ok || T.skills.nightfire) out.push('a fire kept all night was shown before fire');
+  T.need.dark = 0.1; var wk = W.G.combine('dark', 'wood'); if (wk.ok || !wk.weak) out.push('fire came from the dark hardly felt: ' + wk.say);
+  T.need.dark = 2; var f = W.G.combine('dark', 'wood'); if (!f.ok || f.k !== 'fire') out.push('the dark and wood did not teach fire: ' + f.say);
+  T.need.spoil = 2; var s = W.G.combine('spoil', 'fire'); if (s.ok || T.skills.smoke) out.push('smoking was shown with no cache');
+  T.skills.fire = false; T.need.meat = 2; var h = W.G.combine('meat', 'wood'); if (h.ok || T.skills.hunt) out.push('the spear came with neither a sharp stone nor fire'); T.skills.fire = true;
+  T.need.crowd = 9; T.skills.hut = true; var ho = W.G.combine('crowd', 'wood'); if (ho.ok && ho.k === 'house') out.push('the house came before the sharp stone'); T.skills.hut = false;
+  var ideas = W.ideas(); if (!ideas.some(function (q) { return q.k === 'nightfire'; }) || W0.ideas().some(function (q) { return q.k === 'nightfire'; })) out.push('ideas() does not list the knacks in the bare game only');
+  W.tick(); var W2 = Eden.load(W.save()); if (W2.opt.kit !== 'none' || !W2.S.tribe.skills.fire || W2.S.tribe.need.meat === undefined || W2.S.tribe.need.dark === undefined || W2.S.tribe.need.ill === undefined) out.push('a save lost the kit, a known idea or the new wants');
+  var Wm = Eden.create(1, Object.assign(GUIDED(), { bands: 2 })); if (Object.keys(Wm.S.tribes[0].skills).some(function (k) { return Wm.S.tribes[0].skills[k]; }) || !Wm.S.tribes[1].skills.fish) out.push('with two bands, the first is not bare or the second lost the kit');
+  return out.join('; ');
+}]);
+UNITS.push(['the first minutes: answering each red card gives a shelter at once, fishing by tick 3, fire by tick 10 and at least 7 ideas by tick 15 (valley 1)', function () {
+  var out = [], W = Eden.create(1, GUIDED()), at = {}, t, g;
+  for (t = 0; t <= 15; t++) { for (g = 0; g < 6; g++) { var c = W.combos(), r = c.needs.filter(function (q) { return q.ready; })[0]; if (!r) break; var x = W.G.combine(r.k, r.hint); if (!x.ok) break; if (at[x.k] === undefined) at[x.k] = t; } if (t < 15) W.tick(); }
+  if (at.tent !== 0) out.push('no shelter at the first moment'); if (!(at.fish <= 3)) out.push('fishing not by tick 3: ' + at.fish); if (!(at.fire <= 10)) out.push('fire not by tick 10: ' + at.fire);
+  if (Object.keys(at).length < 7) out.push('only ' + Object.keys(at).length + ' ideas by tick 15: ' + JSON.stringify(at));
+  return out.join('; ');
+}]);
+UNITS.push(['sickness is felt when someone falls ill, and running water answers it (bare game only)', function () {
+  var out = [], W = Eden.create(1, GUIDED()), T = W.S.tribe, i, ill0 = 0;
+  for (i = 0; i < 40 && !(T.need.ill > 0); i++) W.tick(); if (!(T.need.ill > 0)) out.push('nobody fell ill in 40 ticks, or it was not felt');
+  T.need.ill = 1; var r = W.G.combine('ill', 'water'); if (!r.ok || r.k !== 'spring') out.push('sickness and water did not teach running water: ' + r.say);
   return out.join('; ');
 }]);
 })();

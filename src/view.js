@@ -41,7 +41,7 @@ let loaded = null; if (saved) { try { loaded = Eden.load(saved); } catch (e) { c
 /* a turn of the seasons takes up to this many times as long as a year of a life (midsummer); winter keeps its old length */
 const yearQ = clamp(+(qs.get('yearK') || 3), 1, 8);
 const sizeQ = clamp(+(qs.get('size') || (landQ === 'wide' ? 192 : 96)), 24, 256);   /* the wide country is four times the ground of the others */   /* the map, in tiles a side */
-const W = loaded || Eden.create(seed, { resettle: true, startT: 0.3, dayCycle: DAY, family: true, land: landQ, size: sizeQ, yearK: yearQ, age: 'wood', human: 6, bands: bandsQ, startWith: ['fire'], invent: inventQ === 'hand' ? 'hand' : undefined }), N = W.N, S = W.S, A = EdenArt.build();
+const W = loaded || Eden.create(seed, { resettle: true, startT: 0.3, dayCycle: DAY, family: true, land: landQ, size: sizeQ, yearK: yearQ, age: 'wood', human: 6, bands: bandsQ, startWith: inventQ === 'hand' ? [] : ['fire'], kit: inventQ === 'hand' ? 'none' : undefined, invent: inventQ === 'hand' ? 'hand' : undefined }), N = W.N, S = W.S, A = EdenArt.build();
 const OX = N * TW / 2, OY = 170, WW = N * TW, WH = OY + N * TH + CLIFF + 30;
 const isoX = (x, y) => (x - y) * (TW / 2) + OX, isoY = (x, y) => (x + y) * (TH / 2) + OY;
 const cellAt = (wx, wy) => { const u = (wx - OX) / (TW / 2), v = (wy - OY) / (TH / 2); return { x: (u + v) / 2, y: (v - u) / 2 }; };
@@ -1939,7 +1939,7 @@ function frame(t) {
   for (const g of graves) { const wx = isoX(g.x, g.y), wy = isoY(g.x, g.y); if (vis(wx, wy)) put(A.grave, wx, wy + 4, { alpha: clamp((now - g.born) / 3000, 0, 1), cast: CAST_S }); }
   /* the fires of the other bands: a ring of stones, and a flame while theirs is lit */
   if (S.tribes && S.tribes.length > 1) for (const B of S.tribes) { if (B === T0 || !B.skills.fire) continue; const wx = isoX(B.x + 1.05, B.y + 0.65), wy = isoY(B.x + 1.05, B.y + 0.65); if (!vis(wx, wy)) continue; put(A.ring, wx, wy + 4); if (S.t - (B.fireT || -9) < 0.12 || dark > 0.2) put(A.fire[((t / 170) | 0) % 2], wx, wy + 2); }
-  const fireLit = campOn && T0.skills.fire && (S.t - (T0.fireT || -9) < 0.12 || dark > 0.2);
+  const fireLit = campOn && T0.skills.fire && (S.t - (T0.fireT || -9) < 0.12 || (dark > 0.2 && (T0.skills.nightfire || W.opt.kit !== 'none')));   /* a band that knows nothing keeps no fire through the night until shown */
   if (fireLit) {
     const wx = isoX(fire.x, fire.y), wy = isoY(fire.x, fire.y);
     put(A.fire[((t / 170) | 0) % 2], wx, wy + 2);
@@ -2563,7 +2563,7 @@ function showWho(a, text) { if (!a || !a.d.people) return; drawFace(whoBox.query
       if (a.job) jobs[a.job] = (jobs[a.job] || 0) + 1;
     }
     const ideas = W.ideas(), known = ideas.filter(q => q.known).map(q => q.k).concat(['herd'].filter(k => T0.skills[k]));
-    const WANT = { cold: 'cold',
+    const WANT = Object.assign({ cold: 'cold',
       hunger: 'hunger',
       spoil: 'food rotting',
       water: 'water far off',
@@ -2575,7 +2575,7 @@ function showWho(a, text) { if (!a || !a.d.people) return; drawFace(whoBox.query
       reckon: 'too much to keep track of',
       cross: 'rivers to wade',
       sick: 'fever',
-      order: 'quarrels unsettled' };
+      order: 'quarrels unsettled' }, W.NEED_WORD || {});
     const felt = Object.keys(T0.need).filter(k => T0.need[k] > 0.15).sort((p, q) => T0.need[q] - T0.need[p]);
     const bar = v => '<span style="display:inline-block;width:74px;height:6px;margin-right:6px;background:rgba(59,43,31,.18);border-radius:2px;vertical-align:middle;overflow:hidden"><span style="display:block;height:100%;width:' + Math.round(Math.min(1, v / 3) * 100) + '%;background:#b8453a"></span></span>';
     const near = ideas.filter(q => q.can).sort((p, q) => (T0.need[q.need] / q.at) - (T0.need[p.need] / p.at)).slice(0, 4);
@@ -2616,7 +2616,7 @@ function showWho(a, text) { if (!a || !a.d.people) return; drawFace(whoBox.query
 // it stands at the right, full height, so the view keeps its whole height; it can be put away with the button at the top
 const deckEl = document.getElementById('deck');
 let deckHidden = false; try { deckHidden = localStorage.getItem('eden.deck') === 'off'; } catch (e) { /* no storage */ }
-let deckSel = null, deckMsgT = 0, deckFirstT = 0; const deckMiss = {};   /* wrong tries on each want, for a hint after three */
+let deckSel = null, deckMsgT = 0, deckFirstT = 0, deckTick = -1; const deckSeenRed = new Set(), deckV0 = {}, deckV1 = {}; const deckMiss = {};   /* wrong tries on each want, for a hint after three */
 function deckPlace() {
   const H = innerHeight, Wd = innerWidth; let h = 0, w = 0, fold = false;
   if (deckEl && !deckHidden) {
@@ -2669,12 +2669,23 @@ function deckFill() {
     for (const b of el.querySelectorAll('.card')) { const q = list.find(o => o.k === b.dataset.k); if (!q) continue;
       b.classList.toggle('ready', !!q.ready); b.classList.toggle('waiting', !!q.waiting && !q.ready); b.classList.toggle('done', !!q.answered); b.classList.toggle('sel', !!(deckSel && deckSel.kind === kind && deckSel.k === q.k));
       const f = b.querySelector('i b'); if (f) { f.parentNode.style.display = q.answered ? 'none' : ''; f.style.width = Math.round(100 * Math.min(1, q.at ? q.v / q.at : 0)) + '%'; } } };
-  sync(nEl, 'need', c.needs); sync(hEl, 'have', c.haves);
+  /* the guided game shows at most four wants: those that can be answered now first, then the nearest, then those that must wait */
+  let needs = c.needs; if (c.mode === 'hand') needs = needs.filter(q => !q.answered).map((q, i) => [q, (q.ready ? 0 : q.waiting ? 2 : 1) * 10 - (q.at ? q.v / q.at : 0) + i * 1e-6]).sort((p, q) => p[1] - q[1]).slice(0, 4).map(o => o[0]);
+  /* bars that move between steps: each want is drawn on toward where it is heading, but never full before it can be answered */
+  if (S.tickNo !== deckTick) { deckTick = S.tickNo; for (const q of c.needs) { deckV0[q.k] = deckV1[q.k] === undefined ? q.v : deckV1[q.k]; deckV1[q.k] = q.v; } }
+  needs = needs.map(q => { const v0 = deckV0[q.k] === undefined ? q.v : deckV0[q.k], v = q.v + Math.max(0, q.v - v0) * clamp(tickFrac, 0, 1); return Object.assign({}, q, { v: q.ready ? q.v : Math.min(v, q.at * 0.99) }); });
+  sync(nEl, 'need', needs); sync(hEl, 'have', c.haves);
+  for (const b of nEl.querySelectorAll('.card')) { const q = needs.find(o => o.k === b.dataset.k); if (q && b.firstChild && b.firstChild.nodeType === 3) b.firstChild.nodeValue = q.word.charAt(0).toUpperCase() + q.word.slice(1); }
   const known = W.ideas().filter(q => q.known).length, all = W.ideas().length, roofs = T0.huts || 0;
   document.getElementById('dStat').textContent = 'Year ' + Math.floor(S.cal) + ' · ' + S.popPeople + ' people · ' + roofs + ' roof' + (roofs === 1 ? '' : 's') + ' · ' + known + ' of ' + all + ' ideas known' + (c.mode === 'hand' ? '' : ' · they also work things out alone');
   const ripe = c.needs.find(q => q.ready), cap = w => w.charAt(0).toUpperCase() + w.slice(1), thing = k => { const h = c.haves.find(o => o.k === k); return h ? h.word : k; };
   /* until they have been shown anything, the first answer is shown the way: the hook of the first minute */
-  if (ripe && !(T0.shown && T0.shown.length) && !deckSel && (!deckFirstT || Date.now() - deckMsgT > 12000)) { deckFirstT = 1; deckSay('Start here: tap \u201c' + cap(ripe.word) + '\u201d, then \u201c' + thing(ripe.hint) + '\u201d.'); }
+  /* a want turning red for the first time: said once, with what they are seen doing; at 16x or 48x time slows to 4x so it is not missed */
+  const fresh = c.mode === 'hand' && (T0.shown && T0.shown.length) ? c.needs.find(q => q.ready && !deckSeenRed.has(q.k)) : null;
+  for (const q of c.needs) if (q.ready && !(T0.shown && T0.shown.length)) deckSeenRed.add(q.k);
+  if (ripe && !(T0.shown && T0.shown.length) && !deckSel && (!deckFirstT || Date.now() - deckMsgT > 12000)) { deckFirstT = 1; deckSay((W.opt && W.opt.kit === 'none' ? 'They know nothing yet. ' : '') + 'Start here: tap \u201c' + cap(ripe.word) + '\u201d, then \u201c' + thing(ripe.hint) + '\u201d.'); }
+  else if (fresh && !deckSel && Date.now() - deckMsgT > 4500) { deckSeenRed.add(fresh.k); deckSay('New: ' + fresh.word + '. ' + (fresh.look || 'Something they have may help.')); if (speed > 4) { speed = 4; speedLabel(); } }
+  else if (c.mode === 'hand' && !ripe && !deckSel && Date.now() - deckMsgT > 15000) { const nx = needs.find(q => !q.waiting && q.at); if (nx) deckSay('Nothing pressing yet. Next: ' + nx.word + ' (' + Math.min(99, Math.floor(100 * nx.v / nx.at)) + '%).' + (speed === 1 ? ' Time can run faster: the 1x button.' : '')); }
   else if (!document.getElementById('dMsg').textContent) deckSay(c.mode === 'hand' ? 'They learn only what you show them. Tap a want, then a thing they have. A red card can be answered now.' : 'They work things out alone, slowly. Showing them is quicker: tap a want, then a thing.');
   /* after a while with nothing chosen, the line names the want that can be answered now */
   else if (!deckSel && Date.now() - deckMsgT > 15000 && ripe) deckSay('Ready now: ' + ripe.word + '. Tap it, then a thing they have.' + ((deckMiss[ripe.k] || 0) >= 3 ? ' They keep looking at the ' + thing(ripe.hint).replace(/^an? /, '') + '.' : ''));

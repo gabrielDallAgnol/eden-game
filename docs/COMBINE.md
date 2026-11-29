@@ -118,3 +118,24 @@ Each of these needs a new effect in the simulation, so none are built. They are 
 | cold + earth | daub walls | a hut that keeps out more cold, before stone |
 
 New things that would widen the right-hand side: **hides** (from the hunt: tents, clothes, cold), **reeds** (by water: thatch, baskets, spoil), **flint** (from rock: knives, the hunt), **fibre** (from plants: nets, rope, hunger by fishing). Each would be a new good in `GOODS`, and the land would have to put it somewhere.
+
+## The first ladder: a band that knows nothing (2026-11-29)
+
+In the guided game the band begins with no skill (`kit: 'none'`). These rows answer what such a band feels first, in about the order the wants ripen (typical seconds at 1x over 36 test valleys). Four new wants are measured for it: **no meat**, **the dark**, **food far to find** and **sickness**.
+
+| Want + thing | Teaches | What it changes | Typical time |
+|---|---|---|---|
+| no roof + wood | a shelter of branches (tents) | they can sleep under cover | 0 s |
+| no meat + water | fishing | water counts as food | 60 s |
+| no roof + wood (a shelter stands) | huts | as before | 60 s |
+| no meat + stone | a sharp stone | felling is quicker; butchering | 140 s |
+| the dark + stone, or + wood | fire | the hearth | 120–200 s |
+| no meat + wood (sharp stone or fire known), or wolves + wood | the spear (hunting) | hunting parties, small game, snares | 240 s |
+| the dark + fire | a fire kept through the night | the camp lit at night, beasts keep off | 280 s |
+| food rotting + stone, or + wood | a cache (the store) | food keeps as before | 280 s |
+| sickness + water | drinking from running water | fewer fall ill | 380 s (2 of 3 valleys) |
+| the dead + earth | a grave | the dead are buried | 380 s (1 of 2 valleys) |
+| food rotting + fire (a cache known) | smoking | fish and meat keep longer | 560 s |
+| food far to find + wood, or hunger + wood | the digging stick (gathering) | roots and greens | about 800 s, when the fruit is gone |
+
+The rows, their strengths and their words are in `src/sim.js` (`RECIPES`, first in the table, and `KNACKS`). The design and the runs behind it: `docs/MATRIX.md` and the owner's decision noted there.

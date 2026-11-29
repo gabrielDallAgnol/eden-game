@@ -274,7 +274,7 @@ function create(seed, opt) {
   const SICK_WILD = opt.sickWild !== undefined ? opt.sickWild : 8;
   const SICK_K = opt.sickK !== undefined ? opt.sickK : 0.0032, BIRTH_LOSS = opt.birthLoss !== undefined ? opt.birthLoss : 0.08, BIRTH_DEATH = 0.012;
   const cut = new Uint8Array(N * N), CHOP = 0.3, WOOD_PER_STAND = 4, FUEL_PER_WOOD = 4;   /* a full stand of trees on a tile is 4 timber, enough for two thirds of a house; a timber split for the hearth is 4 days' fires (planned on purpose) */
-  const fellPace = a => 1 + (a.job === 'woodcutter' ? 0.5 : 0) + (hasTool(a) ? 0.3 : 0);   /* skill and an axe fell faster; a tree holds what it holds */   /* how much of a stand one day's felling takes (the owner asked for felling to clear ground sooner) */
+  const fellPace = a => 1 + (a.job === 'woodcutter' ? 0.5 : 0) + (hasTool(a) ? 0.3 : (S.tribe.skills.flake ? 0.15 : 0));   /* skill and an axe fell faster; a tree holds what it holds */   /* how much of a stand one day's felling takes (the owner asked for felling to clear ground sooner) */
   function fell(j, amt) { const t = Math.min(tree[j], amt); tree[j] -= t; cut[j] = 1; if (tree[j] < 0.08) { tree[j] = 0; cut[j] = 0; S.stumps.push(j); if (S.stumps.length > 160) S.stumps.shift(); } return t; }   /* a felled stand leaves a stump */
   /* where the next wood comes from: a begun stand in reach, else the nearest new one big enough to be worth starting */
   // Piles: what lies on the ground ready to be taken (meat from a body, logs, loose stone). People take from a pile in reach
@@ -455,9 +455,9 @@ function create(seed, opt) {
   }
   // A settlement as it is when the first people arrive. The one place a settlement's fields are named, so a field added
   // here is reset wherever a settlement starts over.
-  function newSettlement(x, y) {
+  function newSettlement(x, y, bare) {
     const T = { x, y, store: 5, kidDied: 2, kidBorn: 5, huts: 0, wood: 0, stone: 0, roof: 0.7, level: 0, carts: 0, threat: 0,
-      need: { cold: 0, hunger: 0, spoil: 0, water: 0, danger: 0, flood: 0, toil: 0, crowd: 0, loss: 0, reckon: 0, cross: 0, order: 0, sick: 0 },
+      need: { cold: 0, hunger: 0, spoil: 0, water: 0, danger: 0, flood: 0, toil: 0, crowd: 0, loss: 0, reckon: 0, cross: 0, order: 0, sick: 0, meat: 0, dark: 0, far: 0, ill: 0 },
       fordUse: {}, bridged: {}, bridge: null, rotYear: 0, tools: 0, pots: 0, cartsMade: 0, ore: 0, hay: 0, ditch: new Uint8Array(N * N), debts: {}, trades2: 0, tradesFailed: 0, swaps: {},
       plenty: 1, pave: 1, stoneWork: 0, floodSeen: false, got: { fish: 0, gather: 0, hunt: 0, farm: 0 }, eff: { fish: 0, gather: 0, hunt: 0, farm: 0 },
       rate: {}, wall: null, fence: null, streets: null, road: new Uint8Array(N * N), sites: [], skills: {}, dead: 0, born: 0,
@@ -465,10 +465,10 @@ function create(seed, opt) {
       sown: false, resting: false, cropWarm: 0, lastCampT: -1e9, fields: 0, lastHarvest: 0, seenGrow: 0, lastGrowT: -9, waterAt: null, waterDist: null, pondTold: false, lotAcross: null, lotReach: 8, roadGen: 0 };
     for (const k in SKILLS) T.skills[k] = SKILLS[k].known;
     for (const k in TECHS) T.skills[k] = false;
-    for (const k of opt.startWith || []) T.skills[k] = true;   /* what the founders bring with them (the game's people come knowing fire, as every band of our kind did) */
+    if (bare) for (const k in SKILLS) T.skills[k] = false; for (const k of opt.startWith || []) T.skills[k] = true;   /* what the founders bring with them (the game's people come knowing fire, as every band of our kind did) */
     return T;
   }
-  const S = { t: opt.startT || 0, cal: opt.startT || 0, agents: [], pop: {}, tribe: newSettlement(0, 0), log: [], deaths: {}, nextId: 1,
+  const S = { t: opt.startT || 0, cal: opt.startT || 0, agents: [], pop: {}, tribe: newSettlement(0, 0, opt.kit === 'none'), log: [], deaths: {}, nextId: 1,
     rainY: 1,
     warmOff: LAND.warm,
     river: 1,
@@ -1031,7 +1031,7 @@ function create(seed, opt) {
       if (why === 'eaten') { S.tribe.threat += 2; { const k = by && S.byId.get(by); if (k) for (const b of folk()) if (b !== a && b.age >= b.d.mature && b.age <= 50 && (b.partner === a.id || kin(a, b) || friend(a, b))) { b.avenge = k.id; b.avengeT = S.t + 0.3; } } const w = S.tribe.watcher && S.byId.get(S.tribe.watcher); if (w && w !== a) for (const b of folk()) if (b !== w && (b.partner === a.id || kin(a, b))) grudge(b, w, 1.0); }   /* the one on watch is blamed (G2) */
       if (why === 'hunger' || why === 'cold and hunger') S.tribe.need.hunger += 0.4;
       if (why !== 'eaten' && why !== 'struck') S.tribe.need.loss += 1;
-      if (a.name) { const near = folk().filter(b => b !== a && (b.partner === a.id || kin(a, b))); for (const b of near) { b.grief = 1; if (b.partner === a.id) b.partner = 0; }
+      if (a.name) { const near = folk().filter(b => b !== a && (b.partner === a.id || kin(a, b))); for (const b of near) { b.grief = S.tribe.skills.grave ? 0.8 : 1; if (b.partner === a.id) b.partner = 0; }
         const how = { 'old age': 'has died, full of years',
           eaten: 'was taken by a wolf',
           drowned: 'drowned in the flood',
@@ -1246,7 +1246,7 @@ function create(seed, opt) {
   function hunt(a, d, dt) {
     const prey = nearestBy(a, d.sense, b => {
       if (b.hidden || !canTake(a, b)) return false;
-      if (S.popPeople >= 3 && a.e > 0.3 && cheb(b, S.tribe) <= 3) return false;   // nothing hunts inside a peopled camp unless it is starving
+      if (S.popPeople >= 3 && a.e > 0.3 && cheb(b, S.tribe) <= 3) return false; if (S.night && S.tribe.skills.nightfire && a.e > 0.15 && cheb(b, S.tribe) <= 3) return false;   // nothing hunts inside a peopled camp unless it is starving
       /* people are feared, not hunted: a wolf goes for a band of grown people only when starving, but for a child or someone
          alone once it is hungry */
       if (b.d.people && a.e > (b.age < b.d.mature || !nearest(b, 2, c => c.alive && c.sp === b.sp && c.age >= c.d.mature) ? 0.6 : 0.3)) return false;
@@ -1689,13 +1689,13 @@ function create(seed, opt) {
         dd = walkEff(door.x, door.y, x, y, pace);
       let v = 0, kd = '';
       if (water[j]) { if (T.skills.fish) { v = fish[j] * 1.1 * (tempAt(j) < -3 ? 0.65 : 1) * a.skill.fish * (a.job === 'fisher' ? 1.5 : 1); kd = 'fish'; } }
-      else { v = (fruit[j] * 1.6 + grass[j] * 0.12 * (1 - snowBlock(j, d.mass))) * a.skill.gather * (a.job === 'gatherer' || a.job === 'farmer' ? 1.3 : 1); kd = 'plant'; }
+      else { v = (fruit[j] * 1.6 + (T.skills.gather ? grass[j] * 0.12 * (1 - snowBlock(j, d.mass)) : 0)) * a.skill.gather * (a.job === 'gatherer' || a.job === 'farmer' ? 1.3 : 1); kd = 'plant'; }
       if (!dd && v > 0 && mass[I(door.x, door.y)] !== mass[j]) { const wh = wayDist(door.x, door.y, x, y, true); if (wh.ford) { const vh = v / (1 + wh.d / (WALK * pace)); if (vh > wishV) { wishV = vh; wishF = wh.ford; } } }
       v *= dd; if (v > 0) cands.push([v, x, y, kd]); if (v > bestV) { bestV = v; bx = x; by = y; kind = kd; bestE = dd; }
     }
     if (wishF && wishV > bestV * 1.3) wishCross(wishF);
     /* nothing worth the walk near enough, and still hungry: next time they look further. Fed, they keep closer to home */
-    if (a.e < 0.6 && bestV < 0.06) stretch(a); else if (a.e > 0.8) settleBack(a);
+    if (a.e < 0.6 && bestV < 0.06) { stretch(a); T.need.far += 1 / Math.max(1, S.popPeople); } else if (a.e > 0.8) settleBack(a);
     // the hunt: when the stores run low, the able go out together in the morning after the nearest big game.
     // One walks straight at it; the others swing wide and get beyond it, so that what runs from the first runs onto them.
     if (able && T.skills.hunt) {
@@ -1867,7 +1867,7 @@ function create(seed, opt) {
       if (water[j] || T.ditch[j] || field[j] || T.sites.some(q => q.x === x && q.y === y)) continue; const d = Math.max(Math.abs(fx - x), Math.abs(fy - y)) + (dx && dy ? 0.01 : 0) + 0.3 * Math.hypot(fx - x, fy - y) / N; if (d < bd) { bd = d; bj = j; } }   /* always nearer the field: no wandering */
     return bj;
   }
-  const best = () => ROOMS.find(k => !BUILDINGS[k].needsIdea || S.tribe.skills[BUILDINGS[k].needsIdea]);
+  const best = () => ROOMS.find(k => (!BUILDINGS[k].needsIdea || S.tribe.skills[BUILDINGS[k].needsIdea]) && (k !== 'tent' || S.tribe.skills.tent));
   const NEXT = {}; for (const k in BUILDINGS) if (BUILDINGS[k].next) NEXT[k] = BUILDINGS[k].next;
   // The plot. Close to the middle of the camp but not in it (the fire and the stores keep that), with room between it and the
   // next roof, on dry open ground for choice. The bank, where the first flood comes, is left alone, except by those who live
@@ -2015,7 +2015,7 @@ function create(seed, opt) {
     const today0 = Math.floor(S.tickNo / (DAY || 1)), can = open.filter(q => q.haulFail !== today0);
     let s = a ? can.find(q => folk().some(b => b.house === q.id && b !== a && (friend(a, b) || kin(a, b)))) : null; if (!s) s = can[0]; if (s) return s;          // finish what is begun
     const homes = T.sites.filter(isHome);
-    if (homes.length < households()) {                                                  // a household without a roof
+    if (homes.length < households() && best()) {                                                  // a household without a roof
       const who = folk().find(a => a.age >= WED && !a.house && (!a.partner || a.fem));
       const lot = choosePlot(best(), who); if (lot) return lot;
       T.lotReach = Math.min(N, T.lotReach + PITCH / 4);   /* no lot in reach: look further next time */
@@ -2104,7 +2104,7 @@ function create(seed, opt) {
       return true;
     }
     /* trees standing on the plot come down first: felled where they stand, and the first timber for the build */
-    for (let ny = -1; ny <= 1; ny++) for (let nx = -1; nx <= 1; nx++) {
+    if (s.kind !== 'tent' || opt.kit !== 'none') for (let ny = -1; ny <= 1; ny++) for (let nx = -1; nx <= 1; nx++) {
       const j = I(s.x + nx, s.y + ny); if (water[j] || tree[j] <= 0.05) continue;
       const got = fell(j, CHOP * fellPace(a));
       T.wood += got * WOOD_PER_STAND;
@@ -2357,6 +2357,7 @@ function create(seed, opt) {
   /* how far this world goes. 'wood': timber, thatch, clay and field stone; nothing of metal, dressed stone or burnt lime is
      worked out (so no smithy, mason's yard, lime kiln or church). Anything else: every idea below is open */
   const BEYOND = opt.age === 'wood' ? { tools: 1, masonry: 1, concrete: 1 } : {};
+  const KNACKS = { tent: { word: 'a shelter of branches', via: 'tent' }, fish: { word: 'fishing', via: 'fishing' }, hunt: { word: 'the spear', via: 'hunting' }, gather: { word: 'the digging stick', via: 'roots' }, store: { word: 'a cache', via: 'cache' }, nightfire: { word: 'a fire kept through the night', via: 'hearth' }, flake: { word: 'sharp stones', via: 'cutting' }, spring: { word: 'drinking from running water', via: 'springs' }, smoke: { word: 'smoking food', via: 'smoking' }, grave: { word: 'graves', via: 'graves' } };
   const IDEAS = {
     fire:       { need: 'cold',   at: 0.2, can: () => true, say: 'Cold enough to try anything: stone struck on stone over dry moss. The people have fire.' },
     hut:        { need: 'cold',   at: 0.4, can: T => made(T, 'tent'), say: 'Too many cold nights under hides, with timber all around. The people have learned to build huts.' },
@@ -2391,7 +2392,7 @@ function create(seed, opt) {
   };
   /* F7: what each idea works through. Knowing it changes nothing by itself: it is the building, the made thing or the work on
      the ground named here that does. The tests hold every idea to a row of BUILDINGS or to one of the works (WORKS) */
-  const WORKS = { midden: 'waste carried from every house to a pit away from the roofs', hearth: 'a fire laid and fed at a hearth', fields: 'sown field tiles', ditches: 'ditch tiles dug from the well', bridge: 'a bridge laid across a ford' };
+  const WORKS = { midden: 'waste carried from every house to a pit away from the roofs', hearth: 'a fire laid and fed at a hearth', fields: 'sown field tiles', ditches: 'ditch tiles dug from the well', bridge: 'a bridge laid across a ford', fishing: 'fish caught in the shallows and brought home', hunting: 'game brought down with a pointed pole', roots: 'roots and greens dug from the ground', cache: 'food kept under stones or on poles, so it rots more slowly', cutting: 'poles and meat cut with an edge of struck stone', springs: 'water drunk where it runs, not from still pools', smoking: 'fish and meat hung in the smoke of the fire', graves: 'the dead laid in the earth' };
   const IDEA_VIA = { midden: 'midden', fire: 'hearth', hut: 'hut', house: 'house', masonry: 'masonsyard', farm: 'fields', plough: 'workshop', pottery: 'kiln', granary: 'granary', well: 'well',
     irrigation: 'ditches', palisade: 'fence', wheel: 'workshop', tools: 'smithy', medicine: 'healerhouse', writing: 'tallyhouse', bridge: 'bridge', concrete: 'limekiln', council: 'hall', rites: 'shrine', cheese: 'dairy' };
   /* THE HAND'S IDEAS (owner's design, 2026-11-28). The player may put a want the people feel together with a thing they have at hand. Where the
@@ -2400,7 +2401,7 @@ function create(seed, opt) {
      nobody works anything out alone, so a place nobody shows anything to stays as it is. Each row may name its own want, its own strength (at) and its own means (can)
      where that differs from the idea's own (a bigger house from crowding as well as from cold). why: what is said when the means are not there yet */
   const NEED_WORD = { cold: 'the cold', hunger: 'hunger', spoil: 'food rotting', water: 'water carried far', danger: 'wolves', flood: 'floods', toil: 'heavy loads',
-    crowd: 'too many under one roof', loss: 'the dead', reckon: 'too much to keep track of', cross: 'rivers to wade', sick: 'fever', order: 'quarrels' };
+    crowd: 'too many under one roof', loss: 'the dead', reckon: 'too much to keep track of', cross: 'rivers to wade', sick: 'fever', order: 'quarrels', meat: 'no meat', dark: 'the dark', far: 'food far to find', ill: 'sickness' };
   const nearOf = (T, r, f) => { let n = 0; area(T.x, T.y, r, i => { if (f(i)) n++; }); return n; };
   const HAVES = {
     wood:  { word: 'wood', has: T => (T.wood || 0) >= 1 || nearOf(T, 14, i => tree[i] > 0.5) >= 3 },
@@ -2417,12 +2418,28 @@ function create(seed, opt) {
   };
   const NO_ROOF = 'Nobody here has a roof of their own yet: that comes first.';
   const RECIPES = [
+    { need: 'crowd', have: 'wood', k: 'tent', at: 0.3, can: () => true, say: 'Nowhere to lie but the open ground, and branches all around. They begin to bend them over and tie them into a roof: the people make shelters of branches.' },
+    { need: 'meat', have: 'water', look: 'They watch fish in the shallows.', k: 'fish', at: 0.12, can: () => true, say: 'Days of fruit and nothing else, and fish in the shallows. Caught by hand, they are good to eat: the people fish.' },
+    { need: 'dark', have: 'wood', look: 'They huddle in the dark among dry sticks.', k: 'fire', at: 0.35, can: () => true, say: 'Night after night in the dark. A stick spun hard in a notch of dry wood smokes, and the moss catches: the people have fire.' },
+    { need: 'dark', have: 'stone', k: 'fire', at: 0.35, can: () => true, say: 'Night after night in the dark. A firestone struck on flint throws a spark into dry moss: the people have fire.' },
+    { need: 'dark', have: 'fire', look: 'Each night the embers die and the dark comes back.', k: 'nightfire', at: 0.35, can: T => !!T.skills.fire, say: 'The fire goes out each night, and the dark comes back. Fed with sticks until morning, it keeps the dark and the wolves away: the people keep a fire through the night.' },
+    { need: 'meat', have: 'stone', look: 'They pull at a carcass with their fingers. Stones lie about.', k: 'flake', at: 0.2, can: () => true, say: 'Still no meat, and a carcass the wolves have left. A stone struck so it splits leaves an edge, and the edge cuts meat from the bone: the people make sharp stones.' },
+    { need: 'ill', have: 'water', look: 'The sick drank from a still pool.', k: 'spring', at: 0.25, can: () => true, say: 'One after another they fall ill. They leave the still pools and drink where the water runs: the people drink from running water.' },
+    { need: 'spoil', have: 'stone', look: 'Fruit lies rotting where it was dropped.', k: 'store', at: 0.15, can: () => true, say: 'Food left lying, gone soft and gnawed. Under heaped stones it keeps: the people have a cache.' },
+    { need: 'spoil', have: 'wood', k: 'store', at: 0.15, can: () => true, say: 'Food left lying, gone soft and gnawed. On a platform of poles, out of reach, it keeps: the people have a cache.' },
+    { need: 'spoil', have: 'fire', look: 'Fish hung near the fire smells of smoke and keeps longer.', k: 'smoke', at: 0.25, can: T => !!T.skills.store && !!T.skills.fire, say: 'Fish and meat gone bad even under the stones. Hung in the smoke of the fire, they dry and keep: the people smoke their food.', why: 'Smoke would keep food, but they have nowhere yet to keep food at all.' },
+    { need: 'meat', have: 'wood', look: 'Deer watch them from the edge of the trees.', k: 'hunt', at: 0.3, can: T => !!T.skills.flake, say: 'Still too little meat, and deer on every side. A pole cut and scraped to a point with a sharp stone: the people hunt.' },
+    { need: 'meat', have: 'wood', k: 'hunt', at: 0.3, can: T => !!T.skills.fire, say: 'Still too little meat, and deer on every side. A pole turned in the fire until its tip is black and hard: the people hunt.', why: 'A pointed pole wants an edge to cut it with or a fire to harden it in, and they have neither yet.' },
+    { need: 'danger', have: 'wood', k: 'hunt', at: 0.3, can: T => !!T.skills.flake || !!T.skills.fire, say: 'Wolves at the edge of the camp. A pole worked to a hard point keeps them off and brings down game: the people hunt.', why: 'A pointed pole wants an edge to cut it with or a fire to harden it in, and they have neither yet.' },
+    { need: 'loss', have: 'earth', look: 'They do not know what to do with the dead.', k: 'grave', at: 1, can: () => true, say: 'One of them lies still and does not wake. The earth is opened and closed over them: the people bury their dead.' },
+    { need: 'far', have: 'wood', look: 'The fruit trees are bare, and the ground is soft.', k: 'gather', at: 0.1, can: () => true, say: 'The fruit is gone and the walks grow longer. A stick pushed into the soft ground turns up roots: the people dig for food.' },
+    { need: 'hunger', have: 'wood', k: 'gather', at: 0.05, can: () => true, say: 'Hungry, and the fruit is gone. A stick pushed into the soft ground turns up roots: the people dig for food.' },
     { need: 'cold', have: 'stone', k: 'fire', say: 'Stone struck on stone over dry moss, as if someone had shown them. The people have fire.' },
     { need: 'cold', have: 'stone', k: 'house', why: 'They pile stones against the wind. A footing of stone wants timber walls on it, and nobody here has raised so much as a hut.' },
     { need: 'cold', have: 'stone', k: 'masonry' },
     { need: 'cold', have: 'wood', k: 'hut', why: 'They lean poles together, but they have never even pitched a tent to start from.' },
-    { need: 'crowd', have: 'wood', k: 'hut', at: 0.8, can: T => !!T.skills.tent || made(T, 'tent'), say: 'Too many under each roof, with timber all around. The people have learned to build huts.', why: 'They lean poles together, but they have never even pitched a tent to start from.' },
-    { need: 'crowd', have: 'wood', k: 'house', at: 0.8, why: 'Too many under each roof, but nobody has ever raised a hut to build a bigger one from.' },
+    { need: 'crowd', have: 'wood', k: 'hut', at: 0.8, can: T => made(T, 'tent') || (!!T.skills.tent && opt.kit !== 'none'), say: 'Too many under each roof, with timber all around. The people have learned to build huts.', why: opt.kit === 'none' ? 'The first shelter is still going up. When it stands, they will want better.' : 'They lean poles together, but they have never even pitched a tent to start from.' },
+    { need: 'crowd', have: 'wood', k: 'house', at: 0.8, can: T => IDEAS.house.can(T) && (opt.kit !== 'none' || (!!T.skills.fire && !!T.skills.flake)), why: 'Too many under each roof, but nobody has ever raised a hut to build a bigger one from.' },
     { need: 'hunger', have: 'seed', k: 'farm', why: 'They look from the seed to the bare ground. A field wants someone who stays by it, under a roof of their own.' },
     { need: 'hunger', have: 'beast', k: 'plough', why: 'The beast could pull, but there is no sown field for it to pull through.' },
     { need: 'hunger', have: 'water', k: 'irrigation', at: 0.3, why: 'Water led to the crops wants fields to lead it to, and a well to draw it from.' },
@@ -2463,7 +2480,7 @@ function create(seed, opt) {
       /* the bar runs toward the nearest answer they could take now (the means there, the thing at hand); failing that, toward any answer */
       const can = open.filter(r => has[r.have] && (r.can ? r.can(T) : IDEAS[r.k].can(T))), pool = can.length ? can : open;
       const at = pool.length ? Math.min(...pool.map(r => r.at || IDEAS[r.k].at)) : 0, fit = can.find(r => v >= (r.at || IDEAS[r.k].at));
-      needs.push({ k, word: NEED_WORD[k], v: Math.round(v * 100) / 100, at, ready: !!fit && mind, hint: fit && mind ? fit.have : '', waiting: (!can.length || !mind) && !!open.length, answered: !open.length });
+      needs.push({ k, word: k === 'crowd' && !T.sites.some(q => !q.gone && isHome(q)) ? 'no roof' : k === 'dark' && T.skills.fire ? 'the fire dies at night' : NEED_WORD[k], v: Math.round(v * 100) / 100, at, ready: !!fit && mind, hint: fit && mind ? fit.have : '', look: fit && mind ? fit.look || '' : '', waiting: (!can.length || !mind) && !!open.length, answered: !open.length });
     }
     needs.sort((p, q) => (q.at ? q.v / q.at : 0) - (p.at ? p.v / p.at : 0) || q.v - p.v);
     const haves = Object.keys(HAVES).filter(k => has[k]).map(k => ({ k, word: HAVES[k].card || HAVES[k].word }));
@@ -2479,12 +2496,12 @@ function create(seed, opt) {
     const rs = RECIPES.filter(r => r.need === need && r.have === have);
     if (!rs.length) return { ok: false, say: 'They turn the ' + H.word + ' over in their hands, thinking of ' + nw + '. Nothing comes of it.' };
     const open = rs.filter(r => !T.skills[r.k]);
-    if (!open.length) return { ok: false, known: true, say: 'They know that already: ' + rs.map(r => r.k).join(', ') + '.' };
+    if (!open.length) return { ok: false, known: true, say: 'They know that already: ' + rs.map(r => KNACKS[r.k] && !IDEAS[r.k] ? KNACKS[r.k].word : r.k).filter((w, i, a) => a.indexOf(w) === i).join(', ') + '.' };
     for (const r of open) {
       if (BEYOND[r.k] || !(r.can ? r.can(T) : IDEAS[r.k].can(T))) continue;
       if ((T.need[need] || 0) < (r.at || IDEAS[r.k].at)) {
         const v0 = T.need[need] || 0, alt = RECIPES.find(q => q.need === need && q.have !== have && !T.skills[q.k] && !BEYOND[q.k] && HAVES[q.have] && HAVES[q.have].has(T) && (q.can ? q.can(T) : IDEAS[q.k].can(T)) && v0 >= (q.at || IDEAS[q.k].at));
-        if (alt) return { ok: false, say: 'They feel ' + nw + ' and look at the ' + H.word + ', but their thoughts go elsewhere.' };
+        if (alt) return { ok: false, weak: true, say: 'They feel ' + nw + ' and look at the ' + H.word + ', but not yet badly enough (' + Math.min(99, Math.floor(100 * v0 / (r.at || IDEAS[r.k].at))) + '%). Something else they have would answer ' + nw + ' now.' };
         const pc = Math.min(99, Math.floor(100 * v0 / (r.at || IDEAS[r.k].at)));
         return { ok: false, weak: true, say: 'They feel ' + nw + ' and look at the ' + H.word + ', but not yet badly enough to try something new (' + pc + '% of the way). Let time run and try again when the bar is full.' }; }
       const who = curiousMind(); if (!who) return { ok: false, say: 'There is no grown mind to show it to.' };
@@ -2717,7 +2734,7 @@ function create(seed, opt) {
   // Starting over in the same place: the settlement object is kept (the view holds it) but every field is a fresh one's,
   // and what the old place left on the ground (ways, fields, who owned them) is gone.
   function resettle(T) {
-    const [x, y] = campSite(), fresh = newSettlement(x, y);
+    const [x, y] = campSite(), fresh = newSettlement(x, y, opt.kit === 'none' && !T.band);
     for (const k of Object.keys(T)) delete T[k];
     Object.assign(T, fresh);
     tread.fill(0); owner.fill(0); field.fill(0); known.fill(0); seenFrom.clear();   /* newcomers know nothing of the place */
@@ -2803,13 +2820,16 @@ function create(seed, opt) {
          the best storehouse or granary standing lets it (F3); no pot or granary helps from a distance */
       const keeps = {}; for (const g of FOODS) keeps[g] = 1;
       for (const q of T.sites) { const K = BUILDINGS[q.kind]; if (K && K.keeps && raised(q)) for (const g of FOODS) keeps[g] = Math.min(keeps[g], K.keeps[g] !== undefined ? K.keeps[g] : K.keeps.fruit); }
-      const rot = (o, f, k, by) => { if (!(o[f] > 0)) return 0; const m = mixOf(o, f); let l = 0; for (const g of FOODS) { const x = m[g] * GOODS[g].spoil * k * (by ? by[g] : 1) * dt; m[g] -= x; l += x; } o[f] = Math.max(0, o[f] - l); return l; };
-      let lost = rot(T, 'store', 1, keeps);
+      const rot = (o, f, k, by) => { if (!(o[f] > 0)) return 0; const m = mixOf(o, f); let l = 0; for (const g of FOODS) { const x = m[g] * GOODS[g].spoil * k * (by ? by[g] : 1) * (T.skills.smoke && (g === 'meat' || g === 'fish') ? 0.6 : 1) * dt; m[g] -= x; l += x; } o[f] = Math.max(0, o[f] - l); return l; };
+      let lost = rot(T, 'store', T.skills.store ? 1 : 1.5, keeps);
       for (const q of T.sites) lost += rot(q, 'larder', ((q.was || q.kind) === 'tent' ? 1 : 0.75) * (hasPots(q) ? 0.7 : 1));   /* fired pots in the house keep it longer (F4) */
       /* what is made wears out with use: tools in about four years, pots break, carts give way */
       T.tools = Math.max(0, T.tools - T.tools * 0.25 * dt); T.pots = Math.max(0, T.pots - T.pots * 0.1 * dt); T.cartsMade = Math.max(0, T.cartsMade - T.cartsMade * 0.08 * dt); T.hay = Math.max(0, T.hay - T.hay * 0.3 * dt);
       T.rotYear = (T.rotYear || 0) * (1 - dt) + lost;   /* what has rotted over about the last year, seen by everyone */
       if (S.popPeople) T.need.spoil += lost / S.popPeople;
+      if (S.popPeople && !(T.skills.fish && T.skills.hunt)) { let m = 0, t = 0; const add = (o, f) => { if (!(o[f] > 0)) return; const x = o.mix || {}; let all = 0; for (const g in x) all += x[g]; if (all > 0) m += o[f] * ((x.meat || 0) + (x.fish || 0)) / all; t += o[f]; }; add(T, 'store'); for (const q of T.sites) add(q, 'larder'); if (t <= 0 || m < 0.3 * t) T.need.meat += dt; }
+      if (opt.invent === 'hand') T.need.danger = Math.max(T.need.danger, T.threat);
+      if (S.night && S.popPeople && !(T.skills.fire && (T.skills.nightfire || opt.kit !== 'none'))) { let r = 0; for (const a of folk()) if (!a.house) r++; T.need.dark += 0.1 + 0.1 * r / S.popPeople + Math.min(0.1, T.threat * 0.05); }
     }
     if (flood[campI]) { T.store *= 1 - Math.min(1, 2.5 * dt); T.need.flood += dt * 2; }
     /* a store under the flood or the fire is lost, and the food kept there rots as it did before (F3) */
@@ -2872,12 +2892,12 @@ function create(seed, opt) {
       for (const q of roofs) q.foul = (q.foul || 0) * wash + (q.members || 0) * (1 - wash) * carried;
       const well = standing('well') ? 0.7 : 1, heal = healing() ? 0.85 : 1;   /* a healer's care alone helps a little; what the healer knows of herbs helps much more (cureFor) */
       /* SICK_WILD: what the wild gives everyone anywhere (bad water, parasites, a chill): the share of sickness that no spreading out escapes */
-      const expo = (x, y) => { let e = SICK_WILD / well + (T.foul || 0) / (1 + ((x - T.x) * (x - T.x) + (y - T.y) * (y - T.y)) / 9); for (const u of roofs) { if (!(u.foul > 0.05)) continue; const dx = u.x - x, dy = u.y - y; if (dx > 9 || dx < -9 || dy > 9 || dy < -9) continue; e += u.foul / (1 + (dx * dx + dy * dy) / 9); } return e * well; };
+      const expo = (x, y) => { let e = SICK_WILD * (T.skills.spring ? 0.6 : 1) / well + (T.foul || 0) / (1 + ((x - T.x) * (x - T.x) + (y - T.y) * (y - T.y)) / 9); for (const u of roofs) { if (!(u.foul > 0.05)) continue; const dx = u.x - x, dy = u.y - y; if (dx > 9 || dx < -9 || dy > 9 || dy < -9) continue; e += u.foul / (1 + (dx * dx + dy * dy) / 9); } return e * well; };
       for (const a of folk().slice()) {
         if (a.immuneT > S.t) continue; const h = homeSite(a) || T; let e = at.get(h); if (e === undefined) { e = expo(h.x, h.y); at.set(h, e); if (h !== T) h.expo = e; }
         const susc = a.age < 2 ? 3 : a.age < 6 ? 2 : a.age < GROWN ? 1 : a.age > 46 ? 1.2 : 0.6;
         const gut = cureFor(h, 'gut'); if (rnd() >= e * SICK_K * susc * (gut ? 1 - 0.25 * gut.lv : 1)) continue;
-        a.illT = S.tickNo; a.e = Math.max(0.05, a.e - 0.15); a.immuneT = S.t + 3; S.stat.ill = (S.stat.ill || 0) + 1;
+        a.illT = S.tickNo; if (opt.kit === 'none') T.need.ill += 1 / Math.max(1, S.popPeople); a.e = Math.max(0.05, a.e - 0.15); a.immuneT = S.t + 3; S.stat.ill = (S.stat.ill || 0) + 1;
         /* someone ill under the roof: those at home try what grows near; what is already known is used, and saves some */
         tryHerbs(h, ['fever', 'gut', a.age < GROWN ? 'child' : 'fever']);
         const fev = cureFor(h, 'fever'), kid = a.age < GROWN ? cureFor(h, 'child') : null; used(fev); used(kid); used(gut);
@@ -3337,12 +3357,13 @@ function create(seed, opt) {
     TECHS,
     IDEAS,
     IDEA_VIA,
+    KNACKS,
     WORKS,
-    ideas: () => Object.keys(IDEAS).map(k => ({ k,
-      need: IDEAS[k].need,
-      at: IDEAS[k].at,
+    ideas: () => Object.keys(IDEAS).concat(opt.kit === 'none' ? Object.keys(KNACKS).filter(k => !IDEAS[k]) : []).map(k => { const d = IDEAS[k] || RECIPES.find(r => r.k === k && (r.can ? r.can(S.tribe) : true)) || RECIPES.find(r => r.k === k); return { k,
+      need: d.need,
+      at: d.at,
       known: !!S.tribe.skills[k],
-      can: !S.tribe.skills[k] && !BEYOND[k] && !!IDEAS[k].can(S.tribe) })).filter(q => !BEYOND[q.k]),
+      can: !S.tribe.skills[k] && !BEYOND[k] && !!d.can(S.tribe) }; }).filter(q => !BEYOND[q.k]),
     ledger,
     RECIPES, HAVES, NEED_WORD, opt,
     combos: () => inBand(S.tribes[S.watch || 0] || S.tribe, combos),

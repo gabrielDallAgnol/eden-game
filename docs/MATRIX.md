@@ -1223,6 +1223,8 @@ The target for the table: in a 100-year idle run, about one find every 2 to 3 ye
 
 ## Decisions for the owner
 
+**Answered (2026-11-29).** The owner left these to me: all eleven are taken as recommended below, except item 1, where the owner chose more: the guided game starts with nothing at all, not even fire, cord or tar (see `docs/ARCHITECTURE.md`, "The guided game begins knowing nothing").
+
 1. **The starting kit.** History says every band already had cord, birch tar, worn hides, bedding and burial.
    - I advise starting with `startWith: ['fire', 'cord', 'tar']`, and taking the rest as already inside today's numbers. The first finds are then the truly later ones: fired clay, the needle and fitted clothes, nets, harpoons, the bow, pits and smoking, the axe.
    - It costs little in play: cord as a card opens five wants from the first day. Thing + thing still has nine finds in the slice.
