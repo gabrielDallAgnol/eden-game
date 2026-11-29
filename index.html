@@ -54,7 +54,7 @@ body.intro #side,body.intro #news,body.intro #deck{visibility:hidden}#intro{tran
 .card.sel{animation:none}#dMsg.ok{animation:okf 1.4s ease-out}@keyframes okf{from{background:rgba(242,193,78,.55)}}
 #bSpeed{min-width:46px}.btn.on{background:var(--gold)}
 #when[data-season=spring]{box-shadow:inset 0 -3px 0 #e7a3c3,0 2px 0 rgba(59,43,31,.5)}#when[data-season=summer]{box-shadow:inset 0 -3px 0 #8cc45a,0 2px 0 rgba(59,43,31,.5)}#when[data-season=autumn]{box-shadow:inset 0 -3px 0 #d9822b,0 2px 0 rgba(59,43,31,.5)}#when[data-season=winter]{box-shadow:inset 0 -3px 0 #a9cde6,0 2px 0 rgba(59,43,31,.5)}
-#when.turn{animation:turn 1.6s ease-out}@keyframes turn{0%{background:var(--gold);transform:scale(1.08)}}
+#when.turn,#bFire.turn{animation:turn 1.6s ease-out}@keyframes turn{0%{background:var(--gold);transform:scale(1.08)}}
 #know{width:min(330px,calc(100vw - 16px));max-height:calc(100% - var(--deck,0px) - 60px - env(safe-area-inset-top));overscroll-behavior:contain}#know p{border-top:1px dashed rgba(59,43,31,.3);padding-top:7px}
 @media (prefers-reduced-motion:reduce){.card,#dMsg,#news,#when{animation:none!important;transition:none!important}}
 </style></head><body class="intro">

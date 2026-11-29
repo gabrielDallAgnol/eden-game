@@ -76,6 +76,71 @@ UNITS.push(['the hand and the beasts: a wild beast touched runs and nothing else
   var w2 = G.place('wolf', T.x + 30, T.y + 30); G.setDown(w2, T.x + 18, T.y + 19); if (w2.tame) out.push('a wolf set down at the pen was kept');
   return out.join('; ');
 }]);
+UNITS.push(['asks at the fire: a believer whose house has nothing asks for food and is answered by meat at the door (trust rises, it is told); an ask left alone lapses and that person waits longer; one they meet themselves is not credited; a wolf sent off and a missed child set down at the door end those asks; never more than three stand open', function () {
+  var W = Eden.create(2, OPT('valley', { human: 6, startWith: ['fire'] })), S = W.S, T = S.tribe, G = W.G, out = [], i, r;
+  for (i = 0; i < 24 * 30; i++) W.tick();
+  var homes = T.sites.filter(function (q) { return q.members > 0 && W.BUILDINGS[q.kind].room && !q.upon && Math.max(Math.abs(q.x - T.x), Math.abs(q.y - T.y)) > 1; });
+  var grownOf = function (h) { return people(W).filter(function (a) { return a.house === h.id && a.age >= 13 && a.age < 44; })[0]; };
+  homes = homes.filter(grownOf).sort(function (p, q) { return q.members - p.members || p.id - q.id; }); if (homes.length < 4) return 'only ' + homes.length + ' lived-in homes with a grown person at year 30';
+  /* a lean time for the whole place (a house going short while its neighbours have food is fed by them, and asks nobody) */
+  var starve = function () { T.sites.forEach(function (q) { q.larder = 0; q.mix = {}; }); T.store = 0; T.mix = {}; T.cropWarm = Math.min(T.cropWarm, 0); people(W).forEach(function (b) { b.e = 0.32; b.joy = 0.8; }); };   /* and no harvest comes in meanwhile */
+  var believe = function (a) { a.faith = 0.9; a.trust = 0.5; a.pleaTick = undefined; a.unheard = 0; a.joy = 0.8; return a; };   /* glad enough to wish for nothing */
+  var open = function () { return G.pleas(); }, mine = function (a) { return open().filter(function (p) { return p.who === a.id; })[0]; };
+  if (open().length || S.stat.pleas) out.push('someone asked before anyone believed');
+  /* food, answered */
+  var h1 = homes[0], a1 = believe(grownOf(h1)); for (i = 0; i < 20 && !mine(a1); i++) { starve(h1); W.tick(); }
+  var p1 = mine(a1); if (!p1 || p1.kind !== 'food' || !/door/.test(p1.say)) return 'a believer in a house with nothing did not ask for food: ' + JSON.stringify(open());
+  if (!S.log.some(function (e) { return e.text.indexOf(a1.name + ' has come to the fire to ask') === 0; })) out.push('the ask was not told');
+  var t0 = a1.trust; a1.x = h1.x; a1.y = h1.y; r = G.drop({ k: 'pile', kind: 'meat', amt: h1.members * 2 }, h1.x, h1.y);
+  if (r !== 'larder' || mine(a1) || S.stat.pleasHeard !== 1 || !(a1.trust > t0) || a1.heard !== 1) out.push('meat at the door of one who asked: ' + r + ', heard ' + S.stat.pleasHeard + ', trust ' + t0 + ' -> ' + a1.trust);
+  if (!/Food was left at/.test(S.log[S.log.length - 1].text)) out.push('the answer was not told: ' + S.log[S.log.length - 1].text);
+  /* food, left alone: it lapses, and they wait longer before asking again */
+  if (S.ask) G.answer('Someone');
+  var h2 = homes[1], a2 = believe(grownOf(h2)); for (i = 0; i < 20 && !mine(a2); i++) { starve(h2); W.tick(); }
+  if (!mine(a2)) out.push('the second believer did not ask'); var t2 = a2.trust;
+  for (i = 0; i < 30 && mine(a2); i++) { starve(h2); W.tick(); }
+  if (mine(a2) || !(S.stat.pleasLapsed >= 1) || a2.unheard !== 1 || !(a2.trust < t2)) out.push('an ask left alone for ' + i + ' steps: still open ' + !!mine(a2) + ', unheard ' + a2.unheard + ', trust ' + t2 + ' -> ' + a2.trust);
+  for (i = 0; i < 16; i++) { starve(h2); W.tick(); if (mine(a2)) { out.push('unheard, they asked again after only ' + (i + 1) + ' steps'); break; } }
+  /* met by themselves */
+  var h3 = homes[2], a3 = believe(grownOf(h3)), self0 = S.stat.pleasSelf || 0, heard0 = S.stat.pleasHeard; for (i = 0; i < 20 && !mine(a3); i++) { starve(h3); W.tick(); }
+  if (mine(a3)) { var t3 = a3.trust; T.sites.forEach(function (q) { q.larder = (q.members || 0) * 3; q.mix = {}; }); W.tick(); if (mine(a3) || !((S.stat.pleasSelf || 0) > self0) || S.stat.pleasHeard !== heard0 || a3.trust > t3) out.push('a house that fed itself: open ' + !!mine(a3) + ', credited to the hand ' + (S.stat.pleasHeard - heard0)); }
+  else out.push('the third believer did not ask');
+  /* a wolf among the houses at nightfall */
+  if (S.ask) G.answer('Someone'); T.pleas.length = 0; believe(a1); var wolf = null, isDrive = function (p) { return p.kind === 'drive'; };
+  for (i = 0; i < 24 && !open().some(isDrive); i++) { if ((S.tickNo + 1) % 4 === 3) { wolf = G.place('wolf', h1.x + 2, h1.y + 2); wolf.e = 1; } W.tick(); }
+  if (!open().some(isDrive)) out.push('nobody asked for a wolf among the houses at night to be sent away'); else { var hd = S.stat.pleasHeard; var wid = open().filter(isDrive)[0].about; for (i = 0; i < 4 && open().some(isDrive); i++) G.tend(0, 0, wid);
+    /* a wolf shut in by the fence cannot run far: lifted and set down well away, it is gone all the same */
+    if (open().some(isDrive)) G.setDown(S.agents.filter(function (b) { return b.id === wid; })[0], Math.min(W.N - 2, T.x + 30), T.y);
+    if (open().some(isDrive) || S.stat.pleasHeard !== hd + 1) out.push('the wolf sent off, then set down far away: the ask still stands, or was not counted as answered (' + JSON.stringify(open()) + ', heard ' + hd + ' -> ' + S.stat.pleasHeard + ', wolf alive ' + S.agents.some(function (b) { return b.id === wid && b.alive; }) + ')'); }
+  S.agents.forEach(function (b) { if (b.sp === 'wolf') b.alive = false; });
+  /* never more than three */
+  T.pleas.length = 0; homes.forEach(function (h) { var g = grownOf(h); if (g) believe(g); }); var most = 0;
+  for (i = 0; i < 24; i++) { homes.forEach(starve); W.tick(); most = Math.max(most, open().length); }
+  if (most > 3 || most < 2) out.push('with ' + homes.length + ' believing houses hungry, ' + most + ' asks stood open at once');
+  /* it is plain data: a saved world carries its asks */
+  var W2 = Eden.load(W.save()); if (JSON.stringify(W2.G.pleas()) !== JSON.stringify(open())) out.push('the asks did not come back from a save');
+  return out.join('; ');
+}]);
+UNITS.push(['someone cut off by water at nightfall is asked for, and set down at their door is brought home: a gift to them, not a fright', function () {
+  var W = Eden.create(3, OPT('valley', { human: 6, startWith: ['fire'] })), S = W.S, T = S.tribe, G = W.G, N = W.N, out = [], i, j;
+  for (i = 0; i < 24 * 24; i++) W.tick();
+  var kid = people(W).filter(function (c) { return c.age >= 4 && c.age < 12 && c.house && people(W).some(function (m) { return (m.id === c.mom || m.id === c.dad) && m.house === c.house; }); })[0];
+  if (!kid) return 'no child with a parent at home to try';
+  var par = people(W).filter(function (m) { return (m.id === kid.mom || m.id === kid.dad) && m.house === kid.house; })[0], hk = T.sites.filter(function (q) { return q.id === kid.house; })[0];
+  par.faith = 0.9; par.trust = 0.5; par.joy = 0.8;
+  /* ground on another piece of land than the door, far from the fire: tried until a night finds the child still there */
+  var m0 = W.mass[hk.y * N + hk.x], spots = []; for (j = 0; j < N * N && spots.length < 12; j += 211) if (!W.water[j] && W.mass[j] !== m0 && Math.max(Math.abs(j % N - T.x), Math.abs(((j / N) | 0) - T.y)) > 10) spots.push(j);
+  if (!spots.length) return 'no ground across the water from the houses to try';
+  var mine = function () { return G.pleas().filter(function (p) { return p.who === par.id && p.kind === 'lost'; })[0]; }, pl = null, at = -1;
+  for (i = 0; i < spots.length && !pl; i++) { at = spots[i]; for (j = 0; j < 5 && !pl; j++) { kid.x = at % N; kid.y = (at / N) | 0; kid.e = 0.9; W.tick(); pl = mine(); } }
+  if (!pl) return 'a child put across the water on ' + spots.length + ' spots was home by night each time, or was not asked for';
+  if (pl.about !== kid.id || !/cannot come home/.test(pl.say)) out.push('the ask: ' + JSON.stringify(pl));
+  var kt = kid.trust || 0, hl = S.stat.pleasHeard || 0; G.setDown(kid, hk.x, hk.y + 1);
+  if (mine() || (S.stat.pleasHeard || 0) !== hl + 1 || !((kid.trust || 0) > kt)) out.push('the child set down at the door: ask still open ' + !!mine() + ', child\'s trust ' + kt + ' -> ' + kid.trust);
+  /* lifted and set down anywhere else, with nobody asking: a fright, as before */
+  var k2 = kid.trust; G.setDown(kid, hk.x + 6, hk.y + 6); if (!(kid.trust < k2)) out.push('a child moved for no reason was not frightened');
+  return out.join('; ');
+}]);
 UNITS.push(['a world the hand never touches is as it was: the new touch, asks and visions change nothing by being there', function () {
   /* the histories of three small worlds, taken before the helping hand was written (2026-11-29) */
   var KNOWN = { 'valley:1': '1673662899:81:18', 'forest:2': '1380059916:66:13', 'lakeland:3': '22010233:30:2' }, out = [], k;

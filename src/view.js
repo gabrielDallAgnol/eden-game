@@ -1567,6 +1567,10 @@ function takeEvents(instant) {
       r.leave = Math.min(r.x, N - r.x) < Math.min(r.y, N - r.y) ? { x: ex, y: r.y, n: 0 } : { x: r.x, y: ey, n: 0 }; r.pose = r.a.age < r.a.d.mature ? 'walk' : 'carry';
     } else if (f.kind === 'pair') {   /* two have become a couple: a heart over each, so the news can be matched to faces */
       for (const id of [f.a, f.b]) { const r = recOf(id); if (r && !r.dead) { r.bub = 'love'; r.bubT = now + Math.random() * 400; } }
+    } else if (f.kind === 'plea') {   /* someone has asked the hand for something, was answered, or gave up hoping */
+      const r = recOf(f.id); if (r && !r.dead) { r.bub = f.how === 'heard' ? 'love' : f.how === 'lapsed' ? 'grief' : 'hand'; r.bubT = now + (instant ? 0 : Math.random() * 500);
+        if (f.how === 'heard') { r.cheer = now + 300; if (speed) burst(r.x, r.y, 'sparkle', 12); ripples.push({ x: isoX(r.x, r.y), y: isoY(r.x, r.y), t: now, gold: 1 }); } }
+      if (f.how === 'asked') { const b = document.getElementById('bFire'); if (b) { b.classList.remove('turn'); void b.offsetWidth; b.classList.add('turn'); } }
     } else if (f.kind === 'arrive') {
       const a = S.byId.get(f.id); if (!a) continue; const ex = a.x < N / 2 ? -0.4 : N + 0.4; newRec(a, ex, a.y + 0.5, { born: now, arrive: 1, alpha: 0 });
     }
@@ -2280,7 +2284,7 @@ function frame(t) {
       alpha: al < 1 ? al : undefined,
       sq,
       bub: now - r.bubT < 4200 && now >= r.bubT ? r.bub : '',
-      want: r.a.d.people && !r.a.held ? W.wantOf(r.a) : '',
+      want: r.a.d.people && !r.a.held ? (pleaIds.has(r.a.id) ? 'hand' : W.wantOf(r.a)) : '',
       bx: wx,
       dead: pose === 'dead' }));
     if (babies.has(id)) {
@@ -2733,7 +2737,7 @@ function drawFace(c, a) {
 /* who it is, when a person is lifted or touched: their face beside what is known of them, for a few moments */
 const whoBox = document.createElement('div'); whoBox.style.cssText = 'display:none;position:fixed;left:calc(8px + env(safe-area-inset-left, 0px));top:calc(48px + env(safe-area-inset-top));width:min(72vw, calc(100vw - var(--deckw, 0px) - 16px), 300px);box-sizing:border-box;background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:7px;padding:8px;z-index:4;box-shadow:0 3px 0 rgba(59,43,31,.5);font-size:12px;line-height:1.3;pointer-events:none';
 whoBox.innerHTML = '<div style="display:flex;gap:8px;align-items:flex-start"><canvas width="60" height="75" style="width:60px;height:75px;image-rendering:pixelated;flex:none;background:rgba(0,0,0,.08);border-radius:5px"></canvas><div class="whoText"></div></div>'; document.body.appendChild(whoBox); let whoT = 0;
-function showWho(a, text) { if (!a || !a.d.people) return; drawFace(whoBox.querySelector('canvas'), a); whoBox.querySelector('.whoText').textContent = text; whoBox.style.display = 'block'; clearTimeout(whoT); whoT = setTimeout(() => { whoBox.style.display = 'none'; }, 9000); }
+function showWho(a, text) { if (!a || !a.d.people) return; { const p = W.G.pleas().find(q => q.who === a.id); if (p) text += ' ' + L.t('Has asked at the fire:') + ' \u201c' + p.say + '\u201d'; } drawFace(whoBox.querySelector('canvas'), a); whoBox.querySelector('.whoText').textContent = text; whoBox.style.display = 'block'; clearTimeout(whoT); whoT = setTimeout(() => { whoBox.style.display = 'none'; }, 9000); }
 // THE FIRST QUESTION: when someone asks who is there, their face comes up with their words, and the player may answer with a name
 { const box = document.createElement('div'); box.id = 'ask';
   box.style.cssText = 'display:none;position:fixed;left:calc((100vw - var(--deckw, 0px)) / 2);transform:translateX(-50%);bottom:calc(var(--deck, 0px) + 14px + env(safe-area-inset-bottom));width:min(calc((100vw - var(--deckw, 0px)) * .92), 400px);box-sizing:border-box;background:var(--paper);color:var(--ink);border:3px solid var(--line);border-radius:9px;padding:12px;z-index:6;box-shadow:0 5px 0 rgba(59,43,31,.5);font-size:14px';
@@ -2758,6 +2762,36 @@ function showWho(a, text) { if (!a || !a.d.people) return; drawFace(whoBox.query
     { const room = innerHeight - box.offsetHeight - 8; box.style.bottom = 'max(14px, min(calc(var(--deck, 0px) + 14px + env(safe-area-inset-bottom)), ' + Math.max(14, room) + 'px))'; }
     /* the view goes to the one who asks */
     const r = recOf(a.id), wx = isoX(r ? r.x : a.x + 0.5, r ? r.y : a.y + 0.5), wy = isoY(r ? r.x : a.x + 0.5, r ? r.y : a.y + 0.5); glide = { wx, wy: wy - 30, z: clamp(Math.max(cam.z, dpr * 2.2), minZ(), maxZ()) }; }, 700); }
+// AT THE FIRE: what is asked of the hand just now. A touch on the fire, or the flame button at the top, opens it: each one who asks, their face, their
+// words, how long they will go on hoping, and a way to be shown where the trouble is. Nothing is listed that nobody asked (W.G.pleas)
+let openFire = null, pleaIds = new Set();
+{ const box = document.createElement('div'); box.id = 'fireBox';
+  box.style.cssText = 'display:none;position:fixed;left:calc((100vw - var(--deckw, 0px)) / 2);transform:translateX(-50%);bottom:calc(var(--deck, 0px) + 14px + env(safe-area-inset-bottom));width:min(calc((100vw - var(--deckw, 0px)) * .94), 420px);max-height:min(62vh, calc(100vh - var(--deck, 0px) - 80px));overflow:auto;box-sizing:border-box;background:var(--paper);color:var(--ink);border:3px solid var(--line);border-radius:9px;padding:10px 12px;z-index:5;box-shadow:0 5px 0 rgba(59,43,31,.5);font-size:13px;line-height:1.35';
+  document.body.appendChild(box);
+  const btn = document.createElement('button'); btn.className = 'btn'; btn.id = 'bFire'; btn.title = 'What is asked at the fire'; btn.textContent = '\u{1F525}';
+  { const side = document.getElementById('side'), know = document.getElementById('bKnow'); if (side) side.insertBefore(btn, know ? know.nextSibling : null); }
+  let shown = false, sig = '';
+  const goTo = (x, y) => { glide = { wx: isoX(x + 0.5, y + 0.5), wy: isoY(x + 0.5, y + 0.5) - 20, z: clamp(Math.max(cam.z, dpr * 2), minZ(), maxZ()) }; setTimeout(() => ripples.push({ x: isoX(x + 0.5, y + 0.5), y: isoY(x + 0.5, y + 0.5), t: now, gold: 1 }), 500); };
+  const HOW = { home: 'Hold them, and set them down at their own door.', drive: 'Touch the beast to send it running, or hold it and set it down far away.', food: 'Hold meat and set it at their door, or touch fruit where it hangs: it goes to them.', wood: 'Hold logs, or a whole tree, and set them at their door.',
+    build: 'Set logs or stone on the plot, then touch it to put it up.', beast: 'Hold a deer or a cow and set it down at the pen.', pet: 'Hold a rabbit and set it down beside the child.', tree: 'Hold a tree and set it down by their door.' };
+  const hide = () => { shown = false; box.style.display = 'none'; };
+  const el = (tag, css, text) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (text !== undefined) e.textContent = text; return e; };
+  const fill = () => { const ps = W.G.pleas(); sig = ps.map(p => p.id + ':' + Math.ceil(p.left)).join(','); box.textContent = '';
+    const head = el('div', 'display:flex;align-items:center;gap:8px;margin-bottom:6px'); head.appendChild(el('b', 'flex:1;font-size:14px', L.t('At the fire')));
+    const x = el('button', '', '×'); x.className = 'btn'; x.onclick = hide; head.appendChild(x); box.appendChild(head);
+    if (!ps.length) { box.appendChild(el('p', 'margin:4px 0 2px', L.t('Nobody is asking for anything just now.')));
+      box.appendChild(el('p', 'margin:4px 0 2px;opacity:.75', L.t('Those who believe someone is there, and do not fear it, come here to ask when their own means have failed. Help them, and more will believe. What you show them with the cards, they will act on sooner the more they trust you.'))); return; }
+    for (const p of ps) { const a = S.byId ? S.byId.get(p.who) : S.agents.find(b => b.id === p.who); if (!a) continue;
+      const row = el('div', 'display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid rgba(59,43,31,.25)'), face = el('canvas', 'width:48px;height:60px;image-rendering:pixelated;flex:none;background:rgba(0,0,0,.08);border-radius:5px'); face.width = 60; face.height = 75; drawFace(face, a);
+      const body = el('div', 'flex:1;min-width:0'), d = Math.max(1, Math.ceil(p.left));
+      body.appendChild(el('b', '', a.name + ', ' + Math.floor(a.age))); body.appendChild(el('span', 'opacity:.65', ' · ' + (p.helped ? L.t('helped, not yet enough') + ' · ' : '') + L.t(d === 1 ? 'hopes for %1 more day' : 'hopes for %1 more days', d)));
+      body.appendChild(el('p', 'margin:3px 0', '“' + p.say + '”')); body.appendChild(el('p', 'margin:3px 0;opacity:.75;font-size:12px', L.t(HOW[p.want] || '')));
+      const go = el('button', 'margin-top:2px', L.t('Show me')); go.className = 'btn'; go.onclick = () => { const q = W.G.pleas().find(o => o.id === p.id) || p; hide(); goTo(q.x, q.y); }; body.appendChild(go);
+      row.appendChild(face); row.appendChild(body); box.appendChild(row); } };
+  openFire = fromButton => { if (shown && fromButton) { hide(); return true; } shown = true; fill(); box.style.display = 'block'; if (fromButton) goTo(T0.x, T0.y); return true; };
+  btn.onclick = () => openFire(true);
+  setInterval(() => { const ps = W.G.pleas(), n = ps.length; pleaIds = new Set(ps.map(p => p.who)); const txt = '\u{1F525}' + (n ? ' ' + n : ''); if (btn.textContent !== txt) { btn.textContent = txt; btn.classList.toggle('on', n > 0); }
+    if (shown && sig !== ps.map(p => p.id + ':' + Math.ceil(p.left)).join(',')) fill(); }, 700); }
 // what the place has become and what its people know: a panel that opens from the corner
 { const el = document.getElementById('know'), btn = document.getElementById('bKnow');
   const fill = () => {
