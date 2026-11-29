@@ -526,5 +526,215 @@
   "frames": 6,
   "w": 18,
   "h": 17
+ },
+ "granary": {
+  "file": "granary.png",
+  "frames": 1,
+  "w": 67,
+  "h": 72
+ },
+ "storehouse": {
+  "file": "storehouse.png",
+  "frames": 1,
+  "w": 77,
+  "h": 68
+ },
+ "kiln": {
+  "file": "kiln.png",
+  "frames": 1,
+  "w": 55,
+  "h": 51
+ },
+ "workshop": {
+  "file": "workshop.png",
+  "frames": 1,
+  "w": 74,
+  "h": 64
+ },
+ "pen": {
+  "file": "pen.png",
+  "frames": 1,
+  "w": 85,
+  "h": 59
+ },
+ "healerhouse": {
+  "file": "healerhouse.png",
+  "frames": 1,
+  "w": 63,
+  "h": 70
+ },
+ "tallyhouse": {
+  "file": "tallyhouse.png",
+  "frames": 1,
+  "w": 66,
+  "h": 65
+ },
+ "dairy": {
+  "file": "dairy.png",
+  "frames": 1,
+  "w": 63,
+  "h": 65
+ },
+ "hall": {
+  "file": "hall.png",
+  "frames": 1,
+  "w": 93,
+  "h": 84
+ },
+ "shrine": {
+  "file": "shrine.png",
+  "frames": 1,
+  "w": 57,
+  "h": 52
+ },
+ "hut_daub": {
+  "file": "hut_daub.png",
+  "frames": 1,
+  "w": 63,
+  "h": 55
+ },
+ "hut_bark": {
+  "file": "hut_bark.png",
+  "frames": 1,
+  "w": 63,
+  "h": 55
+ },
+ "midden": {
+  "file": "midden.png",
+  "frames": 1,
+  "w": 51,
+  "h": 33
+ },
+ "smoke_rack": {
+  "file": "smoke_rack.png",
+  "frames": 1,
+  "w": 38,
+  "h": 39
+ },
+ "pier": {
+  "file": "pier.png",
+  "frames": 1,
+  "w": 47,
+  "h": 33
+ },
+ "watch_fire": {
+  "file": "watch_fire.png",
+  "frames": 1,
+  "w": 36,
+  "h": 47
+ },
+ "log_yard": {
+  "file": "log_yard.png",
+  "frames": 1,
+  "w": 41,
+  "h": 30
+ },
+ "build_house_0": {
+  "file": "build_house_0.png",
+  "frames": 1,
+  "w": 69,
+  "h": 42
+ },
+ "build_hut_0": {
+  "file": "build_hut_0.png",
+  "frames": 1,
+  "w": 59,
+  "h": 37
+ },
+ "build_tent_0": {
+  "file": "build_tent_0.png",
+  "frames": 1,
+  "w": 42,
+  "h": 27
+ },
+ "build_granary_0": {
+  "file": "build_granary_0.png",
+  "frames": 1,
+  "w": 63,
+  "h": 40
+ },
+ "build_round_0": {
+  "file": "build_round_0.png",
+  "frames": 1,
+  "w": 43,
+  "h": 28
+ },
+ "build_pen_0": {
+  "file": "build_pen_0.png",
+  "frames": 1,
+  "w": 81,
+  "h": 49
+ },
+ "build_house_1": {
+  "file": "build_house_1.png",
+  "frames": 1,
+  "w": 69,
+  "h": 64
+ },
+ "build_hut_1": {
+  "file": "build_hut_1.png",
+  "frames": 1,
+  "w": 59,
+  "h": 54
+ },
+ "build_tent_1": {
+  "file": "build_tent_1.png",
+  "frames": 1,
+  "w": 39,
+  "h": 48
+ },
+ "build_granary_1": {
+  "file": "build_granary_1.png",
+  "frames": 1,
+  "w": 63,
+  "h": 60
+ },
+ "build_round_1": {
+  "file": "build_round_1.png",
+  "frames": 1,
+  "w": 43,
+  "h": 31
+ },
+ "build_pen_1": {
+  "file": "build_pen_1.png",
+  "frames": 1,
+  "w": 81,
+  "h": 55
+ },
+ "build_house_2": {
+  "file": "build_house_2.png",
+  "frames": 1,
+  "w": 69,
+  "h": 65
+ },
+ "build_hut_2": {
+  "file": "build_hut_2.png",
+  "frames": 1,
+  "w": 59,
+  "h": 56
+ },
+ "build_tent_2": {
+  "file": "build_tent_2.png",
+  "frames": 1,
+  "w": 39,
+  "h": 48
+ },
+ "build_granary_2": {
+  "file": "build_granary_2.png",
+  "frames": 1,
+  "w": 64,
+  "h": 71
+ },
+ "build_round_2": {
+  "file": "build_round_2.png",
+  "frames": 1,
+  "w": 43,
+  "h": 45
+ },
+ "build_pen_2": {
+  "file": "build_pen_2.png",
+  "frames": 1,
+  "w": 81,
+  "h": 55
  }
 }
