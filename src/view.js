@@ -1123,6 +1123,8 @@ const near = (x, y, r) => {
     const a = Math.random() * 6.28, d = Math.random() * r, px = clamp(x + Math.cos(a) * d, 0.3, N - 0.3), py = clamp(y + Math.sin(a) * d, 0.3, N - 0.3);
     if (!isWater(px, py)) return { x: px, y: py };
   }
+  /* nothing dry close by: look further out, ring by ring, so nothing is ever set down in the water */
+  for (let rr = Math.max(1, r); rr < 12; rr += 0.5) for (let k = 0; k < 16; k++) { const a = k * 0.3927 + rr, px = clamp(x + Math.cos(a) * rr, 0.3, N - 0.3), py = clamp(y + Math.sin(a) * rr, 0.3, N - 0.3); if (!isWater(px, py)) return { x: px, y: py }; }
   return { x, y };
 };
 // where to stand to work a spot: in front of a tree, or on the bank beside a piece of water
