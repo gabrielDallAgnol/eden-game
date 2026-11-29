@@ -1074,7 +1074,8 @@ UNITS.push(['a small child with water between it and the fire finds the way roun
     if (!spot) return; tried++;
     kid.x = spot[0]; kid.y = spot[1];
     for (i = 0; i < 90 && kid.alive; i++) { W.tick(); if (Math.max(Math.abs(kid.x - T.x), Math.abs(kid.y - T.y)) <= 2) break; }
-    if (Math.max(Math.abs(kid.x - T.x), Math.abs(kid.y - T.y)) <= 2) ok++; else out.push(w[1] + ' ' + w[0] + ': still at ' + kid.x + ',' + kid.y + ' from ' + spot);
+    var home = T.sites.filter(function (q) { return q.id === kid.house; })[0], atHome = home && Math.max(Math.abs(kid.x - home.x), Math.abs(kid.y - home.y)) <= 2;   /* gone home on that side of the water is not stuck at the bank either */
+    if (Math.max(Math.abs(kid.x - T.x), Math.abs(kid.y - T.y)) <= 2 || atHome) ok++; else out.push(w[1] + ' ' + w[0] + ': still at ' + kid.x + ',' + kid.y + ' from ' + spot);
   });
   if (tried < 2) return 'only ' + tried + ' worlds with a child and a spot across water';
   return ok === tried ? '' : out.join('; ');

@@ -1927,3 +1927,43 @@ What changed (owner's request, after Land & Liege; all behind `?look=new`, remem
 - **Checked.** The same valley at year 60 in both looks: no console errors; desktop far zoom 57 fps in the new look against 53 classic; `groundCheck()` 0 differences in both looks. Each part was built in its own copy with before/after pictures and merged here (five overlapping lines resolved by keeping both sides).
 - **Not done.** Not seen on a phone. Speed fixes from `docs/` speed check not yet applied. A second round of tuning against the reference pictures.
 - **No table.** The simulation is unchanged.
+
+
+## The guided game begins knowing nothing; graves on dry ground; shared buildings not across the water (2026-11-29)
+
+What changed (owner's choices): **the guided game starts with nothing** (`kit: 'none'`): no fire, shelter, fishing, hunting, digging or keeping food. A first ladder of 16 rows answers what such a band feels first, with four new wants (no meat, the dark, food far to find, sickness): shelter at once, fishing and huts in about a minute, a sharp stone, fire, the spear, a fire kept through the night, a cache, running water against sickness, a grave, smoking, the digging stick (`docs/COMBINE.md`). The panel shows at most four wants, says each new one once ("New: ...", with what they are seen doing; at 16x or 48x time slows to 4x), and with nothing to answer names the nearest want. **Graves** and other things set down by the fire look further out for dry ground instead of being put in the river. **Shared buildings** (storehouse, kiln, well...) are no longer placed by the straight line to the homes across a river: one reached only by a long way round waits for room or a bridge (owner's report: a plot across the river with no bridge). A first try that also pushed homes away from such lots made households leave the valley, and was taken out.
+- **Checked.** tests.html: 549 passed, 1 failed, then fixed (a test that put a child across the water now also accepts the child going home there, which is not standing stuck at the bank; it passed before the shared-building rule and passes now). Two other tests were put right: strangers who resettle now feel roofless on purpose, and the hungry-child check took a child from the house it had just set to the greatest greed, where greed cannot rise. 15 of 15 unit checks pass, including four new ones for the bare start. The idle game is the same tick for tick as before the bare start (three worlds, 40 years). In 30 guided valleys after three years, lots reached only by a long way round: 2 before, 0 after. In a browser: a bare game plays its ladder with no console errors; idle, three bands and the new look load clean.
+- **Table.** The 10-world idle table moves a lot world by world (valley 1 342 -> 131, valley 2 189 -> 475): one storehouse placed elsewhere sends a world down another path. Over 20 idle worlds at 60 years the shared-building rule changes nothing measurable: mean 43.1 against 40.9 before, median 36 against 39.
+- **Not done.** Not played on a phone. The shelter is still drawn as a hide tent. Stretches of 3 to 7 minutes with nothing new to answer between minutes 5 and 13 in about two valleys of three.
+
+Idle:
+
+| land | seed | y25 | y50 | y100 | peak | dwellings | hunger deaths | left | resettled | ideas | shown | animals | food trip | timber trip | stone trip | wood trip | hungry by full | starved out/avg | lots refused | pit trips | pit dist | quarry/new | quarry/flooded | days: food/hunt/wood/build/home % | known % | reach | lot reach | bridges | homes across water | ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| valley | 1 | 13 | 18 | 131 | 131 | 33 | 4 | 0 | 0 | 13 | 0 | 15/180/0 | 2.4 | 15.4 | 14.7 | 6 | 8 | 1.4 | 1791 | 86 | 14.1 | 3.5 |  | 68/0/0/2/23 | 38 | 3 | 17 | 5 | 0 | 12405 |
+| valley | 2 | 24 | 63 | 475 | 475 | 129 | 3 | 0 | 0 | 14 | 0 | 8/43/16 | 2.5 | 24.4 | 24.9 | 7.7 | 22 | 1.5 | 4712 | 323 | 26.6 | 3.7 | 22 (2) | 71/0/0/4/21 | 63 | 3.2 | 33 | 2 | 0 | 28018 |
+| plains | 1 | 11 | 33 | 136 | 136 | 23 | 2 | 0 | 0 | 16 | 0 | 4/127/10 | 3.9 | 23.8 | 18.5 | 14.3 | 4 | 2.1 | 613 | 12 | 28.9 | 7.9 |  | 63/1/0/3/27 | 69 | 7.6 | 17 | 1 | 0 | 19282 |
+| plains | 2 | 19 | 25 | 220 | 220 | 55 | 2 | 0 | 0 | 13 | 0 | 7/194/5 | 2.7 | 23 | 19.2 | 10.5 | 8 | 1.2 | 1490 | 35 | 23.1 | 4.7 |  | 65/0/0/6/26 | 43 | 3.7 | 21 | 2 | 0 | 17541 |
+| forest | 1 | 8 | 16 | 116 | 116 | 33 | 6 | 0 | 0 | 14 | 0 | 32/75/7 | 2.9 | 13.1 | 15.9 | 5.7 | 6 | 1.2 | 1055 | 58 | 20.4 | 3.7 |  | 71/0/0/0/22 | 35 | 3.1 | 21 | 2 | 0 | 13508 |
+| forest | 2 | 8 | 16 | 131 | 133 | 41 | 4 | 0 | 0 | 13 | 0 | 46/86/10 | 2.5 | 12.7 | 15.2 | 6.2 | 8 | 0.9 | 2020 | 25 | 23.4 | 5 |  | 68/0/0/4/20 | 25 | 3 | 17 | 1 | 0 | 14345 |
+| lakeland | 1 | 14 | 28 | 225 | 226 | 59 | 7 | 0 | 0 | 14 | 0 | 8/105/5 | 2.3 | 20.2 | 19.7 | 9.3 | 23 | 1 | 4819 | 92 | 26.4 | 4.8 |  | 72/0/0/4/19 | 40 | 3.3 | 29 | 9 | 0 | 17314 |
+| lakeland | 2 | 15 | 22 | 94 | 95 | 27 | 1 | 0 | 0 | 13 | 0 | 18/184/7 | 2.5 | 22.9 | 15.6 | 6.3 | 7 | 1.3 | 234 | 16 | 14.8 | 3.5 |  | 68/0/0/1/24 | 32 | 3 | 21 | 0 | 0 | 13600 |
+| highland | 1 | 12 | 24 | 88 | 91 | 18 | 2 | 0 | 0 | 13 | 0 | 2/7/5 | 2.8 | 27.3 | 15.5 | 16.1 | 4 | 1.2 | 2196 | 84 | 17.8 | 4.2 | 0.5 (6) | 70/0/0/3/23 | 55 | 7.3 | 13 | 2 | 0 | 13304 |
+| highland | 2 | 1 | 2 | 5 | 8 | 2 | 15 | 0 | 4 | 8 | 0 | 6/75/10 | 2.3 | 7 | 5.1 | 3.1 | 1 | 1.1 | 3 | 26 | 9.1 | 2.3 |  | 67/0/0/13/20 | 10 | 3 | 8 | 0 | 0 | 6722 |
+| mean |  | 12.5 | 24.7 | 162.1 | 163.1 | 42 | 4.6 | 0 | 0.4 | 13.1 | 0 |  | 2.7 | 19 | 16.4 | 8.5 | 9.1 | 1.3 | 1893.3 | 75.7 | 20.5 | 4.3 |  |  | 41 | 4 | 19.7 | 2.4 | 0 | 15603.9 |
+
+Guided, a quick player (now from a band that knows nothing):
+
+| land | seed | y25 | y50 | y100 | peak | dwellings | hunger deaths | left | resettled | ideas | shown | animals | food trip | timber trip | stone trip | wood trip | hungry by full | starved out/avg | lots refused | pit trips | pit dist | quarry/new | quarry/flooded | days: food/hunt/wood/build/home % | known % | reach | lot reach | bridges | homes across water | ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| valley | 1 | 9 | 16 | 70 | 70 | 22 | 1 | 0 | 0 | 13 | 14 | 17/95/0 | 2.2 | 13.5 | 16.5 | 5.6 | 23 | 1.3 | 325 | 62 | 17.4 | 3.2 |  | 74/0/0/2/21 | 30 | 3 | 13 | 1 | 0 | 11261 |
+| valley | 2 | 17 | 45 | 395 | 395 | 106 | 2 | 0 | 0 | 17 | 18 | 16/69/10 | 2.8 | 23.8 | 24.5 | 7.8 | 12 | 1.5 | 6222 | 209 | 26.7 | 3 | 0 (1) | 68/0/0/3/23 | 53 | 3.2 | 29 | 2 | 0 | 24636 |
+| plains | 1 | 10 | 29 | 196 | 196 | 43 | 1 | 0 | 0 | 12 | 13 | 9/138/5 | 2.4 | 24.9 | 18.8 | 16 | 5 | 0.6 | 860 | 28 | 28.8 | 7.5 |  | 66/0/0/4/25 | 60 | 5.8 | 17 | 4 | 0 | 19502 |
+| plains | 2 | 14 | 38 | 232 | 232 | 65 | 1 | 0 | 0 | 14 | 15 | 6/334/5 | 2.6 | 22.8 | 20.3 | 10.2 | 10 | 1.2 | 1872 | 71 | 21.8 | 3.6 | 0 (1) | 64/0/0/4/26 | 43 | 3.2 | 25 | 3 | 0 | 20271 |
+| forest | 1 | 37 | 129 | 943 | 947 | 250 | 3 | 12 | 0 | 18 | 19 | 21/14/5 | 2.8 | 26.4 | 26.3 | 8.7 | 102 | 1.7 | 19188 | 184 | 33.7 | 3.2 | 0 (3) | 80/0/0/1/15 | 79 | 5.2 | 53 | 4 | 0 | 60951 |
+| forest | 2 | 21 | 52 | 417 | 417 | 117 | 2 | 0 | 0 | 17 | 18 | 58/46/5 | 2.8 | 17.9 | 24.2 | 7 | 52 | 1.4 | 3960 | 70 | 37.6 | 3.1 | 0 (2) | 73/0/0/3/20 | 47 | 3.2 | 41 | 2 | 0 | 29493 |
+| lakeland | 1 | 9 | 1 | 2 | 13 | 1 | 2 | 0 | 2 | 3 | 22 | 13/188/5 | 2.1 | 9.9 | 8.7 | 9.2 | 8 | 1.5 | 94 | 33 | 14.1 | 2.8 | 1 (2) | 63/38/0/0/0 | 3 | 3 | 8 | 0 | 0 | 10257 |
+| lakeland | 2 | 20 | 51 | 358 | 358 | 85 | 1 | 0 | 0 | 14 | 15 | 18/75/5 | 2.4 | 25.2 | 26.5 | 8.6 | 8 |  | 4729 | 116 | 31.3 | 5.5 | 0 (1) | 77/0/0/0/20 | 62 | 8.5 | 41 | 5 | 0 | 29739 |
+| highland | 1 | 11 | 19 | 96 | 96 | 16 | 3 | 0 | 0 | 12 | 13 | 0/31/0 | 2.4 | 27.1 | 14.7 | 13 | 4 | 1.2 | 1002 | 92 | 16.2 | 3.3 | 0 (5) | 68/0/0/2/25 | 51 | 9 | 13 | 1 | 0 | 12790 |
+| highland | 2 | 19 | 42 | 224 | 228 | 47 | 4 | 16 | 0 | 15 | 16 | 6/18/2 | 3.2 | 24.4 | 15.5 | 12.8 | 61 | 1.3 | 2107 | 150 | 18.5 | 4.1 | 0 (5) | 78/0/0/1/17 | 50 | 9.3 | 25 | 4 | 0 | 20914 |
+| mean |  | 16.7 | 42.2 | 293.3 | 295.2 | 75.2 | 2 | 2.8 | 0.2 | 13.5 | 16.3 |  | 2.6 | 21.6 | 19.6 | 9.9 | 28.5 | 1.3 | 4035.9 | 101.5 | 24.6 | 3.9 |  |  | 47.8 | 5.3 | 26.5 | 2.6 | 0 | 23981.4 |
