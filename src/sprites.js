@@ -259,18 +259,6 @@ S.apply = function (A, h) {
   if (S.meta.tent) { A.tent = one('tent'); A.tentSnow = snowOn(A.tent); }
   if (S.meta.hut) { A.hut = one('hut'); A.hutSnow = snowOn(A.hut); A.hutLake = A.hutLakeSnow = null; }
   if (S.meta.well) { A.well = one('well'); A.wellSnow = snowOn(A.well); }
-  if (S.meta.lakehouse) { A.houseLake = one('lakehouse'); A.houseLakeSnow = snowOn(A.houseLake); }
-
-  /* Additional Wood Age dwelling architectures (longhouse, pit house, A-frame lodge) appended to A.houseVar & exposed as A.houseArch */
-  const litWin = src => recolour(src, (r, g, b, x, y) => (Math.abs(r - 70) < 10 && Math.abs(g - 44) < 10 && Math.abs(b - 56) < 10) ? (y % 2 ? [255, 214, 120] : [255, 238, 170]) : null);
-  A.houseArch = {};
-  for (const [ak, sk] of [['longhouse', 'house_longhouse'], ['pithouse', 'house_pithouse'], ['aframe', 'house_aframe']]) if (S.meta[sk]) {
-    const im = one(sk), sn = snowOn(im), entry = { img: im, snow: sn, lit: litWin(im), snowLit: litWin(sn) };
-    A.houseArch[ak] = entry;
-    A.houseVar.push(entry);
-  }
-
-  /* Wood Age isometric buildings (Phase 2): loaded at 1:1 native pixels (zero fractional mixels) */
   const newLook = root.EDEN_LOOK === 'new';
   const reTealRoof = (src, R) => recolour(src, (r, g, b) => {
     if (b > r + 6 && g >= r) {
@@ -279,17 +267,35 @@ S.apply = function (A, h) {
     }
     return null;
   });
+  if (S.meta.lakehouse) { const lh = one('lakehouse'); A.houseLake = newLook ? reTealRoof(lh, { main: [108, 112, 118] }) : lh; A.houseLakeSnow = snowOn(A.houseLake); }
+
+  /* Additional Wood Age dwelling architectures (longhouse, pit house, A-frame lodge) appended to A.houseVar & exposed as A.houseArch */
+  const litWin = src => recolour(src, (r, g, b, x, y) => (Math.abs(r - 70) < 10 && Math.abs(g - 44) < 10 && Math.abs(b - 56) < 10) ? (y % 2 ? [255, 214, 120] : [255, 238, 170]) : null);
+  if (A.houseLake) {
+    A.houseLakeVar = [{ img: A.houseLake, snow: A.houseLakeSnow, lit: litWin(A.houseLake), snowLit: litWin(A.houseLakeSnow) }];
+    if (S.meta.lakehouse_b) { const lb = one('lakehouse_b'), lbSn = snowOn(lb); A.houseLakeVar.push({ img: lb, snow: lbSn, lit: litWin(lb), snowLit: litWin(lbSn) }); }
+  }
+  A.houseArch = {};
+  for (const [ak, sk] of [['longhouse', 'house_longhouse'], ['pithouse', 'house_pithouse'], ['aframe', 'house_aframe']]) if (S.meta[sk]) {
+    const im = one(sk), sn = snowOn(im), entry = { img: im, snow: sn, lit: litWin(im), snowLit: litWin(sn) };
+    A.houseArch[ak] = entry;
+    A.houseVar.push(entry);
+  }
+
+  /* Wood Age & Beyond-Wood isometric buildings: loaded at 1:1 native pixels (zero fractional mixels) */
   const NEW_ROOF = {
     hall: { main: [108, 112, 118] },
     tallyhouse: { main: [152, 88, 66] },
+    church: { main: [108, 112, 118] },
     build_house_2: { main: [108, 112, 118] }
   };
-  const WOOD_BLDS = ['granary', 'storehouse', 'kiln', 'workshop', 'pen', 'healerhouse', 'tallyhouse', 'dairy', 'hall', 'shrine'];
-  for (const k of WOOD_BLDS) if (S.meta[k]) {
+  const ALL_BLDS = ['granary', 'storehouse', 'kiln', 'workshop', 'pen', 'healerhouse', 'tallyhouse', 'dairy', 'hall', 'shrine', 'smithy', 'masonsyard', 'limekiln', 'church'];
+  for (const k of ALL_BLDS) if (S.meta[k]) {
     const raw = one(k);
     A[k] = newLook && NEW_ROOF[k] ? reTealRoof(raw, NEW_ROOF[k]) : raw;
     A[k + 'Snow'] = snowOn(A[k]);
   }
+  if (A.church) { A.churchLit = litWin(A.church); A.churchSnowLit = litWin(A.churchSnow); }
 
   /* Dwelling variants for huts (timber-thatch, wattle-and-daub, cedar-shingle) and tents (three natural hide tones) */
   const tint = (src, m) => recolour(src, (r, g, b) => dark(r, g, b) ? null : [cl(r * m[0]), cl(g * m[1]), cl(b * m[2])]);
@@ -333,20 +339,9 @@ S.apply = function (A, h) {
     A.knack[k] = im; A.knackSnow[k] = snowOn(im);
   }
 
-  // ---------------------------------------------------------------- the things of village life (generated with RD Lite, 2026-11-22):
-  // each brought to Eden's scale by the height it should stand at, in pixels (a grown person is about 36)
-  const PROP_H = { stall_red: 50, stall_green: 46, table_bench: 26, barrels: 24, crates: 26, haystack: 34, beehives: 24, washing_line: 38, lantern: 34, signpost: 28,
-    planter: 18, scarecrow: 34, wheelbarrow: 20, chopping_block: 18, trough: 18, coop: 34, cooking_spit: 26, fish_rack: 30, music_corner: 22, rocking_chair: 24,
-    laundry_tub: 18, potted_plants: 18, pumpkins: 18, wheat_sheaves: 24, stump_mushrooms: 18, bench_flowers: 22, firewood_stack: 30, woodworking_bench: 24,
-    loom: 28, herb_drying: 26, toy_horse: 14 };
-  const NATIVE_SMALL = new Set(['burrow', 'den', 'grave', 'basket', 'woodpile_0', 'woodpile_1', 'woodpile_2', 'log_seat', 'bench', 'bench_carved', 'stump_fresh']);
+  /* All village-life yard props & small assets are now crisp 1:1 native pixel art (zero fractional mixels) */
   A.prop = {};
-  for (const k in S.meta) if (k.startsWith('prop_')) {
-    const n = k.slice(5), c = one(k);
-    if (NATIVE_SMALL.has(n)) A.prop[n] = c;
-    else A.prop[n] = sized(c, (PROP_H[n] || 24) / c.height);
-  }
-  /* Phase 4: upgrade code-drawn small assets in art.js with crisp 1:1 isometric pixel art */
+  for (const k in S.meta) if (k.startsWith('prop_')) A.prop[k.slice(5)] = one(k);
   if (A.prop.burrow) { A.burrow = A.prop.burrow; A.burrowSnow = snowOn(A.burrow); }
   if (A.prop.den) { A.den = A.prop.den; A.denSnow = snowOn(A.den); }
   if (A.prop.grave) A.grave = A.prop.grave;
@@ -355,7 +350,9 @@ S.apply = function (A, h) {
   if (A.prop.log_seat) A.logSeat = A.prop.log_seat;
   if (A.prop.bench) A.bench = A.prop.bench;
   if (A.prop.bench_carved) A.benchCarved = A.prop.bench_carved;
-  /* Phase 5: upgrade bridges, palisade fences/gates, kitchen gardens, campfire/hearth/ash/bones, carried items & woodland mushrooms */
+  if (A.prop.peek) A.peek = A.prop.peek;
+
+  /* Phase 5: bridges, palisade fences/gates, kitchen gardens, campfire/hearth/ash/bones, carried items & woodland mushrooms */
   if (S.meta.bridge_x) { A.bridgeX = one('bridge_x'); A.bridgeXSnow = snowOn(A.bridgeX); }
   if (S.meta.bridge_y) { A.bridgeY = one('bridge_y'); A.bridgeYSnow = snowOn(A.bridgeY); }
   if (S.meta.bridge_piles_x) A.bridgePilesX = one('bridge_piles_x');
@@ -372,7 +369,30 @@ S.apply = function (A, h) {
   if (S.meta.bones) A.bones = one('bones');
   for (const ik of ['log', 'stone', 'meat', 'fish', 'grain', 'sticks', 'basket']) if (S.meta['item_' + ik]) A.item[ik] = one('item_' + ik);
   if (S.meta.mushrooms_a && S.meta.mushrooms_b) A.mushrooms = [one('mushrooms_a'), one('mushrooms_b')];
-  if (S.meta.cart) { A.cart = sized(one('cart'), 0.66); A.cartL = flip(A.cart); }
+  if (S.meta.cart) { A.cart = one('cart'); A.cartL = flip(A.cart); }
+
+  /* Phase 6: villager wearable clothing/tools, 19 parchment thought bubbles, 4 medicinal herbs, clouds, mountain crags, cliff ledges & waterfalls */
+  A.gear = {};
+  for (const gk of ['cape', 'coat', 'bow', 'spear', 'harpoon', 'sickle', 'stick']) if (S.meta['gear_' + gk]) {
+    const im = one('gear_' + gk); A.gear[gk] = { r: im, l: flip(im) };
+  }
+  for (const bk of ['cold', 'hot', 'ill', 'hungry', 'fed', 'afraid', 'asleep', 'love', 'wet', 'grief', 'warm', 'chat', 'play', 'music', 'garden', 'story', 'carve', 'dance', 'hand']) {
+    if (S.meta['bubble_' + bk]) A.bubble[bk] = one('bubble_' + bk);
+  }
+  A.herbs = {};
+  for (const hk of ['meadowsweet', 'yarrow', 'gentian', 'garlic']) {
+    if (S.meta['herb_' + hk + '_0'] && S.meta['herb_' + hk + '_1']) A.herbs[hk] = [one('herb_' + hk + '_0'), one('herb_' + hk + '_1')];
+  }
+  if (S.meta.cloud_light) A.cloud = one('cloud_light');
+  if (S.meta.cloud_dark) A.cloudDark = one('cloud_dark');
+  A.crags = ['crag_a', 'crag_b', 'crag_peak'].filter(k => S.meta[k]).map(k => { const im = one(k); return { plain: im, snow: snowOn(im) }; });
+  if (S.meta.ledge_x) { A.ledgeX = one('ledge_x'); A.ledgeXSnow = snowOn(A.ledgeX); }
+  if (S.meta.ledge_y) { A.ledgeY = one('ledge_y'); A.ledgeYSnow = snowOn(A.ledgeY); }
+  if (S.meta.waterfall_x_0 && S.meta.waterfall_x_1 && S.meta.waterfall_x_2) A.waterfallX = [0, 1, 2].map(f => one('waterfall_x_' + f));
+  if (S.meta.waterfall_y_0 && S.meta.waterfall_y_1 && S.meta.waterfall_y_2) A.waterfallY = [0, 1, 2].map(f => one('waterfall_y_' + f));
+  if (S.meta.volcano_vent) A.volcano = one('volcano_vent');
+  if (S.meta.lava_pool_0 && S.meta.lava_pool_1) A.lava = [one('lava_pool_0'), one('lava_pool_1')];
+
   yarProps(A, one, sized, shrink, flip, mk, snowOn, hash, recolour, dark, dots, snowCap, cl);
 };
 

@@ -13,6 +13,8 @@ Code: `RECIPES`, `HAVES`, `NEED_WORD`, `combine()`, `combos()` in `src/sim.js`; 
 5. The want must be felt at least as strongly as the idea needs (`IDEAS[k].at`, or the row's own `at`). If not: "Not yet badly enough to try something new." A right pair given too early still tells the player they were right.
 6. If all of that holds, the most curious grown person works it out. They are named in the chronicle ("It came to Garth all at once, as if someone had shown it"), they see it as a gift from the hand (faith and trust rise), and the want eases by half.
 
+7. Since 2026-11-29 the idea is seen in the fire, and where it is a thing that is built the learner begins the first of it the same day (`docs/HELPING.md`, step 3).
+
 This keeps rule 1: what is learned, and when, is still decided by a want and the means at hand. The player only stands in for the mind that puts them together.
 
 ## The wants (what they feel)
