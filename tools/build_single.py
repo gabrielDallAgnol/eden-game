@@ -22,7 +22,8 @@ for key, m in meta.items():
     img[key] = "data:image/png;base64," + base64.b64encode(raw).decode()
 
 safe = lambda js: js.replace("</script", "<\\/script")
-out = f"""<title>Eden</title>
+out = f"""<meta charset="utf-8">
+<title>Eden</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>{style}</style>
 {body}

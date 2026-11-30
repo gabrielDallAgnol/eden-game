@@ -57,7 +57,7 @@ Code: `PLEAS`, `pleaStep`, `pleaCheck`, `pleaHeard`, `handFor`, `G.pleas()` in `
 | `wood` | someone of the house | fire known, the hearth with nothing to burn, freezing, someone under that roof cold | half a hearth's keep of fuel, or the cold has passed | logs or a tree at the door | 4 days |
 | `build` | whoever it is for, or the one the fire showed it to | their plot could not be supplied yesterday or today, or they are cold and it is not up | it stands | timber or stone on the plot, a touch | 12 days |
 | `beast` | the herder, or anyone if there is none | a pen stands and no beast is kept | a beast is kept | a deer or a cow set down at the pen | 30 days |
-| `pet` | a child of 4 to 12 | the child is unhappy (`joy` under 0.3) | a small creature was set down beside them, or they are glad again | a rabbit set down within 2 tiles | 20 days |
+| `pet` | a child of 4 to 7 | the child is unhappy (`joy` under 0.3) | a small creature was set down beside them, or they are glad again | a rabbit set down within 2 tiles | 20 days |
 | `tree` | one who loves gardening, and is low (`joy` under 0.35) | no tree within 2 tiles of their door | a tree stands there | a tree set down by the door | 20 days |
 
 How it runs:
@@ -123,10 +123,92 @@ The same list, **work a hand could do**, is in the fire panel at any time: build
 
 These numbers are mine (the owner asked for something to come back to and left the rate open). While watched at 1x a day passes in 80 seconds, so time away runs about 22 times slower than play.
 
+## Step 5. A longer ladder of roofs, rebuilt sooner (2026-11-30, the owner's request)
+
+The owner found upgrades too slow to spread, wanted to start one by hand, and found tent, hut, house too short a ladder.
+
+Code: the room rows of `BUILDINGS`, `knownKind`, `nextOf`, `canRebuild`, `wantsRebuild`, `beginRebuild` in `src/sim.js`; `G.site(id)` for the card.
+
+**The ladder**, lowest first. Each is warmer (a lower `roof`) and holds more than the one before:
+
+| Roof | Wants to be known | Timber, stone a stage | Stages | Roof | Holds |
+|---|---|---|---|---|---|
+| shelter (`tent`) | the shelter | 2, 0 | 1 | 0.52 | 4 |
+| lodge (`aframe`) | the shelter and cord (poles lashed at the top) | 3, 0 | 1 | 0.47 | 5 |
+| hut | huts | 2, 0 | 2 | 0.40 | 6 |
+| pit house | huts and the knack of digging pits | 2, 1 | 2 | 0.35 | 7 |
+| house | houses | 2, 1 | 3 | 0.30 | 8 |
+| longhouse | houses, and seven living under the roof | 3, 1 | 3 | 0.28 | 14 |
+
+- A household's roof is rebuilt as **the nearest step above it that its people know**; a step whose know-how is missing is passed over. A new roof is the best kind they know (the longhouse aside: that is only ever a house rebuilt for a household of seven).
+- Cord and pits are knacks only the hand teaches, so the idle game climbs shelter, hut, house and (for big households) longhouse; the guided game can climb all six.
+- The lodge, pit house and longhouse use drawings that were already in the art as looks of a house; they are kinds of their own now, and a house no longer wears them at random.
+
+**Each household sees to its own roof.** Before, one roof in the whole place was rebuilt at a time, last of all work, and only with food to spare in the place. Now anyone turning to building looks first to their own roof: one being rebuilt, or one that should be. A roof should be rebuilt when its household has felt the cold under it (`cold` over 0.12, as before) or, for a longhouse, numbers seven; and has 0.6 of a ration a head in its own larder. Several go up at once.
+
+**The hand can begin one.** Logs, stone or a whole tree set at the door of a standing roof whose people know a better one begins the rebuilding, whatever the weather or the larder, and goes into it. (If that house has asked for firewood, the logs are fuel as before.) They live in it meanwhile. It is a gift to that household.
+
+Measured, a player showing everything as soon as it can be shown (years of a life from an idea being known to nine tenths of lived-in homes having it):
+
+| World | Huts: before -> after | Houses: before -> after |
+|---|---|---|
+| valley 1 | 5 -> 2.5 | 4.5 -> 1.75 |
+| valley 2 | 6.5 -> 2.75 | 6.25 -> 2 |
+| plains 2 | 8 -> 4.5 | 7.75 -> 4.25 |
+| forest 1 | 7 -> 2.75 | 6.75 -> 2.25 |
+| forest 2 | 6.75 -> 1.75 | 6.75 -> 1.25 |
+| lakeland 1 | 8 -> 1 | 8 -> 0.25 |
+
+A year of a life is 8 minutes at 1x, so "nearly every home has it" went from about 40 to 65 minutes to about 2 to 35.
+
+In the same runs all six kinds came to stand: the lodge within the first year, the pit house by year 1, the first longhouse about year 23, and about a quarter of homes were longhouses at year 60.
+
+**This changes the idle game too**, on purpose: better roofs come sooner, people are warmer, and there are more of them. See `docs/RUNS.md` for the tables.
+
+## Step 6. A building's card, and signs of what can be touched
+
+The owner could not select houses and could not tell what would answer a touch.
+
+- **A touch on any standing building opens its card**: who lives there and their ages, how many it holds, the larder by kind, firewood, whether they have felt the cold; what it would be rebuilt as and why it has not been yet (they mean to; they are warm enough; they must eat first; someone lives on the floor above); the step after that and what is wanting for it (an idea, a knack, or seven under the roof). A place of work says who works there and what it makes. A building going up says its stage and what it wants. A ring marks the building whose card is open; a touch on open ground puts it away.
+- **A person only standing near a building no longer takes the touch**: it goes to the person only when it is squarely on them.
+- **Signs.** From near enough, a small gold sign bobs over each building the hand could do something for: a log or a stone where a plot wants them, a stroke where it only wants hands, an arrow where a roof could be rebuilt as a better one. Fruit and nearly ripe crops within 16 tiles of the fire glint now and then.
+
+## Step 7. A building finished is an event
+
+- Rings of gold, sparks, a star rising, a bright sound, and those near raise their arms; the household gets hearts.
+- It is said whose it is ("Mara has a better roof: the hut is rebuilt as a pit house"), unless it is the first of its kind, which the chronicle already tells.
+- In the simulation, those who live under a new or better roof are gladder for it (`joy` +0.15).
+
+## Step 8. One way of doing things: the panel put away (2026-11-30, the owner's wish)
+
+The owner asked for the side panel of cards to be taken away for now, and for showing them things to be part of touching people and buildings.
+
+- **The panel is hidden** (and the view has the whole screen). `?deck=1` in the address brings it back exactly as it was; nothing of it was deleted.
+- **The same pairs are made on a card.** A touch squarely on a person, on any standing building, or on the fire opens a card, and every such card carries "Show them something": what they feel (those that can be answered now in red), and, once one is chosen, what they have. The pair is judged by the same code as before (`deckTry` -> `G.combine`). When something is learned the card is put away so the fire's showing can be seen.
+- **Each card puts its own wants first.** A person's: what they feel just now (the sign over their head: hungry, cold, ill, grieving, afraid). A home's: cold, crowding, the dark, food rotting. A store's or kiln's: food rotting. The well's: water. The pen's: meat, loads, hunger. The healer's: fever, sickness, the dead. The shrine's: the dead. The hall's: quarrels, reckoning. The fire's: all of them.
+- **Knowing when.** With no panel to turn red: the flame button shows an exclamation mark while any want can be answered; the sign over a person's head is ringed in gold when theirs can; the first time a want can be answered a line says so (and time at 16x or 48x slows to 4x in the guided game, as the panel did).
+- A touch squarely on a person wins over the flame and over a building; a builder at work on a plot yields the touch to the plot; a touch that finds nothing to do puts an open card away.
+
+Found on the way, and put right:
+
+- **The first lesson showed nothing in the fire.** "No roof" and wood teach the shelter, which is a knack, not an idea, so the fire's showing and the first building at once passed it by. It is shown and begun like any other now.
+- A crop or fruit beside the fire could not be picked (the touch went to the fire); fruit on a building's own lot could not be picked (the touch went to the building). Both are picked now; the building's own middle is still the building.
+- Something set down on bare ground said nothing; a lifted building was named by its code word ("a healerhouse").
+
+## Step 9. Do the parts agree?
+
+Three checks, kept so they can be run again:
+
+- **`EdenGame.audit()`** (in the game's console; `src/view.js`). Returns what does not agree, empty when all is well. It checks: a word, a Portuguese word, a drawing and something to show in the fire for every building; a picture and a Portuguese word for every want and thing, and a row of the matrix that uses each; that every want named on a card and behind a sign over a head is a real one; a way shown, in both languages, for every kind of ask; an answer in the view for every result the hand's touch (`W.TEND_KINDS`) or setting down (`W.DROP_KINDS`) can give. Then, on a copy of the world as it stands, it tries every sign over a building, every card's promise (logs at the door of a roof that "could be rebuilt" must begin it, as that kind), and every line of waiting work, and reports any that does not lead where it says.
+- **A seeded random hand in the simulation** (`tests/helping.js`): two thousand touches, liftings and settings-down at random, with the world stepping; no answer the view does not know, no store or larder below nothing, no building beyond its last stage, nobody off the map or standing in water, never more than three asks.
+- **A random player and a scripted walk with a real mouse** (headless browser; results in `docs/RUNS.md`).
+
+One thing they found that is left as it is: herding is the one piece of know-how a building wants (the pen) that no pair teaches. It begins when a motherless young beast is taken in, in the guided game too.
+
 ## Not done
 
 - A first act for ideas that are not built (the first cheese hung up, the first burial).
-- The fire as the only place to teach: the cards are still in the panel; the fire is where the teaching is seen and where the asks and the waiting work are listed.
+- Things carried to a person as the way of teaching (a log held and set down by someone cold): the pair is still chosen from chips on a card, because most things at hand (earth, seed, bark, clay, fibre) cannot be lifted.
 - Fish traps, eggs and other things to gather; a touch that tends the fire.
 - Faith as something spent on powers: left out on purpose (see the conversation of 2026-11-29). Trust is what the hand earns, and it buys a village that acts on what it is shown and asks for help.
 - The lines of the chronicle and the words of asks in Portuguese.

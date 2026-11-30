@@ -95,6 +95,35 @@
     'Set logs or stone on the plot, then touch it to put it up.': 'Solte toras ou pedra no lote, depois toque para erguer.',
     'Hold a deer or a cow and set it down at the pen.': 'Segure um cervo ou uma vaca e solte no curral.', 'Hold a rabbit and set it down beside the child.': 'Segure um coelho e solte ao lado da criança.',
     'Hold a tree and set it down by their door.': 'Segure uma árvore e solte perto da porta deles.',
+    /* the ladder of roofs, a building's card, a building finished */
+    'lodge': 'a tenda de varas', 'bridge': 'a ponte', 'fence': 'a cerca', "mason's yard": 'o canteiro de pedra', 'smithy': 'a forja', 'lime kiln': 'o forno de cal', 'church': 'a igreja',
+    '%1 has a better roof: the %2 is rebuilt as %3.': '%1 tem um teto melhor: em vez de %2, agora é %3.', 'A better roof: the %1 is rebuilt as %2.': 'Um teto melhor: em vez de %1, agora é %2.',
+    'Built: %1 stands, for %2.': 'Pronto: %1 está de pé, para %2.', 'Built: %1 stands.': 'Pronto: %1 está de pé.',
+    'Set down at their door: they know a better roof, and have begun to rebuild this one. Touch it to help put it up.': 'Deixado na porta: eles conhecem um teto melhor e começaram a reconstruir este. Toque para ajudar a erguer.',
+    '%1 living under this roof': '%1 pessoas morando sob este teto', '%1 floors': '%1 andares',
+    'Being rebuilt from %1: stage %2 of %3. They live in it meanwhile.': 'Em reconstrução (era %1): etapa %2 de %3. Eles continuam morando aqui.',
+    'Going up: stage %1 of %2.': 'Em obra: etapa %1 de %2.', 'It is for %1.': 'É para %1.',
+    'It wants %1 before it can go higher. Hold a pile of it, or a whole tree, and set it down here.': 'Falta: %1 para subir mais. Segure uma pilha, ou uma árvore inteira, e solte aqui.',
+    'What it needs is on the plot. Touch it to put your strength to it.': 'O material já está no lote. Toque para ajudar com a sua força.',
+    'Lives here: %1.': 'Moram aqui: %1.', 'Room for %1.': 'Cabem %1.', 'Nobody lives here now.': 'Ninguém mora aqui agora.',
+    'Larder: %1': 'Despensa: %1', 'empty': 'vazia', 'short of food': 'falta comida', 'firewood: %1': 'lenha: %1', 'they have felt the cold here': 'passaram frio aqui',
+    'grain': 'grãos', 'meat': 'carne', 'fish': 'peixe', 'fruit and roots': 'frutas e raízes', 'greens': 'verduras', 'milk': 'leite', 'cheese': 'queijo', 'pots': 'potes', 'tools': 'ferramentas', 'carts': 'carroças',
+    'They mean to rebuild it as %1 when hands are free. Set logs or a tree at the door to begin it now.': 'Eles querem reconstruir como %1 quando houver mãos livres. Solte toras ou uma árvore na porta para começar agora.',
+    'They know how to build %1, but are warm enough here not to bother. Set logs or a tree at the door and they will begin.': 'Eles sabem construir %1, mas estão aquecidos o bastante para não se incomodar. Solte toras ou uma árvore na porta e eles começam.',
+    'They would rebuild it as %1, but must see to food first. Set logs or a tree at the door to begin it for them.': 'Eles reconstruiriam como %1, mas precisam cuidar da comida primeiro. Solte toras ou uma árvore na porta para começar por eles.',
+    'They know how to build %1, but another household lives on the floor above.': 'Eles sabem construir %1, mas outra família mora no andar de cima.',
+    'After that: %1. Wanting for it: %2.': 'Depois disso: %1. Falta para isso: %2.', 'It could become %1. Wanting for it: %2.': 'Pode virar %1. Falta para isso: %2.',
+    'This is the best roof they can build in this age.': 'Este é o melhor teto que eles podem construir nesta era.',
+    'Works here: %1.': 'Trabalham aqui: %1.', 'Nobody works here yet.': 'Ninguém trabalha aqui ainda.', 'Makes: %1.': 'Faz: %1.',
+    /* one way of doing things: showing them something from a card */
+    'Lifted off its ground: %1.': 'Levantado do chão: %1.', 'Set down on the ground: it lies there for whoever fetches it.': 'Deixado no chão: fica ali para quem for buscar.',
+    'Show them something': 'Mostre algo a eles', 'They have: tap one to put it to that': 'Eles têm: toque em um para juntar com isso',
+    'A red one can be answered now: tap it, then something they have.': 'O vermelho pode ser respondido agora: toque nele, depois em algo que eles têm.',
+    'They feel %1, and something they have could answer it. Tap one of them, a building or the fire, and show them.': 'Eles sentem: %1, e algo que eles têm pode resolver. Toque em uma pessoa, numa construção ou no fogo, e mostre.',
+    'Tap a person, a building or the fire. Choose what they feel, then something they have.': 'Toque numa pessoa, numa construção ou no fogo. Escolha o que eles sentem, depois algo que eles têm.',
+    'Just now: %1.': 'Agora: %1.', 'hungry': 'com fome', 'cold': 'com frio', 'ill': 'doente', 'grieving': 'de luto', 'afraid': 'com medo', 'too hot': 'com calor',
+    'Asked of you': 'Pedem a você',
+    'They would do all of this work themselves, later. What you show them is seen here, in the fire.': 'Eles fariam todo esse trabalho sozinhos, mais tarde. O que você mostra é visto aqui, no fogo.',
     'Year %1': 'Ano %1', 'spring': 'primavera', 'summer': 'verão', 'autumn': 'outono', 'winter': 'inverno', 'Town': 'Vila', '%1 people': '%1 pessoas', '%1 roofs': '%1 tetos', '%1 roof': '%1 teto', '%1 of %2 ideas known': '%1 de %2 ideias conhecidas'
   };
   const fill = (s, a) => s.replace(/%(\d)/g, (m, i) => a[i - 1] === undefined ? '' : a[i - 1]);
@@ -104,6 +133,8 @@
     lang, pt: lang === 'pt',
     /* a fixed line, with its blanks filled */
     t: (s, ...a) => fill(lang === 'pt' && PT[s] !== undefined ? PT[s] : s, a),
+    /* whether a fixed line has its Portuguese (for the consistency check) */
+    has: s => PT[s] !== undefined, hasIcon: (kind, k) => !!(kind === 'need' ? NEED_ICON[k] : HAVE_ICON[k]), hasWord: (kind, k) => !!(kind === 'need' ? PT_NEED[k] : kind === 'have' ? PT_HAVE[k] : PT_IDEA[k]),
     /* the word on a want card: picture, then the word */
     need: (k, word) => { const soon = /^soon: /.test(word || ''), w = (word || '').replace(/^soon: /, ''); let tr = w;
       if (lang === 'pt') tr = PT_SPECIAL[w] || PT_NEED[k] || w;

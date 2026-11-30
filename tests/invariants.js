@@ -1070,11 +1070,11 @@ UNITS.push(['a small child with water between it and the fire finds the way roun
     var spot = null;
     for (r = 8; r <= 20 && !spot; r++) for (dy = -r; dy <= r && !spot; dy++) for (dx = -r; dx <= r && !spot; dx++) { var x = T.x + dx, y = T.y + dy; if (x < 1 || y < 1 || x >= N - 1 || y >= N - 1 || W.water[y * N + x]) continue;
       var wet = false; for (k = 1; k < r; k++) if (W.water[Math.round(T.y + dy * k / r) * N + Math.round(T.x + dx * k / r)]) wet = true;
-      if (wet && W.route(x, y, T.x, T.y, kid, 400).reached) spot = [x, y]; }
+      if (wet) { var rt = W.route(x, y, T.x, T.y, kid, 400); if (rt.reached && rt.tiles.length <= 30) spot = [x, y]; } }   /* a way round short enough for small legs: a child set down a hundred tiles' walk from the fire starves on the way, which is another matter */
     if (!spot) return; tried++;
     kid.x = spot[0]; kid.y = spot[1];
     for (i = 0; i < 90 && kid.alive; i++) { W.tick(); if (Math.max(Math.abs(kid.x - T.x), Math.abs(kid.y - T.y)) <= 2) break; }
-    var home = T.sites.filter(function (q) { return q.id === kid.house; })[0], atHome = home && Math.max(Math.abs(kid.x - home.x), Math.abs(kid.y - home.y)) <= 2;   /* gone home on that side of the water is not stuck at the bank either */
+    var home = T.sites.filter(function (q) { return q.id === kid.house; })[0], atHome = home && Math.max(Math.abs(kid.x - home.x), Math.abs(kid.y - home.y)) <= 4;   /* gone home on that side of the water is not stuck at the bank either (a child whose door is far from the fire is home each night and a few steps toward the fire by day) */
     if (Math.max(Math.abs(kid.x - T.x), Math.abs(kid.y - T.y)) <= 2 || atHome) ok++; else out.push(w[1] + ' ' + w[0] + ': still at ' + kid.x + ',' + kid.y + ' from ' + spot);
   });
   if (tried < 2) return 'only ' + tried + ' worlds with a child and a spot across water';
@@ -1272,9 +1272,10 @@ UNITS.push(['a wide country holds lowland and a mountain range at once, is colde
 UNITS.push(['herbs grow by place and their uses are known by people: found when someone at home is ill, only where the herb grows; fewer of the sick die where they are known; with the knowers gone it is gone', function () {
   var run = function (seed, land, tryP) { var W = Eden.create(seed, { resettle: true, startT: 0.3, dayCycle: 4, family: true, yearK: 3, land: land, size: 96, age: 'wood', human: 6, herbTry: tryP }), i; for (i = 0; i < 24 * 60; i++) W.tick(); return W; };
   var out = [], ill = [0, 0], dead = [0, 0], found = 0, Wk = null;
-  [[1, 'valley'], [1, 'forest']].forEach(function (w) { [0, 0.5].forEach(function (tp, n) { var W = run(w[0], w[1], tp), S = W.S, k; ill[n] += S.stat.ill || 0; for (k in S.deaths) if (/^human.*fever/.test(k)) dead[n] += S.deaths[k];
+  /* three worlds: with two, the difference hung on how one valley happened to go */
+  [[1, 'valley'], [1, 'forest'], [2, 'valley']].forEach(function (w) { [0, 0.5].forEach(function (tp, n) { var W = run(w[0], w[1], tp), S = W.S, k; ill[n] += S.stat.ill || 0; for (k in S.deaths) if (/^human.*fever/.test(k)) dead[n] += S.deaths[k];
     if (n) { found += S.stat.herbsFound || 0; if (!Wk && Object.keys(W.ledger().herbs).length) Wk = W; } else if (S.stat.herbsFound || Object.keys(W.ledger().herbs).length) out.push(w[1] + ': herbs known though nobody ever tried one'); }); });
-  if (!found || !Wk) return 'nobody found a use for any herb in two worlds over 60 years';
+  if (!found || !Wk) return 'nobody found a use for any herb in three worlds over 60 years';
   var r0 = dead[0] / Math.max(1, ill[0]), r1 = dead[1] / Math.max(1, ill[1]); if (!(r1 < r0 * 0.9)) out.push('of the sick, ' + (100 * r1).toFixed(1) + '% died where herbs were known and ' + (100 * r0).toFixed(1) + '% where not');
   var W = Wk, S = W.S, T = S.tribe, N = W.N, P = S.agents.filter(function (a) { return a.alive && a.d.people; }), knowers = P.filter(function (a) { return a.know && Object.keys(a.know).length; });
   /* only herbs that grow on this map are known, and each knower lives where one could have been found or learned it at home */
@@ -1297,9 +1298,11 @@ UNITS.push(['several bands on one land: each keeps its own fire, fields, store a
   if (!S.rel || !Object.keys(S.rel).length) out.push('no two bands have met in 40 years'); else if (!(S.stat.crossWed > 0 || S.stat.bandTrades > 0)) out.push('bands met, and neither married across nor exchanged');
   if (!S.log.some(function (e) { return e.band === -1; })) out.push('no news of what passed between bands'); if (S.log.some(function (e) { return e.band === undefined; })) out.push('news with no band');
   /* a raid: one band starving, its neighbour full, and no friendship between them */
-  var A = alive[0], B = alive[1]; if (A && B) { var k = Math.min(A.band, B.band) + ':' + Math.max(A.band, B.band); S.rel[k] = S.rel[k] || { v: 0, met: 1, kin: 0, raids: 0 }; S.rel[k].v = -0.2; var r0 = S.stat.raids || 0, sA = 0;
-    B.x = A.x + 30; B.y = A.y; for (i = 0; i < 24 * 3 && (S.stat.raids || 0) === r0; i++) { A.store = 0; A.need.hunger = 2; B.store = pop(B) * 3; A.sites.forEach(function (q) { q.larder = 0; }); W.tick(); }
-    if ((S.stat.raids || 0) === r0) out.push('a starving band beside a full store, not friends, did not raid in three years'); else if (!(S.rel[k].v < -0.5)) out.push('after a raid the two are not enemies: ' + S.rel[k].v.toFixed(2)); }
+  /* the raiders: the smallest band that still has three grown to go (a raid wants three); the raided: the largest of the others */
+  var grownOf = function (X) { return S.agents.filter(function (a) { return a.alive && a.d.people && (a.band || 0) === X.band && a.age >= W.SPECIES.human.mature; }).length; };
+  var A = alive.filter(function (X) { return grownOf(X) >= 3; }).sort(function (p, q) { return pop(p) - pop(q); })[0], B = alive.filter(function (X) { return X !== A; }).sort(function (p, q) { return pop(q) - pop(p); })[0]; if (A && B) { var k = Math.min(A.band, B.band) + ':' + Math.max(A.band, B.band); S.rel[k] = S.rel[k] || { v: 0, met: 1, kin: 0, raids: 0 }; S.rel[k].v = -0.2; var r0 = S.rel[k].raids || 0, sA = 0;   /* a raid between these two, whatever else passes between other bands meanwhile */
+    B.x = A.x + 30; B.y = A.y; for (i = 0; i < 24 * 3 && (S.rel[k].raids || 0) === r0; i++) { A.store = 0; A.need.hunger = 2; B.store = pop(B) * 3; S.tribes.forEach(function (X) { if (X !== A && X !== B) X.store = 0; });   /* no third store to raid instead */ A.sites.forEach(function (q) { q.larder = 0; }); W.tick(); }
+    if ((S.rel[k].raids || 0) === r0) out.push('a starving band beside a full store, not friends, did not raid in three years'); else if (!(S.rel[k].v < -0.5)) out.push('after a raid the two are not enemies: ' + S.rel[k].v.toFixed(2)); }
   if (S.problems.length) out.push(S.problems[0]);
   return out.slice(0, 5).join('; ');
 }]);

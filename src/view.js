@@ -907,7 +907,7 @@ function wantProps() {
       if ((q.garden || 0) > 0.3 && P.planter) items.push({ key: 'pl', kind: 'prop', base: 'pl', img: (q.garden || 0) > 0.7 && P.bench_flowers ? P.bench_flowers : P.planter, dy: 4 });
       /* furniture is made, not found: nothing is kept round a tent but a fire's wood; joinery (table, crates, coop, racks) wants a timber roof to keep it under,
          and what is cut true or turned (barrels, a rocking chair, a loom, a workbench, hives, a barrow) wants the tools to cut it */
-      if (f && q.kind !== 'tent' && A.prop) { const tools = !!(T0.skills && T0.skills.tools), house = q.kind === 'house', want2 = [];
+      if (f && q.kind !== 'tent' && A.prop) { const tools = !!(T0.skills && T0.skills.tools), house = q.kind === 'house' || q.kind === 'longhouse', want2 = [];
         if (L > n * 1.5 && S.air > 10 && P.table_bench) want2.push('table_bench');
         if (f.small && P.toy_horse) want2.push('toy_horse');
         if (f.baby && P.laundry_tub) want2.push('laundry_tub'); else if (f.small + f.baby >= 2 && P.washing_line) want2.push('washing_line');
@@ -1119,7 +1119,7 @@ function storeyed(im, floors) {
 const mirrors = new WeakMap();
 function mirrorOf(im) { let m = mirrors.get(im); if (!m) { m = mkC(im.width, im.height); const x = m.getContext('2d'); x.translate(im.width, 0); x.scale(-1, 1); x.drawImage(im, 0, 0); mirrors.set(im, m); } return m; }
 /* houses, huts, lakehouses and tents vary by id in both classic and new look */
-const dwellVar = (kind, lake, id) => { if (id === undefined) return null; const V = lake && kind === 'house' ? A.houseLakeVar : lake ? null : kind === 'house' ? A.houseVar : kind === 'hut' ? A.hutVar : kind === 'tent' ? A.tentVar : null; return V ? V[((id * 7 + 3) >>> 0) % V.length] : null; };
+const dwellVar = (kind, lake, id) => { if (A.houseArch && A.houseArch[kind]) return A.houseArch[kind]; if (id === undefined) return null; const V = lake && kind === 'house' ? A.houseLakeVar : lake ? null : kind === 'house' ? A.houseVar : kind === 'hut' ? A.hutVar : kind === 'tent' ? A.tentVar : null; return V ? V[((id * 7 + 3) >>> 0) % V.length] : null; };
 const dwellImg = (kind, lake, snowy, id) => { const v = dwellVar(kind, lake, id); if (v) return snowy ? v.snow : v.img; return A[kind + (lake && (kind === 'hut' || kind === 'house') ? 'Lake' : '') + (snowy ? 'Snow' : '')] || A.hut; };
 // well-trodden ways: from the fire to every door, to the well, and down to the nearest water
 let waterSpot = null;
@@ -1581,7 +1581,7 @@ function planDeath(r) {
 
 // ================================================================== events from the engine, turned into things you can see
 /* WHAT THE FIRE SHOWS: the picture of the thing just taught, for the few moments it stands in the flames */
-let visionFx = null;
+let visionFx = null; const raisedFx = [];
 function visionImg(f) { if (f.what === 'bridge') return A.item.log; if (f.what === 'fence') return A.item.log; if (f.what) return dwellImg(f.what, false, false); return (A.knack && A.knack[f.k]) || null; }
 function say2(r, b) { if (now - r.bubT > 6000) { r.bub = b; r.bubT = now + Math.random() * 600; } }
 const pops = [];
@@ -1613,6 +1613,13 @@ function takeEvents(instant) {
       r.leave = Math.min(r.x, N - r.x) < Math.min(r.y, N - r.y) ? { x: ex, y: r.y, n: 0 } : { x: r.x, y: ey, n: 0 }; r.pose = r.a.age < r.a.d.mature ? 'walk' : 'carry';
     } else if (f.kind === 'pair') {   /* two have become a couple: a heart over each, so the news can be matched to faces */
       for (const id of [f.a, f.b]) { const r = recOf(id); if (r && !r.dead) { r.bub = 'love'; r.bubT = now + Math.random() * 400; } }
+    } else if (f.kind === 'hut' && f.id) {   /* A BUILDING STANDS: a ring of gold, sparks, a bright sound, those near raise their arms, and it is said whose it is */
+      if (!instant || now - tappedT < 1500) { const wx = isoX(f.x + 0.5, f.y + 0.5), wy = isoY(f.x + 0.5, f.y + 0.5); ripples.push({ x: wx, y: wy, t: now, gold: 1 }); setTimeout(() => ripples.push({ x: wx, y: wy, t: now, gold: 1 }), 350);
+        if (speed || instant) { burst(f.x + 0.5, f.y + 0.5, 'sparkle', 22); burst(f.x + 0.5, f.y + 0.5, 'dust', 10); } raisedFx.push({ x: f.x + 0.5, y: f.y + 0.5, t: now, up: !!f.from });
+        for (const r of actors.values()) if (r.a.d.people && !r.dead && (Math.hypot(r.x - f.x, r.y - f.y) < 5 || r.a.house === f.id)) { r.bub = r.a.house === f.id ? 'love' : 'play'; r.bubT = now + Math.random() * 700; r.cheer = now + Math.random() * 600; }
+        try { if (window.EdenSound && speed <= 16) EdenSound.cue('bright'); } catch (e) { /* no sound */ }
+        if (!f.first && speed <= 16) { const kw = kindA(f.what); say(f.from ? (f.who ? L.t('%1 has a better roof: the %2 is rebuilt as %3.', f.who, L.t(KIND_WORD[f.from] || f.from), kw) : L.t('A better roof: the %1 is rebuilt as %2.', L.t(KIND_WORD[f.from] || f.from), kw)) : f.who ? L.t('Built: %1 stands, for %2.', kw, f.who) : L.t('Built: %1 stands.', kw)); } }
+      refreshHints();
     } else if (f.kind === 'vision') {   /* an idea shown by the hand is seen in the fire: the flames rise, the thing stands in them a moment, those by the fire look up */
       visionFx = { t: now, k: f.k, what: f.what, acts: f.acts, id: f.id, img: visionImg(f) }; burst(fire.x, fire.y, 'ember', 26); burst(fire.x, fire.y, 'sparkle', 10);
       for (const r of actors.values()) if (r.a.d.people && !r.dead && Math.hypot(r.x - camp.x, r.y - camp.y) < 4) { r.bub = 'hand'; r.bubT = now + Math.random() * 700; r.cheer = now + 500 + Math.random() * 600; }
@@ -1767,7 +1774,7 @@ function liftAt(c, w, ground) {
     if (!(tall || (d === 0 && (low || (ground && bare))))) continue;
     const pr = props.get('t' + i), img = pr ? pr.img : null, h = W.G.pick(x, y); if (!h) continue;
     heldThing = { h, img, wx: w.x, wy: w.y, cx: x, cy: y };
-    say({ fire: 'Fire.', water: 'Water, cupped in the hand.', tree: 'A tree, roots and all.', site: 'A ' + (h.kind || 'building') + ', lifted off its ground.', pile: { meat: 'Meat.', wood: 'Logs.', stone: 'A stone.' }[h.kind] }[h.k] || '', false, true);
+    say({ fire: 'Fire.', water: 'Water, cupped in the hand.', tree: 'A tree, roots and all.', site: L.t('Lifted off its ground: %1.', kindA(h.kind || 'building')), pile: { meat: 'Meat.', wood: 'Logs.', stone: 'A stone.' }[h.kind] }[h.k] || '', false, true);
     if (h.k === 'tree' || h.k === 'pile') repaintCells(x - 2, y - 2, x + 2, y + 2);
     if (h.k === 'tree') props.delete('t' + i);   /* the tree is in the hand now, not left standing as a ghost */
     reconcile(); return true; }
@@ -1782,7 +1789,6 @@ cv.addEventListener('pointerdown', e => {
     /* THE HAND TAKES HOLD ONLY WHEN HELD. A touch that moves is the view being moved, and lifts nothing. A touch kept still for a moment takes hold of
        what is under it: a ring closes round the place while it does, and the thing is marked. A touch on a person, let go at once, only shows who they are */
     const r = actorAt(w);
-    if (r && r.a.d.people) { const who = W.describe(r.a); if (who) showWho(r.a, who); }
     act = { id: e.pointerId, x: e.clientX, y: e.clientY, pan: true, cand: r || null, moved: false, t0: now, x0: e.clientX, y0: e.clientY };
   }
   else if (tool === 'strike') {
@@ -1833,15 +1839,19 @@ function dropHeld() {
 /* THE HAND HELPS. A touch let go at once (not held, not moved) on something that is not a person: the hand does there what one of the people would do,
    sooner. The simulation says what came of it (W.G.tend); here it is only shown. A thing drawn tall (a house going up, a fruit tree) is found from
    the tiles its picture covers, as when it is lifted */
-const KIND_WORD = { tent: 'shelter', hut: 'hut', house: 'house', well: 'well', storehouse: 'storehouse', granary: 'granary', kiln: 'kiln', workshop: 'workshop', pen: 'pen', healerhouse: "healer's house", tallyhouse: 'tally house', dairy: 'dairy', hall: 'hall', shrine: 'shrine', longhouse: 'longhouse', pithouse: 'pit house', aframe: 'shelter' };
+const kindA = k => { const w = L.t(KIND_WORD[k] || k); return L.pt ? w : (/^[aeiou]/.test(w) ? 'an ' : 'a ') + w; };   /* English wants an article before the kind; the Portuguese words carry their own */
+const KIND_WORD = { tent: 'shelter', aframe: 'lodge', hut: 'hut', pithouse: 'pit house', longhouse: 'longhouse', house: 'house', bridge: 'bridge', fence: 'fence', masonsyard: "mason's yard", smithy: 'smithy', limekiln: 'lime kiln', church: 'church', well: 'well', storehouse: 'storehouse', granary: 'granary', kiln: 'kiln', workshop: 'workshop', pen: 'pen', healerhouse: "healer's house", tallyhouse: 'tally house', dairy: 'dairy', hall: 'hall', shrine: 'shrine', longhouse: 'longhouse', pithouse: 'pit house', aframe: 'shelter' };
 function tapAt(e) {
   const w = toWorld(e.clientX, e.clientY), c = toCell(e.clientX, e.clientY), r = actorAt(w), T = S.tribe; let res = null;
-  /* the flame itself, whoever is sitting round it: what is asked at the fire */
+  /* a person squarely under the finger is only looked at; one merely standing near a building does not keep the touch from it */
+  /* (someone at work on a building yields to it: a touch on a builder at the plot is a touch on the plot) */
+  const onPerson = r && !r.dead && r.a.d.people, atWork = onPerson && r.a.act && (r.a.act.k === 'build' || r.a.act.k === 'haul') && r.a.act.site, squarely = onPerson && !atWork && Math.hypot(isoX(r.x, r.y) - w.x, isoY(r.x, r.y) - 11 - w.y) < 8;
+  if (squarely) { tappedT = now; return typeof openPerson === 'function' ? openPerson(r.a) : false; }
+  /* the flame itself, unless the touch is squarely on someone sitting by it: what is asked at the fire */
   if (S.popPeople && typeof openFire === 'function' && Math.hypot(w.x - isoX(fire.x, fire.y), w.y - (isoY(fire.x, fire.y) - 8)) < 15) { tappedT = now; return openFire(); }
-  if (r && !r.dead && r.a.d.people) return false;
-  if (r && !r.dead && !r.hidden) res = W.G.tend(0, 0, r.a.id);
+  if (r && !r.dead && !r.hidden && !onPerson) res = W.G.tend(0, 0, r.a.id);
   else for (let d = 0; d <= 2 && !res; d++) { const x = (c.x | 0) + d, y = (c.y | 0) + d; if (x < 0 || y < 0 || x >= N || y >= N) continue; const i = y * N + x;
-    const site = S.tribes.some(B => B.sites.some(q => W.BUILDINGS[q.kind] && q.stage < W.BUILDINGS[q.kind].stages.length && Math.abs(q.x - x) <= 1 && Math.abs(q.y - y) <= 1));
+    const site = S.tribes.some(B => B.sites.some(q => W.BUILDINGS[q.kind] && q.kind !== 'fence' && !q.upon && Math.abs(q.x - x) <= 1 && Math.abs(q.y - y) <= 1));   /* going up (to be helped) or standing (to be looked at) */
     const fireAt = S.popPeople && Math.abs(x - T.x) <= 1 && Math.abs(y - T.y) <= 1;
     if (!(site || (W.fruit[i] > 0.1 && (d === 0 || W.tree[i] > 0.1)) || (d === 0 && (W.burn[i] > 0 || W.field[i] || fireAt)))) continue;
     res = W.G.tend(x, y); }
@@ -1851,6 +1861,7 @@ function tapAt(e) {
 function tended(res) {
   const x = res.x + 0.5, y = res.y + 0.5, n1 = v => v >= 10 ? Math.round(v) : Math.round(v * 10) / 10, kw = L.t(KIND_WORD[res.kind] || res.kind || 'building'), hut = res.id ? huts.find(q => q && q.id === res.id) : null;
   if (res.k === 'fire') return typeof openFire === 'function' ? openFire() : false;
+  if (res.k === 'site') { tappedT = now; return typeof openSite === 'function' ? openSite(res.id) : false; }
   const pop = (item, n) => { if (pops.length < 40) pops.push({ x, y, t: now, item, n: '+' + n1(n) }); };
   switch (res.k) {
     case 'pick': pop('basket', res.amt); burst(x, y, 'sparkle', 4); say(res.home ? L.t('Picked, and set down at the door of those who asked.') : L.t('Picked, and set down in the store by the fire.'), false, true); break;
@@ -1863,7 +1874,7 @@ function tended(res) {
     case 'shoo': scatterFrom(x, y, 2.5); burst(x, y, 'dust', 6); say(res.pred ? L.t('Sent running, away from the houses.') : L.t('Startled: it runs for cover.'), false, true); break;
     case 'doused': burst(x, y, 'smoke', 8); say(L.t('The fire is beaten out.'), false, true); break;
     case 'cleared': burst(x, y, 'dust', 10); say(L.t('The trees on the plot are down: timber for the build.'), false, true); break;
-    case 'wants': { const w = Math.ceil(res.wood - 1e-6), st = Math.ceil(res.stone - 1e-6);
+    case 'wants': { if (typeof openSite === 'function') openSite(res.id, true); const w = Math.ceil(res.wood - 1e-6), st = Math.ceil(res.stone - 1e-6);
       say(L.t('The %1 wants %2 before it can go higher. Hold a pile of it, or a tree, and set it down here.', kw, [w > 0 ? L.t(w === 1 ? '%1 log' : '%1 logs', w) : '', st > 0 ? L.t(st === 1 ? '%1 stone' : '%1 stones', st) : ''].filter(Boolean).join(L.t(' and '))), false, true); if (hut) hut.wantT = now; break; }
     case 'build': if (hut) hut.workedAt = now; burst(x, y, 'dust', 4); say(L.t('The %1 goes up under your hand.', kw), false, true); break;
     case 'stage': if (hut) hut.workedAt = now; burst(x, y, 'dust', 8); say(L.t('The %1 is a stage higher.', kw), false, true); break;
@@ -1876,7 +1887,8 @@ function tended(res) {
 }
 let tappedT = -1e9;
 const up = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (act && act.id === e.pointerId) { if (held) dropHeld(); if (heldThing) dropThing(e);
-    else if (e.type === 'pointerup' && tool === 'hand' && act.pan && !act.moved && !paused && now - act.t0 < HOLD_MS) tapAt(e); act = null; } };
+    else if (e.type === 'pointerup' && tool === 'hand' && act.pan && !act.moved && !paused && now - act.t0 < HOLD_MS) { if (!tapAt(e) && hideCard) hideCard(); }   /* a touch that found nothing to do puts an open card away */
+    act = null; } };
 /* those who saw the hand just now show what they made of it: a heart for a want answered, fear for harm, the hand for a wonder */
 function showSeen() { let w = 0; for (const r of actors.values()) { const a = r.a; if (!a.d.people || r.dead || a.sawT !== S.tickNo || !a.sawHow) continue; const b = a.sawHow === 'gift' ? 'love' : a.sawHow === 'harm' ? 'afraid' : 'hand'; a.sawHow = ''; if (b === 'hand' && w++ >= 5) continue; r.bub = b; r.bubT = now + Math.random() * 500; } }
 function dropThing(e) {
@@ -1884,13 +1896,15 @@ function dropThing(e) {
   const SAY = { store: 'Set down by the fire: it is the village\'s now.', spark: 'Stone on stone: a spark, and the dry grass has caught.', fire: 'Fire, set down.', out: 'The fire is out in the water.', doused: 'The water has put the fire out.',
     wet: 'Water on the ground.', tree: 'The tree stands where it was put.', logs: 'The tree has come down as logs.', site: 'Set down on the nearest free lot.', back: 'There is no free lot there: it is back where it stood.',
     laid: L.t('Laid on the plot: it is in the build now.'), stage: L.t('Laid, and put up: the building is a stage higher.'), raised: L.t('The last of it is up. It stands.'), beside: L.t('The plot has enough of that for now: it lies beside it.'), bridged: L.t('The last log is laid. The bridge is open.'),
+    ground: L.t('Set down on the ground: it lies there for whoever fetches it.'),
+    rebuild: L.t('Set down at their door: they know a better roof, and have begun to rebuild this one. Touch it to help put it up.'),
     larder: L.t('Set down at their door: it is in their larder.'), hearth: L.t('Set down at their door: split for their hearth.') };
   if (SAY[res]) say(SAY[res], false, true);
   if (res === 'spark' || res === 'fire') { burst(c.x, c.y, 'ember', 12); burst(c.x, c.y, 'smoke', 8); scatterFrom(c.x, c.y, 3); for (let i = 0; i < N * N; i++) if (W.burn[i] > 0) scar[i] = 1; }
   else if (res === 'wet' || res === 'doused') burst(c.x, c.y, 'splash', 8, { vy: -0.03, max: 350 }); else if (res === 'out' || res === 'water') ripples.push({ x: isoX(c.x, c.y), y: isoY(c.x, c.y), t: now });
   else burst(c.x, c.y, 'dust', 6);
   if (res === 'site' || res === 'back') { syncLots(); syncHuts(); startPaint(); }
-  if (res === 'laid' || res === 'stage' || res === 'raised') { syncHuts(); for (const q of huts) if (q && Math.abs(q.x - x) <= 1.6 && Math.abs(q.y - y) <= 1.6) q.workedAt = now; }
+  if (res === 'laid' || res === 'stage' || res === 'raised' || res === 'rebuild') { syncHuts(); if (res === 'rebuild') { burst(c.x, c.y, 'sparkle', 10); ripples.push({ x: isoX(c.x, c.y), y: isoY(c.x, c.y), t: now, gold: 1 }); refreshHints(); } for (const q of huts) if (q && Math.abs(q.x - x) <= 1.6 && Math.abs(q.y - y) <= 1.6) q.workedAt = now; }
   if (res === 'bridged') { syncCrossings(); startPaint(); }
   takeEvents(true); reconcile(); repaintCells(x - 3, y - 3, x + 3, y + 3); showSeen();
   for (const p of props.values()) if (p.born === now) { p.born = now - 1100; p.pop = now; }   /* set down whole, with a small bounce, not faded in */
@@ -1911,7 +1925,7 @@ function scatterFrom(x, y, rad) {
 function usePower(dtMs) {
   if (act && tool === 'hand' && act.pan && !act.moved && !held && !heldThing && now - act.t0 > HOLD_MS) {
     const r = act.cand && !act.cand.dead && act.cand.a.alive ? act.cand : null;
-    if (r) { held = r; r.held = true; r.a.held = true; r.bub = 'afraid'; r.bubT = now; const c = toCell(act.x, act.y + 10); held.x = c.x; held.y = c.y; if (!r.a.d.people) { const who = W.describe(r.a); if (who) say(who, false, true); } act.pan = false; }
+    if (r) { held = r; r.held = true; r.a.held = true; r.bub = 'afraid'; r.bubT = now; const c = toCell(act.x, act.y + 10); held.x = c.x; held.y = c.y; { const who = W.describe(r.a); if (who) { if (r.a.d.people) showWho(r.a, who); else say(who, false, true); } } act.pan = false; }
     else if (liftAt(toCell(act.x, act.y), toWorld(act.x, act.y), true)) act.pan = false; else act.t0 = 1e15;
     if (!act.pan) { act.tookT = now; try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* no matter */ } } }
   if (!act || tool === 'hand' || tool === 'strike') return; act.acc += dtMs; act.t += dtMs; if (act.acc < 120) return;
@@ -2254,11 +2268,11 @@ function frame(t) {
     if (h.was && h.p < 1) put(face(storeyed(dwellImg(h.was, h.lake, snowy, h.id), h.floors || 1)), wx, wy, { scaf: h.p, alpha: al < 1 ? al : undefined, hut: h, cast: CAST_B, flip, snowy });   // lived in while it is rebuilt around them
     else { const d = put(face(storeyed(dwellImg(h.kind, h.lake, snowy, h.id), (h.floors || 1) + (h.floorUp ? 1 : 0))), wx, wy, { build: h.p < 1 ? h.p : undefined, scaf: h.floorUp ? 0.6 : undefined, alpha: al < 1 ? al : undefined, hut: h, cast: h.p < 0.34 ? undefined : CAST_B, flip, snowy, pop: h.doneT && now - h.doneT < 450 ? (now - h.doneT) / 450 : undefined });
       /* a hearth burning inside: smoke from the chimney, or up through a hut's roof, or from a firing kiln / smithy / limekiln / council hall */
-      if ((h.kind === 'house' || h.kind === 'hut') && !h.lake && h.p >= 1 && S.tickNo - (h.lit ?? -9) <= 1 && dts > 0 && Math.random() < dts * 1.6 && vis(wx, wy)) { const k2 = h.kind === 'house' ? 0.8 : 0.5; spawn('smoke', d.x + (flip ? 1 - k2 : k2) * d.img.width + R(-1, 1), d.top + 4, { vy: -0.014, vx: 0.005, max: 3400, s: 2, grow: 5 }); }
+      if ((h.kind === 'house' || h.kind === 'hut' || h.kind === 'pithouse' || h.kind === 'longhouse' || h.kind === 'aframe') && !h.lake && h.p >= 1 && S.tickNo - (h.lit ?? -9) <= 1 && dts > 0 && Math.random() < dts * 1.6 && vis(wx, wy)) { const k2 = h.kind === 'house' ? 0.8 : 0.5; spawn('smoke', d.x + (flip ? 1 - k2 : k2) * d.img.width + R(-1, 1), d.top + 4, { vy: -0.014, vx: 0.005, max: 3400, s: 2, grow: 5 }); }
       if ((h.kind === 'kiln' || h.kind === 'hall' || h.kind === 'smithy' || h.kind === 'limekiln') && h.p >= 1 && dts > 0 && Math.random() < dts * (h.kind === 'hall' ? 0.9 : 2.2) && vis(wx, wy)) { spawn('smoke', d.x + d.img.width * 0.5 + R(-2, 2), d.top + 3, { vy: -0.015, vx: 0.005, max: 3200, s: 2, grow: 5 }); }
       /* windows lit at night where people are home (including lakehouses and village chapel) */
       h.win = null;
-      if (h.kind === 'house' && h.p >= 1 && (h.floors || 1) === 1 && !h.floorUp && A.houseLit) { const hv = dwellVar('house', h.lake, h.id), L = hv ? (snowy ? hv.snowLit : hv.lit) : (h.lake ? null : snowy ? A.houseSnowLit : A.houseLit); if (L) { h.win = { x: d.x + (flip ? 0.19 : 0.81) * d.img.width, y: d.top + 0.64 * d.img.height }; d.lit = h.sleepers && dark > 0.1 ? (flip ? mirrorOf(L) : L) : null; } }
+      if ((h.kind === 'house' || (A.houseArch && A.houseArch[h.kind])) && h.p >= 1 && (h.floors || 1) === 1 && !h.floorUp && A.houseLit) { const hv = dwellVar(h.kind, h.lake, h.id), L = hv ? (snowy ? hv.snowLit : hv.lit) : (h.lake ? null : snowy ? A.houseSnowLit : A.houseLit); if (L) { h.win = { x: d.x + (flip ? 0.19 : 0.81) * d.img.width, y: d.top + 0.64 * d.img.height }; d.lit = h.sleepers && dark > 0.1 ? (flip ? mirrorOf(L) : L) : null; } }
       else if (h.kind === 'church' && h.p >= 1 && A.churchLit && dark > 0.1) { const L = snowy ? A.churchSnowLit : A.churchLit; d.lit = flip ? mirrorOf(L) : L; } }
   }
   for (let k = huts.length - 1; k >= 0 && !huts[k]; k--) huts.pop();
@@ -2608,7 +2622,8 @@ function frame(t) {
   // ---- thoughts, above everything; hidden when far away so the valley stays calm
   if (z / dpr > 0.42) { let shown = 0; for (const d of draws) if (d.bub && A.bubble[d.bub] && shown++ < 24) cx.drawImage(A.bubble[d.bub], Math.round(d.bx - 13), d.top - 30, 26, 28); }
   /* what each person wants most, as a small sign over their head: it stays for as long as the want does */
-  if (z / dpr > 0.7) { let shown = 0; for (const d of draws) if (!d.bub && d.want && A.bubble[d.want] && shown++ < 80) cx.drawImage(A.bubble[d.want], Math.round(d.bx - 8), d.top - 19, 16, 17); }
+  if (z / dpr > 0.7) { let shown = 0; for (const d of draws) if (!d.bub && d.want && A.bubble[d.want] && shown++ < 80) { cx.drawImage(A.bubble[d.want], Math.round(d.bx - 8), d.top - 19, 16, 17);
+      if (readySigns.has(d.want)) { cx.save(); cx.strokeStyle = 'rgba(246,209,107,' + (0.6 + 0.35 * Math.sin(now / 220)).toFixed(2) + ')'; cx.lineWidth = 1.6; cx.beginPath(); cx.arc(Math.round(d.bx), d.top - 11, 11.5, 0, 6.3); cx.stroke(); cx.restore(); } } }
   /* harvest: what each household brought in, rising from its fields and fading */
   for (let k = pops.length - 1; k >= 0; k--) { const p = pops[k], age = (now - p.t) / 3000; if (age > 1) { pops.splice(k, 1); continue; } if (age < 0) continue;
     const wx = isoX(p.x, p.y), wy = isoY(p.x, p.y) - 10 - age * 26; cx.globalAlpha = age < 0.75 ? 1 : (1 - age) * 4;
@@ -2617,6 +2632,19 @@ function frame(t) {
       if (im) cx.drawImage(im, Math.round(wx + ox - 14), Math.round(wy - 12), 14, 14 * im.height / im.width);
       cx.font = 'bold 8px monospace'; cx.lineWidth = 2; cx.strokeStyle = '#2a1c16'; cx.fillStyle = g === 'grain' ? '#f6d16b' : '#b8e07a'; cx.strokeText(n, Math.round(wx + ox + 1), Math.round(wy)); cx.fillText(n, Math.round(wx + ox + 1), Math.round(wy)); });
     cx.globalAlpha = 1; }
+  /* WHAT CAN BE TOUCHED. Seen from near enough, a small sign bobs over each building the hand could do something for: logs or a stone where a plot
+     wants them, a hammer-stroke of gold where it only wants hands, an arrow where a roof could be rebuilt as a better one. The building whose card
+     is open has a ring round its foot. Fruit and crops that could be picked glint now and then */
+  if (z / dpr > 0.55 && !paused) { let shown = 0; const bob = Math.sin(now / 260) * 2.5;
+    for (const d of draws) { if (!d.hut || d.hut.upon || shown > 40) continue; const hk = hints.get(d.hut.id); if (!hk) continue; shown++; const mx = Math.round(d.x + d.img.width / 2), my = Math.round(d.top - 9 + bob);
+      cx.save(); cx.globalAlpha = 0.95; cx.fillStyle = 'rgba(42,28,22,.78)'; cx.beginPath(); cx.arc(mx, my, 8.5, 0, 6.3); cx.fill(); cx.strokeStyle = '#f6d16b'; cx.lineWidth = 1.2; cx.stroke();
+      if (hk === 'log' || hk === 'stone') { const im = A.item[hk]; cx.drawImage(im, Math.round(mx - im.width / 2), Math.round(my - im.height / 2)); }
+      else { cx.strokeStyle = cx.fillStyle = '#f6d16b'; cx.lineWidth = 2; cx.lineCap = 'round'; cx.beginPath(); if (hk === 'up') { cx.moveTo(mx - 4, my + 1); cx.lineTo(mx, my - 4); cx.lineTo(mx + 4, my + 1); cx.moveTo(mx, my - 3.5); cx.lineTo(mx, my + 4.5); } else { cx.moveTo(mx - 3.5, my + 3.5); cx.lineTo(mx + 2, my - 2); cx.moveTo(mx, my - 4.5); cx.lineTo(mx + 4.5, my); } cx.stroke(); }
+      cx.restore(); }
+    if (glints.length && dts > 0 && Math.random() < dts * 5) { const gI = glints[(Math.random() * glints.length) | 0], gx = gI % N + 0.5, gy = ((gI / N) | 0) + 0.5; if (vis(isoX(gx, gy), isoY(gx, gy))) spawn('sparkle', isoX(gx, gy) + R(-6, 6), isoY(gx, gy) - (W.tree[gI] > 0.3 ? 22 : 6) + R(-5, 5), { vy: -0.008, max: 700 }); } }
+  if (chosen) { const hu = huts.find(q => q && q.id === chosen); if (hu) { const wx = isoX(hu.x, hu.y), wy = isoY(hu.x, hu.y) + 20, k = 0.5 + 0.5 * Math.sin(now / 240); cx.save(); cx.strokeStyle = 'rgba(246,209,107,' + (0.55 + 0.4 * k).toFixed(2) + ')'; cx.lineWidth = 2; cx.beginPath(); cx.ellipse(wx, wy - 14, 46 + k * 3, 23 + k * 1.5, 0, 0, 6.3); cx.stroke(); cx.restore(); } }
+  for (let k = raisedFx.length - 1; k >= 0; k--) { const f = raisedFx[k], age = (now - f.t) / 2600; if (age > 1) { raisedFx.splice(k, 1); continue; } const wx = isoX(f.x, f.y), wy = isoY(f.x, f.y) - 46 - age * 30, a = age < 0.7 ? 1 : (1 - age) / 0.3;
+    cx.save(); cx.globalAlpha = a; cx.translate(wx, wy); cx.rotate(age * 1.2); cx.fillStyle = '#ffe9a6'; cx.strokeStyle = '#2a1c16'; cx.lineWidth = 1.5; cx.beginPath(); for (let q = 0; q < 10; q++) { const rr = q % 2 ? 3.2 : 8 * (0.6 + 0.4 * Math.min(1, age * 6)), an = q * Math.PI / 5 - Math.PI / 2; cx[q ? 'lineTo' : 'moveTo'](Math.cos(an) * rr, Math.sin(an) * rr); } cx.closePath(); cx.stroke(); cx.fill(); cx.restore(); }
   /* what the fire shows: a glow that swells over the fire, and the thing itself rising in it and fading */
   if (visionFx) { const age = (now - visionFx.t) / 3600; if (age > 1) visionFx = null; else { const wx = isoX(fire.x, fire.y), wy = isoY(fire.x, fire.y), im = visionFx.img, a = age < 0.12 ? age / 0.12 : age > 0.75 ? (1 - age) * 4 : 1, up = 1 - Math.pow(1 - Math.min(1, age * 1.8), 2), R0 = 44 + 8 * Math.sin(now / 110);
       cx.save(); cx.globalCompositeOperation = 'lighter'; const g = cx.createRadialGradient(wx, wy - 22, 2, wx, wy - 22, R0); g.addColorStop(0, 'rgba(255,220,130,' + (0.6 * a).toFixed(3) + ')'); g.addColorStop(0.5, 'rgba(255,150,60,' + (0.28 * a).toFixed(3) + ')'); g.addColorStop(1, 'rgba(255,120,40,0)'); cx.fillStyle = g; cx.fillRect(wx - R0, wy - 22 - R0, R0 * 2, R0 * 2); cx.restore();
@@ -2936,6 +2964,86 @@ function showWho(a, text) { if (!a || !a.d.people) return; { const p = W.G.pleas
     { const room = innerHeight - box.offsetHeight - 8; box.style.bottom = 'max(14px, min(calc(var(--deck, 0px) + 14px + env(safe-area-inset-bottom)), ' + Math.max(14, room) + 'px))'; }
     /* the view goes to the one who asks */
     const r = recOf(a.id), wx = isoX(r ? r.x : a.x + 0.5, r ? r.y : a.y + 0.5), wy = isoY(r ? r.x : a.x + 0.5, r ? r.y : a.y + 0.5); glide = { wx, wy: wy - 30, z: clamp(Math.max(cam.z, dpr * 2.2), minZ(), maxZ()) }; }, 700); }
+// SHOWING THEM SOMETHING. One small piece used on every card: what they feel (those that can be answered now in red, those the card is about
+// first), and, once a want is chosen, what they have to put with it. The pair is judged by the simulation exactly as the panel's pairs were
+// (deckTry -> W.G.combine). When something is learned the card is put away, so the fire's showing of it can be seen
+const WANT_OF_SIGN = { hungry: ['hunger', 'meat', 'far'], cold: ['cold', 'dark'], ill: ['sick', 'ill'], grief: ['loss'], afraid: ['danger'], hot: [] };
+const WANT_OF_KIND = { storehouse: ['spoil'], granary: ['spoil'], kiln: ['spoil'], dairy: ['spoil'], well: ['water'], pen: ['meat', 'toil', 'hunger'], workshop: ['toil'], healerhouse: ['sick', 'ill', 'loss'], shrine: ['loss'], hall: ['order', 'reckon'], tallyhouse: ['reckon'] }, WANT_OF_HOME = ['cold', 'crowd', 'dark', 'spoil'];
+function teachWidget(focus, onLearned) {
+  const mk = (tag, css, text) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (text !== undefined) e.textContent = text; return e; };
+  const root = mk('div', 'margin-top:8px;padding-top:8px;border-top:1px solid rgba(59,43,31,.25)'), msg = mk('div', 'display:none;margin:6px 0 2px;padding:5px 8px;border-left:4px solid #8a7a5a;border-radius:4px;background:rgba(0,0,0,.07);font-size:12.5px;line-height:1.3');
+  let sel = null, key = '';
+  const draw = force => { const c = W.combos(), rank = q => (focus && focus.includes(q.k) ? -100 : 0) + (q.ready ? 0 : q.coming ? 30 : q.waiting ? 20 : 10) - (q.at ? Math.min(1, q.v / q.at) : 0);
+    const needs = c.needs.filter(q => !q.answered && (!q.coming || q.trusted || (focus && focus.includes(q.k)))).sort((p, q) => rank(p) - rank(q)).slice(0, 6);
+    if (sel && !needs.some(q => q.k === sel)) sel = null;
+    const live = c.haves.filter(h => h.open > 0), spent = c.haves.filter(h => !(h.open > 0)), k2 = needs.map(q => q.k + (q.ready ? '!' : '') + (q.coming ? '~' : '')).join(',') + '|' + sel + '|' + (sel ? live.map(h => h.k).join(',') + '/' + spent.length : '');
+    if (!force && k2 === key) return; key = k2; const m = msg.parentNode === root ? msg : null; root.textContent = '';
+    root.appendChild(mk('b', 'display:block;margin-bottom:5px', L.t('Show them something')));
+    if (!needs.length) { root.appendChild(mk('p', 'margin:2px 0;opacity:.75', L.t('Nothing weighs on them just now.'))); root.appendChild(msg); return; }
+    root.appendChild(mk('div', 'font-size:11px;opacity:.7;margin-bottom:3px', L.t('They feel') + (c.mode === 'hand' ? '' : ' · ' + L.t('They also work things out alone'))));
+    const row = mk('div', 'display:flex;flex-wrap:wrap;gap:6px'); for (const q of needs) { const b = mk('button', '', L.need(q.k, (q.coming ? 'soon: ' : '') + q.word)); b.className = 'card' + (q.ready ? ' ready' : '') + (q.coming ? ' coming' + (q.trusted ? '' : ' locked') : '') + (q.waiting && !q.ready && !q.coming ? ' waiting' : '') + (sel === q.k ? ' sel' : ''); b.dataset.k = q.k;
+      b.onclick = () => { sel = sel === q.k ? null : q.k; msg.style.display = 'none'; draw(true); }; row.appendChild(b); } root.appendChild(row);
+    if (sel) { root.appendChild(mk('div', 'font-size:11px;opacity:.7;margin:7px 0 3px', L.t('They have: tap one to put it to that')));
+      const r2 = mk('div', 'display:flex;flex-wrap:wrap;gap:6px'); for (const h of live.concat(spent)) { const b = mk('button', '', L.have(h.k, h.word)); b.className = 'card' + (h.open > 0 ? '' : ' spent'); b.dataset.k = h.k;
+        b.onclick = () => { const need = sel, out = deckTry(need, h.k); msg.textContent = out.say; msg.style.display = 'block'; msg.style.borderLeftColor = out.r.ok ? '#f2c14e' : '#b8453a'; sel = out.r.ok ? null : need; draw(true);
+          if (out.r.ok) { say(out.say, true, true); refreshReady(); if (onLearned) setTimeout(onLearned, 700); } }; r2.appendChild(b); } root.appendChild(r2); }
+    else if (needs.some(q => q.ready)) root.appendChild(mk('div', 'font-size:11.5px;opacity:.75;margin-top:5px', L.t('A red one can be answered now: tap it, then something they have.')));
+    root.appendChild(msg); };
+  draw(true); return { el: root, draw };
+}
+/* which wants can be answered just now (for the flame button, the signs over heads and the guide line) */
+let readyNeeds = new Set(), readySigns = new Set(), guideT = 0; const guideSeen = new Set();
+function refreshReady() { const c = W.combos(), rd = c.needs.filter(q => q.ready); readyNeeds = new Set(rd.map(q => q.k)); readySigns = new Set(Object.keys(WANT_OF_SIGN).filter(sg => WANT_OF_SIGN[sg].some(k => readyNeeds.has(k))));
+  /* the guide, with the panel put away: a want that can be answered for the first time is said once (and fast time slows, so it is not missed); until they have been shown anything, the way to do it is said now and then */
+  if (DECK_ON || paused || !S.popPeople) return; const shownAny = !!(T0.shown && T0.shown.length), fresh = rd.find(q => !guideSeen.has(q.k));
+  if (fresh && (c.mode === 'hand' || !shownAny) && Date.now() - guideT > 5000) { guideSeen.add(fresh.k); guideT = Date.now(); say(L.t('They feel %1, and something they have could answer it. Tap one of them, a building or the fire, and show them.', L.needWord(fresh.k, fresh.word)), true); if (c.mode === 'hand' && speed > 4) { speed = 4; speedLabel(); } }
+  else if (rd.length && !shownAny && Date.now() - guideT > 25000) { guideT = Date.now(); say(L.t('Tap a person, a building or the fire. Choose what they feel, then something they have.'), true); } }
+setInterval(() => { if (!paused) refreshReady(); }, 1500);
+// WHAT CAN BE TOUCHED, worked out a little more than once a second from the world as it is: for each building, the sign to show over it (none
+// when the hand has nothing to do there); and the tiles of fruit and ripe crop near the fire, to glint
+const hints = new Map(); let glints = [], chosen = 0, openSite = null, openPerson = null, hideCard = null;
+function refreshHints() { hints.clear(); const T = T0; if (!S.popPeople) { glints = []; return; }
+  for (const q of T.sites) { if (q.upon || q.lifted) continue; const o = W.G.site(q.id); if (!o) continue;
+    if (!o.raised) hints.set(q.id, o.lackWood > 1e-6 ? 'log' : o.lackStone > 1e-6 ? 'stone' : 'work'); else if (o.next && o.nextState !== 'floor') hints.set(q.id, 'up'); }
+  const g = [], r = 16, ripe = T.sown && !T.resting && T.cropWarm > 5.6 * 0.7; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const x = T.x + dx, y = T.y + dy; if (x < 0 || y < 0 || x >= N || y >= N) continue; const i = y * N + x; if (W.water[i]) continue; if ((W.fruit[i] > 0.3 && !W.field[i]) || (ripe && W.field[i] && W.grass[i] > 0.2)) g.push(i); }
+  glints = g; }
+setInterval(() => { if (!paused) refreshHints(); }, 1300);
+// A BUILDING'S CARD: a touch on a building shows what it is, who lives or works there, what it holds, how far along it is, and what it could become
+{ const box = document.createElement('div'); box.id = 'siteBox';
+  box.style.cssText = 'display:none;position:fixed;left:calc(8px + env(safe-area-inset-left, 0px));top:calc(48px + env(safe-area-inset-top));width:min(78vw, calc(100vw - var(--deckw, 0px) - 16px), 330px);max-height:min(56vh, calc(100vh - var(--deck, 0px) - 70px));overflow:auto;box-sizing:border-box;background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:8px;padding:9px 11px;z-index:5;box-shadow:0 3px 0 rgba(59,43,31,.5);font-size:12.5px;line-height:1.35';
+  document.body.appendChild(box); let timer = 0, teach = null;
+  const el = (tag, css, text) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (text !== undefined) e.textContent = text; return e; };
+  const hide = () => { box.style.display = 'none'; chosen = 0; clearInterval(timer); teach = null; }; hideCard = hide; const kw = k => L.t(KIND_WORD[k] || k), cap = w => w.charAt(0).toUpperCase() + w.slice(1);
+  const FOODW = { grain: 'grain', meat: 'meat', fish: 'fish', fruit: 'fruit and roots', veg: 'greens', milk: 'milk', cheese: 'cheese' };
+  const needWord = k => /^big:/.test(k) ? L.t('%1 living under this roof', k.slice(4)) : L.idea(k, (W.KNACKS && W.KNACKS[k] && W.KNACKS[k].word) || k);
+  const fill = id => { const o = W.G.site(id); if (!o) { hide(); return; } box.textContent = '';
+    const head = el('div', 'display:flex;align-items:center;gap:8px;margin-bottom:4px'); head.appendChild(el('b', 'flex:1;font-size:14px', cap(kw(o.kind)) + (o.floors > 1 ? ' · ' + L.t('%1 floors', o.floors) : ''))); const x = el('button', '', '×'); x.className = 'btn'; x.onclick = hide; head.appendChild(x); box.appendChild(head);
+    const p = (t, dim) => box.appendChild(el('p', 'margin:3px 0' + (dim ? ';opacity:.75' : ''), t));
+    if (!o.raised) { p(o.was ? L.t('Being rebuilt from %1: stage %2 of %3. They live in it meanwhile.', kindA(o.was), o.stage + 1, o.stages) : L.t('Going up: stage %1 of %2.', o.stage + 1, o.stages) + (o.forName ? ' ' + L.t('It is for %1.', o.forName) : ''));
+      const w = Math.ceil(o.lackWood - 1e-6), st = Math.ceil(o.lackStone - 1e-6), wants = [w > 0 ? L.t(w === 1 ? '%1 log' : '%1 logs', w) : '', st > 0 ? L.t(st === 1 ? '%1 stone' : '%1 stones', st) : ''].filter(Boolean).join(L.t(' and '));
+      p(wants ? L.t('It wants %1 before it can go higher. Hold a pile of it, or a whole tree, and set it down here.', wants) : L.t('What it needs is on the plot. Touch it to put your strength to it.')); }
+    if (o.home) { if (o.people.length) p(L.t('Lives here: %1.', o.people.slice(0, 6).map(b => b.name + ' (' + b.age + ')').join(', ') + (o.people.length > 6 ? ' +' + (o.people.length - 6) : '')) + (o.holds ? ' ' + L.t('Room for %1.', o.holds) : '')); else if (o.raised) p(L.t('Nobody lives here now.'));
+      if (o.people.length) { const fs = Object.keys(o.food).map(k => o.food[k] + ' ' + L.t(FOODW[k] || k)).join(', '); p(L.t('Larder: %1', fs || L.t('empty')) + (o.short ? ' · ' + L.t('short of food') : '') + ' · ' + L.t('firewood: %1', o.fuel) + (o.cold > 0.12 ? ' · ' + L.t('they have felt the cold here') : ''), true); }
+      if (o.next) p({ ready: L.t('They mean to rebuild it as %1 when hands are free. Set logs or a tree at the door to begin it now.', kindA(o.next)), content: L.t('They know how to build %1, but are warm enough here not to bother. Set logs or a tree at the door and they will begin.', kindA(o.next)), hungry: L.t('They would rebuild it as %1, but must see to food first. Set logs or a tree at the door to begin it for them.', kindA(o.next)), floor: L.t('They know how to build %1, but another household lives on the floor above.', kindA(o.next)) }[o.nextState] || '');
+      if (o.later) p(o.next ? L.t('After that: %1. Wanting for it: %2.', kindA(o.later), o.laterNeeds.map(needWord).join(', ')) : L.t('It could become %1. Wanting for it: %2.', kindA(o.later), o.laterNeeds.map(needWord).join(', ')), true);
+      else if (o.raised && !o.next) p(L.t('This is the best roof they can build in this age.'), true); }
+    else if (o.raised) { if (o.work) p(o.workers.length ? L.t('Works here: %1.', o.workers.slice(0, 5).join(', ')) : L.t('Nobody works here yet.')); if (o.makes) p(L.t('Makes: %1.', L.t(o.makes)), true); }
+    if (teach && o.raised) { teach.draw(); box.appendChild(teach.el); } };
+  openSite = (id, quiet) => { if (quiet && box.style.display !== 'block') { chosen = id; clearInterval(timer); timer = setInterval(() => { chosen = 0; clearInterval(timer); }, 2500); return true; }
+    { const o0 = W.G.site(id); teach = !DECK_ON && o0 && o0.raised ? teachWidget(o0.home ? WANT_OF_HOME : WANT_OF_KIND[o0.kind] || [], hide) : null; } chosen = id; fill(id); box.style.display = 'block'; whoBox.style.display = 'none'; clearInterval(timer); timer = setInterval(() => { if (box.style.display === 'block' && !paused) fill(id); }, 1500); return true; };
+  /* A PERSON'S CARD: a touch squarely on someone shows their face, what is known of them, what they have asked at the fire, what they feel just now, and
+     the same way of showing them something */
+  openPerson = a => { if (!a || !a.alive || !a.d.people) return false; chosen = 0; clearInterval(timer); box.textContent = ''; whoBox.style.display = 'none';
+    const head = el('div', 'display:flex;gap:9px;align-items:flex-start'), face = el('canvas', 'width:60px;height:75px;image-rendering:pixelated;flex:none;background:rgba(0,0,0,.08);border-radius:5px'); face.width = 60; face.height = 75; drawFace(face, a);
+    const body = el('div', 'flex:1;min-width:0'); body.appendChild(el('p', 'margin:0', W.describe(a) || a.name)); const x = el('button', '', '×'); x.className = 'btn'; x.onclick = hide; head.appendChild(face); head.appendChild(body); head.appendChild(x); box.appendChild(head);
+    const pl = W.G.pleas().find(q => q.who === a.id); if (pl) box.appendChild(el('p', 'margin:6px 0 0', L.t('Has asked at the fire:') + ' “' + pl.say + '”'));
+    const sign = W.wantOf(a), SIGNW = { hungry: 'hungry', cold: 'cold', ill: 'ill', grief: 'grieving', afraid: 'afraid', hot: 'too hot' }; if (sign && SIGNW[sign]) box.appendChild(el('p', 'margin:6px 0 0;opacity:.8', L.t('Just now: %1.', L.t(SIGNW[sign]))));
+    if (!DECK_ON) { teach = teachWidget(WANT_OF_SIGN[sign] || [], hide); box.appendChild(teach.el); timer = setInterval(() => { if (box.style.display === 'block' && teach && !paused) { if (!a.alive) hide(); else teach.draw(); } }, 1500); }
+    box.style.display = 'block'; return true; };
+}
+const PLEA_HOW = { home: 'Hold them, and set them down at their own door.', drive: 'Touch the beast to send it running, or hold it and set it down far away.', food: 'Hold meat and set it at their door, or touch fruit where it hangs: it goes to them.', wood: 'Hold logs, or a whole tree, and set them at their door.',
+  build: 'Set logs or stone on the plot, then touch it to put it up.', beast: 'Hold a deer or a cow and set it down at the pen.', pet: 'Hold a rabbit and set it down beside the child.', tree: 'Hold a tree and set it down by their door.' };
+let fireChores = null;
 // AT THE FIRE: what is asked of the hand just now. A touch on the fire, or the flame button at the top, opens it: each one who asks, their face, their
 // words, how long they will go on hoping, and a way to be shown where the trouble is. Nothing is listed that nobody asked (W.G.pleas)
 let openFire = null, pleaIds = new Set();
@@ -2944,10 +3052,8 @@ let openFire = null, pleaIds = new Set();
   document.body.appendChild(box);
   const btn = document.createElement('button'); btn.className = 'btn'; btn.id = 'bFire'; btn.title = 'What is asked at the fire'; btn.textContent = '\u{1F525}';
   { const side = document.getElementById('side'), know = document.getElementById('bKnow'); if (side) side.insertBefore(btn, know ? know.nextSibling : null); }
-  let shown = false, sig = '';
+  let shown = false, sig = '', fireTeach = null;
   const goTo = (x, y) => { glide = { wx: isoX(x + 0.5, y + 0.5), wy: isoY(x + 0.5, y + 0.5) - 20, z: clamp(Math.max(cam.z, dpr * 2), minZ(), maxZ()) }; setTimeout(() => ripples.push({ x: isoX(x + 0.5, y + 0.5), y: isoY(x + 0.5, y + 0.5), t: now, gold: 1 }), 500); };
-  const HOW = { home: 'Hold them, and set them down at their own door.', drive: 'Touch the beast to send it running, or hold it and set it down far away.', food: 'Hold meat and set it at their door, or touch fruit where it hangs: it goes to them.', wood: 'Hold logs, or a whole tree, and set them at their door.',
-    build: 'Set logs or stone on the plot, then touch it to put it up.', beast: 'Hold a deer or a cow and set it down at the pen.', pet: 'Hold a rabbit and set it down beside the child.', tree: 'Hold a tree and set it down by their door.' };
   const hide = () => { shown = false; box.style.display = 'none'; };
   /* WORK A HAND COULD DO: what stands waiting near the fire just now, read from the world (nothing is made up): each kind once, with the nearest place of it */
   const chores = () => { const T = T0, out = [], d2 = (x, y) => Math.max(Math.abs(x - T.x), Math.abs(y - T.y)), add = (k, n, x, y, text) => out.push({ k, n, x, y, text });
@@ -2962,27 +3068,28 @@ let openFire = null, pleaIds = new Set();
     { const day = Math.floor(S.tickNo / DAY); let n = 0, c = null; for (const a of S.agents) if (a.alive && a.tame && a.sp === 'cow' && a.age >= a.d.mature && a.e > 0.4 && a.milkT !== day) { n++; c = c || a; } if (n) add('milk', n, c.x, c.y, L.t(n === 1 ? '%1 cow not milked today: touch her' : '%1 cows not milked today: touch one', n)); }
     { let w = null, bd = 9; for (const a of S.agents) { if (!a.alive || a.tame || a.d.people || !a.d.eats.meat || a.d.mass <= 3 || a.hidden) continue; const d = d2(a.x, a.y); if (d < bd) { bd = d; w = a; } } if (w) add('drive', 1, w.x, w.y, L.t('A beast of prey is close to the houses: touch it to send it running')); }
     { let n = 0, bx = 0, by = 0; const r = 12; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const x = T.x + dx, y = T.y + dy; if (x < 0 || y < 0 || x >= N || y >= N) continue; if (W.burn[y * N + x] > 0) { n++; bx = x; by = y; } } if (n) add('douse', n, bx, by, L.t('Fire is burning near the houses: touch it to beat it out')); }
-    return out; };
+    return out; }; fireChores = chores;
   const el = (tag, css, text) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (text !== undefined) e.textContent = text; return e; };
   const fill = () => { const ps = W.G.pleas(); sig = ps.map(p => p.id + ':' + Math.ceil(p.left)).join(',') + '|' + Math.floor(S.tickNo / 2); box.textContent = '';
     const head = el('div', 'display:flex;align-items:center;gap:8px;margin-bottom:6px'); head.appendChild(el('b', 'flex:1;font-size:14px', L.t('At the fire')));
     const x = el('button', '', '×'); x.className = 'btn'; x.onclick = hide; head.appendChild(x); box.appendChild(head);
+    if (fireTeach) { fireTeach.draw(); fireTeach.el.style.borderTop = 'none'; fireTeach.el.style.marginTop = '0'; fireTeach.el.style.paddingTop = '0'; box.appendChild(fireTeach.el); box.appendChild(el('p', 'margin:10px 0 2px;padding-top:8px;border-top:1px solid rgba(59,43,31,.25)')).appendChild(el('b', '', L.t('Asked of you'))); }
     if (!ps.length) { box.appendChild(el('p', 'margin:4px 0 2px', L.t('Nobody is asking for anything just now.')));
       box.appendChild(el('p', 'margin:4px 0 2px;opacity:.75', L.t('Those who believe someone is there, and do not fear it, come here to ask when their own means have failed. Help them, and more will believe.'))); }
     for (const p of ps) { const a = S.byId ? S.byId.get(p.who) : S.agents.find(b => b.id === p.who); if (!a) continue;
       const row = el('div', 'display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid rgba(59,43,31,.25)'), face = el('canvas', 'width:48px;height:60px;image-rendering:pixelated;flex:none;background:rgba(0,0,0,.08);border-radius:5px'); face.width = 60; face.height = 75; drawFace(face, a);
       const body = el('div', 'flex:1;min-width:0'), d = Math.max(1, Math.ceil(p.left));
       body.appendChild(el('b', '', a.name + ', ' + Math.floor(a.age))); body.appendChild(el('span', 'opacity:.65', ' · ' + (p.helped ? L.t('helped, not yet enough') + ' · ' : '') + L.t(d === 1 ? 'hopes for %1 more day' : 'hopes for %1 more days', d)));
-      body.appendChild(el('p', 'margin:3px 0', '“' + p.say + '”')); body.appendChild(el('p', 'margin:3px 0;opacity:.75;font-size:12px', L.t(HOW[p.want] || '')));
+      body.appendChild(el('p', 'margin:3px 0', '“' + p.say + '”')); body.appendChild(el('p', 'margin:3px 0;opacity:.75;font-size:12px', L.t(PLEA_HOW[p.want] || '')));
       const go = el('button', 'margin-top:2px', L.t('Show me')); go.className = 'btn'; go.onclick = () => { const q = W.G.pleas().find(o => o.id === p.id) || p; hide(); goTo(q.x, q.y); }; body.appendChild(go);
       row.appendChild(face); row.appendChild(body); box.appendChild(row); }
     const cs = chores(); box.appendChild(el('p', 'margin:8px 0 2px;padding-top:8px;border-top:1px solid rgba(59,43,31,.25)')).appendChild(el('b', '', L.t('Work a hand could do')));
     if (!cs.length) box.appendChild(el('p', 'margin:2px 0;opacity:.75', L.t('Nothing is waiting just now. They manage on their own.')));
     for (const c of cs) { const row = el('div', 'display:flex;gap:8px;align-items:center;padding:4px 0'); row.appendChild(el('span', 'flex:1', c.text)); const go = el('button', '', L.t('Show me')); go.className = 'btn'; go.onclick = () => { hide(); goTo(c.x, c.y); }; row.appendChild(go); box.appendChild(row); }
-    box.appendChild(el('p', 'margin:8px 0 0;opacity:.6;font-size:12px', L.t('They would do all of this themselves, later. What you show them with the cards is seen here, in the fire.'))); };
-  openFire = fromButton => { if (shown && fromButton) { hide(); return true; } shown = true; fill(); box.style.display = 'block'; if (fromButton) goTo(T0.x, T0.y); return true; };
+    { const ids = W.ideas(); box.appendChild(el('p', 'margin:8px 0 0;opacity:.6;font-size:12px', L.t('%1 of %2 ideas known', ids.filter(q => q.known).length, ids.length) + ' · ' + L.t('They would do all of this work themselves, later. What you show them is seen here, in the fire.'))); } };
+  openFire = fromButton => { if (shown && fromButton) { hide(); return true; } if (hideCard) hideCard(); shown = true; fireTeach = DECK_ON ? null : teachWidget(null, hide); fill(); box.style.display = 'block'; if (fromButton) goTo(T0.x, T0.y); return true; };
   btn.onclick = () => openFire(true);
-  setInterval(() => { const ps = W.G.pleas(), n = ps.length; pleaIds = new Set(ps.map(p => p.who)); const txt = '\u{1F525}' + (n ? ' ' + n : ''); if (btn.textContent !== txt) { btn.textContent = txt; btn.classList.toggle('on', n > 0); }
+  setInterval(() => { const ps = W.G.pleas(), n = ps.length; pleaIds = new Set(ps.map(p => p.who)); const txt = '\u{1F525}' + (n ? ' ' + n : '') + (readyNeeds.size && !DECK_ON ? ' ❗' : ''); if (btn.textContent !== txt) { btn.textContent = txt; btn.classList.toggle('on', n > 0 || (readyNeeds.size > 0 && !DECK_ON)); }
     if (shown && sig !== 'away' && sig !== ps.map(p => p.id + ':' + Math.ceil(p.left)).join(',') + '|' + Math.floor(S.tickNo / 2)) fill(); }, 700);
   /* WHILE YOU WERE AWAY: what passed while the game was shut, told once when it is carried on */
   if (away) { const tellAway = () => { const a = away; away = null; shown = true; box.textContent = '';
@@ -3059,7 +3166,10 @@ let openFire = null, pleaIds = new Set();
 const deckEl = document.getElementById('deck');
 { const tb = document.getElementById('bKnow'); if (tb && L.pt) tb.textContent = L.t('Town'); }
 { const labs = document.querySelectorAll('.dLab'); if (labs[0]) labs[0].textContent = L.t('They feel'); if (labs[1]) labs[1].textContent = L.t('They have'); }
-let deckHidden = false; try { deckHidden = localStorage.getItem('eden.deck') === 'off'; } catch (e) { /* no storage */ }
+/* THE PANEL IS PUT AWAY FOR NOW (the owner's wish, 2026-11-30): a want and a thing are put together on the card of a person, of a building, or at the fire,
+   so there is one way of doing things. ?deck=1 in the address brings the panel back as it was */
+const DECK_ON = qs.get('deck') === '1';
+let deckHidden = !DECK_ON; { const b0 = document.getElementById('bDeck'); if (b0 && !DECK_ON) b0.style.display = 'none'; }
 let deckSel = null, deckMsgT = 0, deckFirstT = 0, deckTick = -1, deckMore = false; const deckSeenRed = new Set(), deckV0 = {}, deckV1 = {}; const deckMiss = {};   /* wrong tries on each want, for a hint after three */
 function deckPlace() {
   const H = innerHeight, Wd = innerWidth; let h = 0, w = 0, fold = false;
@@ -3101,6 +3211,7 @@ function deckTry(need, have) {
     setTimeout(() => ripples.push({ x: isoX(x, y), y: isoY(x, y), t: now, gold: 1 }), 400); if (speed) burst(x, y, 'sparkle', 14); if (rec) rec.cheer = now + 400;
     try { navigator.vibrate && navigator.vibrate(30); } catch (e) { /* none */ } }
   deckFill();
+  return { r, say };
 }
 function deckFill() {
   if (!deckEl || deckHidden) return;
@@ -3168,7 +3279,7 @@ function deckTap(kind, k, word) {
   if (deckSel) deckSay(kind === 'need' ? L.t('%1. Now tap something they have.', word) : L.t('The %1. Now tap a want to put it to.', word.replace(/^an? /, '')));
   deckFill();
 }
-{ const b = document.getElementById('bDeck'); if (b) b.onclick = () => { deckHidden = !deckHidden; try { localStorage.setItem('eden.deck', deckHidden ? 'off' : 'on'); } catch (e) { /* ignore */ } deckPlace(); resize(); deckFill(); }; }
+{ const b = document.getElementById('bDeck'); if (b && DECK_ON) b.onclick = () => { deckHidden = !deckHidden; try { localStorage.setItem('eden.deck', deckHidden ? 'off' : 'on'); } catch (e) { /* ignore */ } deckPlace(); resize(); deckFill(); }; }
 try { if (window.viewport && window.viewport.addEventListener) window.viewport.addEventListener('segmentschange', () => { deckPlace(); resize(); }); } catch (e) { /* none */ }
 try { if (navigator.devicePosture) navigator.devicePosture.addEventListener('change', () => { deckPlace(); resize(); }); } catch (e) { /* none */ }
 try { matchMedia('(vertical-viewport-segments: 2)').addEventListener('change', () => { deckPlace(); resize(); }); } catch (e) { /* none */ }
@@ -3190,7 +3301,40 @@ cam.z = clamp(dpr * 1.1, minZ(), maxZ()); { const wx = isoX(camp.x, camp.y), wy 
 for (const a of S.agents) if (a.alive) { const e = endOf(a); newRec(a, e.x, e.y); }
 huts.length = 0; onTick();
 syncCrossings(); startPaint(); paintSome(1e9); for (const p of props.values()) p.born = -1e9;   /* only the ground in view is painted before Begin; the rest as it comes into view */
-window.EdenGame = { W, cam, actors, props, huts, isoX, isoY, lookOf, drawFace, setTool: t => {
+/* DO THE PARTS AGREE? Every way the player meets the game is checked against the simulation it stands on: a word and a picture for every building,
+   want, thing and sign; an answer in the view for everything the hand's touch or setting-down can return; a way shown for every kind of ask; and,
+   on a copy of the world as it is now, that each sign over a building and each line of waiting work leads to the thing it promises. Returns the
+   list of what does not agree (empty when all is well). Run it in the console: EdenGame.audit() */
+function audit() { const bad = [], B = W.BUILDINGS, src = tended.toString() + dropThing.toString(), need = Object.keys(W.NEED_WORD), SIGNS = ['hungry', 'cold', 'ill', 'grief', 'afraid', 'hot'];
+  for (const k in B) { if (k === 'fence') continue; if (!KIND_WORD[k]) bad.push('no word for the building ' + k); else if (L.has && !L.has(KIND_WORD[k])) bad.push('no Portuguese for "' + KIND_WORD[k] + '"');
+    if (k !== 'hut' && dwellImg(k, false, false) === A.hut) bad.push('no drawing of its own for the building ' + k); if (!visionImg({ k: '', what: k })) bad.push('nothing to show in the fire for ' + k);
+    if (!B[k].room && !WANT_OF_KIND[k] && !['masonsyard', 'smithy', 'limekiln', 'church'].includes(k)) bad.push('the card of a ' + k + ' offers no want of its own'); }
+  for (const k of W.LADDER) if (!B[k] || !B[k].holds) bad.push('the roof ' + k + ' says nothing of how many it holds');
+  for (const k in WANT_OF_KIND) { if (!B[k]) bad.push('wants are listed for ' + k + ', which is no building'); for (const n of WANT_OF_KIND[k]) if (!W.NEED_WORD[n]) bad.push('the card of a ' + k + ' names the want ' + n + ', which is not one'); }
+  for (const n of WANT_OF_HOME) if (!W.NEED_WORD[n]) bad.push('the card of a home names the want ' + n + ', which is not one');
+  for (const sg of SIGNS) { if (!A.bubble[sg]) bad.push('no sign drawn for ' + sg); if (!WANT_OF_SIGN[sg]) bad.push('the sign ' + sg + ' leads to no want'); else for (const n of WANT_OF_SIGN[sg]) if (!W.NEED_WORD[n]) bad.push('the sign ' + sg + ' leads to the want ' + n + ', which is not one'); }
+  for (const n of need) { if (L.hasIcon && !L.hasIcon('need', n)) bad.push('no picture for the want ' + n); if (L.hasWord && !L.hasWord('need', n)) bad.push('no Portuguese for the want ' + n); if (!W.RECIPES.some(r => r.need === n)) bad.push('the want ' + n + ' has no answer in the matrix'); }
+  for (const h in W.HAVES) { if (L.hasIcon && !L.hasIcon('have', h)) bad.push('no picture for the thing ' + h); if (L.hasWord && !L.hasWord('have', h)) bad.push('no Portuguese for the thing ' + h); if (!W.RECIPES.some(r => r.have === h)) bad.push('the thing ' + h + ' is used by no row of the matrix'); }
+  for (const r of W.RECIPES) { if (!W.NEED_WORD[r.need]) bad.push('a row answers the want ' + r.need + ', which is not one'); if (!W.HAVES[r.have]) bad.push('a row uses the thing ' + r.have + ', which is not one'); if (L.hasWord && !L.hasWord('idea', r.k)) bad.push('no Portuguese for the idea ' + r.k); }
+  for (const k in B) for (const f of ['needsIdea', 'also', 'after']) { const id = B[k][f]; if (id && !W.RECIPES.some(r => r.k === id) && !(W.S.tribe.skills[id] !== undefined)) bad.push('the building ' + k + ' wants ' + id + ', which nothing teaches'); }
+  for (const p of W.PLEA_KINDS) { if (!PLEA_HOW[p.want]) bad.push('no way shown to answer the ask ' + p.k); else if (L.has && !L.has(PLEA_HOW[p.want])) bad.push('no Portuguese for how to answer the ask ' + p.k); }
+  for (const k of W.TEND_KINDS) if (!src.includes("'" + k + "'")) bad.push('a touch can come to "' + k + '" and the view has no answer to it');
+  for (const k of W.DROP_KINDS) if (!src.includes(k + ':') && !src.includes("'" + k + "'")) bad.push('a thing set down can come to "' + k + '" and the view has no line for it');
+  /* on a copy of the world as it stands: every sign and every line of waiting work is tried, and must lead where it says */
+  try { const W2 = Eden.load(W.save()), T2 = W2.S.tribes[S.watch || 0] || W2.S.tribe; W2.watch && W2.watch(S.watch || 0); refreshHints();
+    for (const q of T2.sites) { if (q.upon || q.kind === 'fence') continue; const o = W2.G.site(q.id); if (!o) { bad.push('no card for the ' + q.kind + ' at ' + q.x + ',' + q.y); continue; }
+/* (a house's own count of its people is brought up to date once a step, so a family that has just moved in is not in it yet: the card counts the people themselves, and the two are not compared) */
+      const hint = hints.get(q.id) || '', want = !o.raised ? (o.lackWood > 1e-6 ? 'log' : o.lackStone > 1e-6 ? 'stone' : 'work') : o.next && o.nextState !== 'floor' ? 'up' : ''; if (T2 === (W2.S.tribes[S.watch || 0] || W2.S.tribe) && hint !== want) bad.push('the sign over the ' + q.kind + ' at ' + q.x + ',' + q.y + ' is "' + hint + '", its card says "' + want + '"'); }
+    for (const q of T2.sites.slice()) { if (q.upon || q.kind === 'fence' || q.lifted) continue; const o = W2.G.site(q.id); if (!o) continue; const atFire = Math.max(Math.abs(q.x - T2.x), Math.abs(q.y - T2.y)) <= 1;
+      if (!o.raised) { const r = W2.G.tend(q.x, q.y), ok = r && (o.lackWood > 1e-6 || o.lackStone > 1e-6 ? /^(wants|cleared)$/ : /^(build|stage|raised|cleared)$/).test(r.k); if (!ok) bad.push('a touch on the ' + q.kind + ' going up at ' + q.x + ',' + q.y + ' gave ' + (r ? r.k : 'nothing')); }
+      else { const r = W2.G.tend(q.x, q.y); if (!r || (r.k !== 'site' && !(atFire && r.k === 'fire'))) bad.push('a touch on the standing ' + q.kind + ' at ' + q.x + ',' + q.y + ' gave ' + (r ? r.k : 'nothing') + ', not its card');
+        if (o.next && o.nextState !== 'floor' && !atFire && !(T2.pleas || []).some(p => p.want === 'wood' && p.home === q.id)) { const k0 = q.kind, d = W2.G.drop({ k: 'pile', kind: 'wood', amt: 1 }, q.x, q.y); if (d !== 'rebuild' || q.kind !== o.next) bad.push('logs at the door of the ' + k0 + ' at ' + q.x + ',' + q.y + ' gave "' + d + '" and a ' + q.kind + ', where its card promised a ' + o.next); } } }
+    if (fireChores) { const W3 = Eden.load(W.save()); for (const c of fireChores()) { let r = null; if (c.k === 'milk' || c.k === 'drive') { const b = W3.S.agents.find(a => a.alive && a.x === c.x && a.y === c.y && !a.d.people && (c.k === 'milk' ? a.tame && a.sp === 'cow' : !!a.d.eats.meat)); r = b ? W3.G.tend(0, 0, b.id) : null; } else if (c.k === 'bridge') { r = { k: W3.G.drop({ k: 'pile', kind: 'wood', amt: 1 }, c.x, c.y) }; } else r = W3.G.tend(c.x, c.y);
+        const want = { build: /^(wants|build|stage|raised|cleared)$/, bridge: /^(laid|bridged)$/, reap: /^reap$/, pick: /^pick$/, milk: /^milk$/, drive: /^shoo$/, douse: /^doused$/ }[c.k]; if (!r || !want.test(r.k)) bad.push('the waiting work "' + c.k + '" at ' + c.x + ',' + c.y + ' gave ' + (r ? r.k : 'nothing') + ' when tried'); } }
+    for (const p of W.G.pleas()) { if (!S.byId.get(p.who)) bad.push('an ask by nobody'); if (!(p.x >= 0 && p.y >= 0 && p.x < N && p.y < N)) bad.push('the ask of ' + p.name + ' points nowhere'); }
+  } catch (e) { bad.push('the check on a copy of the world threw: ' + (e && e.message)); }
+  return bad; }
+window.EdenGame = { audit, still: () => { glide = null; }, W, cam, actors, props, huts, isoX, isoY, lookOf, drawFace, setTool: t => {
     tool = t;
   }, start: () => {
     document.body.classList.remove('intro');
